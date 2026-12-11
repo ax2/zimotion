@@ -56,6 +56,9 @@ test(
       const keyframes = [77, 192, 380, 585, 742, 868];
       const baseline = new Map();
       try {
+        const brandFirstSeek = await worker.capture(811);
+        await worker.capture(810);
+        assert.deepEqual(await worker.capture(811), brandFirstSeek);
         for (const frame of [
           899,
           119,

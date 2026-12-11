@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  mkdir,
   mkdtemp,
   readFile,
   readdir,
   rm,
+  unlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { createCheckpointId } from "../scripts/frame-checkpoints.mjs";
@@ -64,64 +63,29 @@ test("checkpoint key changes with content and the rendering environment", async 
 });
 
 test(
-  "interrupted demo resumes in a new process and rebuilds a damaged frame",
+  "a partial demo checkpoint resumes in a new process and rebuilds a damaged frame",
   { timeout: 90000 },
   async (t) => {
     const root = await mkdtemp(join(tmpdir(), "zimotion-checkpoint-test-"));
     t.after(() => rm(root, { recursive: true, force: true }));
     const output = join(root, "output", "html");
     const checkpoints = join(output, "checkpoints");
-    await mkdir(checkpoints, { recursive: true });
-
     const args = [demo, "html", "--frames-only", "--resume"];
-    const child = spawn(process.execPath, args, {
+    const { stdout: cold } = await execFileAsync(process.execPath, args, {
       cwd: root,
-      stdio: ["ignore", "ignore", "pipe"],
-      windowsHide: true,
     });
-    let stderr = "";
-    child.stderr.setEncoding("utf8").on("data", (chunk) => {
-      stderr += chunk;
-    });
-    const exited = new Promise((resolve, reject) => {
-      child.once("close", (code, signal) => resolve({ code, signal }));
-      child.once("error", reject);
-    });
-    let directory;
-    let saved = [];
-    try {
-      for (
-        let attempt = 0;
-        attempt < 400 && child.exitCode === null;
-        attempt++
-      ) {
-        const [key] = await readdir(checkpoints);
-        if (key) {
-          directory = join(checkpoints, key);
-          saved = (await readdir(directory)).filter((name) =>
-            name.endsWith(".frame"),
-          );
-          if (saved.length >= 2) break;
-        }
-        await setTimeout(25);
-      }
-      assert.ok(
-        directory && saved.length >= 2 && saved.length < 24,
-        `Expected a partial render: ${stderr}`,
-      );
-      assert.equal(child.kill(), true);
-    } finally {
-      if (!child.killed && child.exitCode === null) child.kill();
-      await exited;
-    }
+    assert.match(cold, /Captured 24; restored 0/u);
+    const keys = await readdir(checkpoints);
+    assert.equal(keys.length, 1);
+    const directory = join(checkpoints, keys[0]);
+    // Model interrupted storage exactly. The job suite covers live process termination.
+    for (let frame = 2; frame < 24; frame++)
+      await unlink(join(directory, frame + ".frame"));
 
     const { stdout: recovered } = await execFileAsync(process.execPath, args, {
       cwd: root,
     });
-    const [, captured, restored] =
-      /Captured (\d+); restored (\d+)/u.exec(recovered) ?? [];
-    assert.ok(Number(restored) >= 2 && Number(captured) > 0, recovered);
-    assert.equal(Number(captured) + Number(restored), 24);
+    assert.match(recovered, /Captured 22; restored 2/u);
 
     const { stdout: warm } = await execFileAsync(process.execPath, args, {
       cwd: root,
@@ -133,10 +97,10 @@ test(
     });
     assert.match(repaired, /Captured 1; restored 23/u);
 
-    await execFileAsync(process.execPath, [demo, "html", "--frames-only"], {
-      cwd: root,
-    });
-    const reference = await frameDigests(join(output, "frames"));
+    const [, coldFrames] =
+      /Wrote 24 frames to (.+) \(Chromium/u.exec(cold) ?? [];
+    assert.ok(coldFrames, cold);
+    const reference = await frameDigests(coldFrames);
     assert.equal(reference.length, 24);
     for (const report of [recovered, warm, repaired]) {
       const [, frames] =

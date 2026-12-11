@@ -54,6 +54,7 @@ export default shot(810, ({ ctx, W, H, portrait, text, trail }, frame) => {
   ctx.fillStyle = "#302031";
   ctx.fillRect(cx - commandWidth / 2, commandY, commandWidth, 55);
   ctx.strokeStyle = "#ba724e";
+  ctx.lineWidth = 2;
   ctx.strokeRect(cx - commandWidth / 2, commandY, commandWidth, 55);
   text(
     "pnpm zimotion help",
