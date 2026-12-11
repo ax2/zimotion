@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 const args = process.argv.slice(2);
 const mode = args[0];
@@ -71,18 +71,23 @@ if (mode === "--install-hook") {
         "{{runtime_ps}}",
         () => "'" + runtime.replaceAll("'", "''") + "'",
       ) + "\n";
-  const expectedPackage = execFileSync("git", [
-    "show",
-    revision + ":package.json",
-  ]);
-  function verify() {
-    if (
-      !readFileSync(join(runtime, "package.json")).equals(expectedPackage) ||
-      readFileSync(entry, "utf8") !== content
-    )
-      throw new Error(
-        "WorkBuddy skill revision or snapshot does not match HEAD",
-      );
+  function verifyTree(directory) {
+    for (const record of git("ls-tree", "-rz", revision)
+      .split("\0")
+      .filter(Boolean)) {
+      const tab = record.indexOf("\t");
+      const path = record.slice(tab + 1);
+      const [mode, type, id] = record.slice(0, tab).split(" ");
+      if (type !== "blob" || !["100644", "100755"].includes(mode))
+        throw new Error("Unsupported snapshot entry: " + path);
+      const bytes = readFileSync(join(directory, path));
+      const hash = createHash(id.length === 40 ? "sha1" : "sha256")
+        .update("blob " + bytes.length + "\0")
+        .update(bytes)
+        .digest("hex");
+      if (hash !== id)
+        throw new Error("WorkBuddy snapshot differs from HEAD: " + path);
+    }
   }
   if (mode !== "--check") {
     for (const path of [skill, versions, runtime, entry]) {
@@ -99,9 +104,11 @@ if (mode === "--install-hook") {
         const tree = join(staging, "tree");
         mkdirSync(tree);
         git("archive", "--format=tar", "--output=" + tar, revision);
-        execFileSync("tar", ["-xf", tar, "-C", tree], { windowsHide: true });
-        if (!readFileSync(join(tree, "package.json")).equals(expectedPackage))
-          throw new Error("Incomplete WorkBuddy snapshot");
+        execFileSync("tar", ["-xf", "source.tar", "-C", "tree"], {
+          cwd: staging,
+          windowsHide: true,
+        });
+        verifyTree(tree);
         try {
           renameSync(tree, runtime);
         } catch (error) {
@@ -121,6 +128,8 @@ if (mode === "--install-hook") {
       if (existsSync(temp)) unlinkSync(temp);
     }
   }
-  verify();
+  verifyTree(runtime);
+  if (readFileSync(entry, "utf8") !== content)
+    throw new Error("WorkBuddy Skill version does not match HEAD");
   console.log("WorkBuddy " + revision + "\n" + runtime);
 }
