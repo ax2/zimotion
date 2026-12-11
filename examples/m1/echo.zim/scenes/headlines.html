@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>字有回声</title>
+  <style>
+    @font-face {
+      font-family: Echo;
+      src: url("../assets/echo.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: block;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    body {
+      font-family: Echo, sans-serif;
+      color: #20251f;
+    }
+    body.dark {
+      color: #f4efdf;
+    }
+    main {
+      position: absolute;
+      left: 7.5%;
+      top: 10%;
+      width: 50%;
+      height: 75%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    svg {
+      width: 7vmin;
+      height: 2.6vmin;
+      margin-bottom: 3vmin;
+      overflow: visible;
+      color: #ba462b;
+    }
+    .dark svg {
+      color: #ffa37e;
+    }
+    h1,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 13.8vmin;
+      line-height: 1.13;
+      font-weight: 820;
+      letter-spacing: -0.075em;
+      white-space: nowrap;
+    }
+    h1 span {
+      display: inline-block;
+      transform-origin: 50% 90%;
+    }
+    p {
+      margin-top: 3vmin;
+      font-size: 3.2vmin;
+      line-height: 1.65;
+      font-weight: 460;
+      max-width: 100%;
+    }
+    @media (max-aspect-ratio: 1/1) {
+      main {
+        left: 8%;
+        top: 10%;
+        width: 84%;
+        height: 36%;
+      }
+      h1 {
+        font-size: 14.5vmin;
+      }
+      p {
+        font-size: 4.3vmin;
+      }
+      svg {
+        margin-bottom: 5vmin;
+      }
+    }
+  </style>
+  <main>
+    <svg aria-hidden="true" viewBox="0 0 70 26">
+      <path
+        id="wave"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        d="M0 13h11l4-7 7 15 8-18 7 19 7-13 5 4h21"
+      />
+    </svg>
+    <h1></h1>
+    <p></p>
+  </main>
+  <script>
+    const passages = [
+      [0, "字有回声", "一笔落下，纸上有声。"],
+      [90, "行与行之间", "留一点空白，让下一句呼吸。"],
+      [210, "重音", "把声音，压进字的重量。"],
+      [330, "忽而疏朗", "拉开字距，句子也有了停顿。"],
+      [402, "忽而紧密", "字与字靠近，节拍随之加快。"],
+      [480, "回声", "字落在纸上，声音留在心里。"],
+    ];
+    const title = document.querySelector("h1"),
+      subtitle = document.querySelector("p");
+    const wave = document.querySelector("#wave");
+    window.zimotion.onFrame(async ({ frame }) => {
+      const [start, headline, copy] = passages.findLast(([at]) => frame >= at);
+      const local = frame - start;
+      if (title.textContent !== headline) {
+        title.replaceChildren(
+          ...Array.from(headline, (c) => {
+            const s = document.createElement("span");
+            s.textContent = c;
+            return s;
+          }),
+        );
+        subtitle.textContent = copy;
+      }
+      const emphasis = start === 210;
+      document.body.classList.toggle("dark", emphasis);
+      for (const [i, span] of Array.from(title.children).entries()) {
+        const progress = Math.min(1, Math.max(0, (local + 6 - i * 4) / 16));
+        const settle = (1 - progress) ** 3;
+        span.style.opacity = String(1 - settle);
+        span.style.transform = "translateY(" + settle * 0.35 + "em)";
+      }
+      title.style.fontWeight = String(
+        emphasis ? Math.round(360 + 520 * Math.min(1, local / 38)) : 820,
+      );
+      title.style.letterSpacing =
+        start === 330 ? Math.min(0.09, local * 0.002) + "em" : "-.075em";
+      wave.style.strokeDasharray = "110";
+      wave.style.strokeDashoffset = String(54 * (1 - Math.min(1, local / 25)));
+      await document.fonts.ready;
+      if (title.scrollWidth > title.clientWidth + 1)
+        throw new Error("Headline exceeds the text area");
+    });
+  </script>
+</html>

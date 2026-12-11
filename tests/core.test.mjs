@@ -113,7 +113,7 @@ test("Project v1 validates entries and seeks scene-local frames at cuts", () => 
   assert.equal(timeline.seek(1).context.frame, 1);
   assert.throws(() => timeline.seek(48), RangeError);
   assert.throws(
-    () => parseProject({ ...manifest, schemaVersion: 2 }),
+    () => parseProject({ ...manifest, schemaVersion: 3 }),
     /schemaVersion/,
   );
   assert.throws(

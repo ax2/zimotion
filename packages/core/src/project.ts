@@ -1,51 +1,40 @@
 import { createFrameClock } from "./clock.js";
-import type { Fps, FrameContext } from "./clock.js";
+import type { FrameContext } from "./clock.js";
 import { createTimeline } from "./timeline.js";
 import type { FrameRange } from "./timeline.js";
+import {
+  identifier,
+  integer,
+  objectWithKeys,
+  projectDimensions,
+  sceneSource,
+} from "./project-fields.js";
+import type { ProjectDimensions, SceneSource } from "./project-fields.js";
+import { layeredTimeline, parseLayeredProject } from "./layered-project.js";
+import type { ProjectV2 } from "./layered-project.js";
 
-export interface Scene extends FrameRange {
+export interface Scene extends FrameRange, SceneSource {
   readonly id: string;
-  readonly kind: "html" | "typescript";
-  readonly entry: string;
 }
-
-export interface Project {
+export interface ProjectV1 extends ProjectDimensions {
   readonly schemaVersion: 1;
-  readonly width: number;
-  readonly height: number;
-  readonly fps: Fps;
-  readonly durationFrames: number;
   readonly scenes: readonly Scene[];
 }
+export type Project = ProjectV1 | ProjectV2;
 
-function objectWithKeys(value: unknown, path: string, keys: readonly string[]) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError(`${path} must be an object`);
-  }
-  const record = value as Record<string, unknown>;
-  for (const key of Object.keys(record)) {
-    if (!keys.includes(key))
-      throw new TypeError(`${path}.${key} is not supported in v1`);
-  }
-  for (const key of keys) {
-    if (!Object.hasOwn(record, key))
-      throw new TypeError(`${path}.${key} is required`);
-  }
-  return record;
-}
-
-function integer(value: unknown, path: string, minimum = 1): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isSafeInteger(value) ||
-    value < minimum
-  ) {
-    throw new RangeError(`${path} must be a safe integer >= ${minimum}`);
-  }
-  return value;
-}
-
+export function parseProject<T extends { readonly schemaVersion: 1 }>(
+  value: T,
+): ProjectV1;
+export function parseProject<T extends { readonly schemaVersion: 2 }>(
+  value: T,
+): ProjectV2;
+export function parseProject(value: unknown): Project;
 export function parseProject(value: unknown): Project {
+  if (value && typeof value === "object" && "schemaVersion" in value) {
+    if (value.schemaVersion === 2) return parseLayeredProject(value);
+    if (value.schemaVersion !== 1)
+      throw new TypeError("Unsupported schemaVersion; expected 1 or 2");
+  }
   const input = objectWithKeys(value, "project", [
     "schemaVersion",
     "width",
@@ -54,16 +43,8 @@ export function parseProject(value: unknown): Project {
     "durationFrames",
     "scenes",
   ]);
-  if (input.schemaVersion !== 1)
-    throw new TypeError("Unsupported schemaVersion; expected 1");
-  const width = integer(input.width, "width");
-  const height = integer(input.height, "height");
-  const durationFrames = integer(input.durationFrames, "durationFrames");
-  const rate = objectWithKeys(input.fps, "fps", ["numerator", "denominator"]);
-  const fps = {
-    numerator: integer(rate.numerator, "fps.numerator"),
-    denominator: integer(rate.denominator, "fps.denominator"),
-  };
+  const dimensions = projectDimensions(input);
+  const { durationFrames } = dimensions;
   if (!Array.isArray(input.scenes) || input.scenes.length === 0) {
     throw new TypeError("scenes must contain at least one scene");
   }
@@ -72,32 +53,19 @@ export function parseProject(value: unknown): Project {
   let nextFrame = 0;
   const scenes = Array.from(input.scenes, (value, index): Scene => {
     const path = `scenes[${index}]`;
-    const { id, kind, entry, startFrame, endFrame } = objectWithKeys(
-      value,
-      path,
-      ["id", "kind", "entry", "startFrame", "endFrame"],
-    );
-    if (typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(id)) {
-      throw new TypeError(`${path}.id is invalid`);
-    }
-    if (seen.has(id)) throw new TypeError(`Duplicate scene id: ${id}`);
+    const record = objectWithKeys(value, path, [
+      "id",
+      "kind",
+      "entry",
+      "startFrame",
+      "endFrame",
+    ]);
+    const id = identifier(record.id, path + ".id");
+    if (seen.has(id)) throw new TypeError("Duplicate scene id: " + id);
     seen.add(id);
-    if (kind !== "html" && kind !== "typescript") {
-      throw new TypeError(`${path}.kind must be html or typescript`);
-    }
-    if (
-      typeof entry !== "string" ||
-      !/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$/u.test(
-        entry,
-      ) ||
-      !(kind === "html" ? entry.endsWith(".html") : /\.m?js$/u.test(entry))
-    ) {
-      throw new TypeError(
-        `${path}.entry must be a project-relative ${kind} entry`,
-      );
-    }
-    const start = integer(startFrame, `${path}.startFrame`, 0);
-    const end = integer(endFrame, `${path}.endFrame`);
+    const { kind, entry } = sceneSource(record, path);
+    const start = integer(record.startFrame, path + ".startFrame", 0);
+    const end = integer(record.endFrame, path + ".endFrame");
     if (start !== nextFrame || end <= start || end > durationFrames) {
       throw new RangeError(
         `${path} must extend the contiguous timeline at frame ${nextFrame}`,
@@ -111,15 +79,12 @@ export function parseProject(value: unknown): Project {
   }
   return Object.freeze({
     schemaVersion: 1,
-    width,
-    height,
-    durationFrames,
-    fps: Object.freeze(fps),
+    ...dimensions,
     scenes: Object.freeze(scenes),
   });
 }
 
-export function createProjectTimeline(input: Project) {
+export function createProjectTimeline(input: ProjectV1) {
   const project = parseProject(input);
   const clock = createFrameClock(project.fps, project.durationFrames);
   const timeline = createTimeline(project.scenes, project.durationFrames);
@@ -140,4 +105,34 @@ export function createProjectTimeline(input: Project) {
       return { scene, context: sceneClock.seek(frame - scene.startFrame) };
     },
   };
+}
+
+// Each v1 scene occupied exactly one shot, with a source in-point of zero.
+export function upgradeProject(input: ProjectV1): ProjectV2 {
+  const project = parseProject(input);
+  return parseLayeredProject({
+    ...project,
+    schemaVersion: 2,
+    scenes: project.scenes.map(({ id, kind, entry, startFrame, endFrame }) => ({
+      id,
+      kind,
+      entry,
+      durationFrames: endFrame - startFrame,
+    })),
+    shots: project.scenes.map(({ id, startFrame, endFrame }) => ({
+      id,
+      scene: id,
+      startFrame,
+      endFrame,
+      sourceStartFrame: 0,
+    })),
+  });
+}
+
+export function createLayerTimeline(input: Project) {
+  const project =
+    input.schemaVersion === 1
+      ? upgradeProject(input)
+      : parseLayeredProject(input);
+  return layeredTimeline(project);
 }

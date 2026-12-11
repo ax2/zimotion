@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 2,
+  "width": 960,
+  "height": 540,
+  "fps": {
+    "numerator": 30,
+    "denominator": 1
+  },
+  "durationFrames": 600,
+  "shots": [
+    {
+      "id": "imprint",
+      "scene": "sheet",
+      "startFrame": 0,
+      "endFrame": 90,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "spacing",
+      "scene": "sheet",
+      "startFrame": 90,
+      "endFrame": 210,
+      "sourceStartFrame": 90
+    },
+    {
+      "id": "weight",
+      "scene": "sheet",
+      "startFrame": 210,
+      "endFrame": 330,
+      "sourceStartFrame": 210
+    },
+    {
+      "id": "rhythm",
+      "scene": "sheet",
+      "startFrame": 330,
+      "endFrame": 480,
+      "sourceStartFrame": 330
+    },
+    {
+      "id": "echo",
+      "scene": "sheet",
+      "startFrame": 480,
+      "endFrame": 600,
+      "sourceStartFrame": 480
+    }
+  ],
+  "scenes": [
+    {
+      "id": "sheet",
+      "kind": "group",
+      "durationFrames": 600,
+      "layers": [
+        {
+          "id": "paper",
+          "scene": "press",
+          "startFrame": 0,
+          "endFrame": 600,
+          "sourceStartFrame": 0
+        },
+        {
+          "id": "type",
+          "scene": "letterform",
+          "startFrame": 0,
+          "endFrame": 600,
+          "sourceStartFrame": 0
+        }
+      ]
+    },
+    {
+      "id": "letterform",
+      "kind": "group",
+      "durationFrames": 600,
+      "layers": [
+        {
+          "id": "copy",
+          "scene": "headlines",
+          "startFrame": 0,
+          "endFrame": 600,
+          "sourceStartFrame": 0,
+          "clip": {
+            "left": 0.045,
+            "top": 0.045,
+            "right": 0.955,
+            "bottom": 0.955
+          }
+        }
+      ]
+    },
+    {
+      "id": "press",
+      "kind": "typescript",
+      "durationFrames": 600,
+      "entry": "scenes/press.js"
+    },
+    {
+      "id": "headlines",
+      "kind": "html",
+      "durationFrames": 600,
+      "entry": "scenes/headlines.html"
+    }
+  ]
+}

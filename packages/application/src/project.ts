@@ -29,6 +29,7 @@ export function openProject(directory: string): ProjectSnapshot {
   const paths = new Map<string, string>();
   const declaredScripts = new Map<string, Buffer>();
   for (const scene of project.scenes) {
+    if (scene.kind === "group") continue;
     const existing = paths.get(scene.entry.toLowerCase());
     if (existing === scene.entry) continue;
     if (existing)

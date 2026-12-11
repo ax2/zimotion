@@ -60,7 +60,19 @@ pnpm image my-project.zim output/cut.png --frame 24
 pnpm render:project my-project.zim output/my-render --resume
 ```
 
-工程仍以 v1 的 `zimotion.json` 为入口。清单引用 `.js` 或 `.mjs` 时，同目录的 `.ts` 或 `.mts` 源文件优先；加载器会检查类型并在内存编译。额外素材在 `assets/manifest.json` 中列出 ID、相对路径、MIME、SHA-256、来源与许可。每次视频渲染在输出目录下创建独立的 `render-*` 目录。[目录工程契约](docs/adr/015-project-directory-loader.md) · [素材清单 Schema](packages/core/src/assets-v1.schema.json)
+工程从 `zimotion.json` 打开。v1 支持顺切场景，v2 进一步支持镜头、图层与嵌套场景。清单引用 `.js` 或 `.mjs` 时，同目录的 `.ts` 或 `.mts` 源文件优先，加载器会检查类型并在内存编译。额外素材在 `assets/manifest.json` 中声明 ID、相对路径、MIME、SHA-256、来源与许可。每次视频渲染在输出目录下创建独立的 `render-*` 目录。[目录工程契约](docs/adr/015-project-directory-loader.md) · [素材清单 Schema](packages/core/src/assets-v1.schema.json)
+
+### 用镜头和图层编排动态文字
+
+《字有回声》是可移到任意目录的 20 秒工程。五个镜头复用一组 TS Canvas 印纹与 HTML/SVG 文字。工程附带文案所需的中文可变字体，可离线生成成片。将工程副本中的宽高对调即可得到竖屏版。
+
+```sh
+pnpm inspect:frame examples/m1/echo.zim 210
+pnpm image examples/m1/echo.zim output/echo-210.png --frame 210
+pnpm render:project examples/m1/echo.zim output/echo --resume
+```
+
+第 210 帧属于 `weight` 镜头。该镜头的两个叶图层为 `weight/paper` 和 `weight/type/copy`。图层按清单顺序从底到顶绘制，局部帧由父帧减去图层起点，再加源入点得到。[v2 契约](docs/adr/017-layered-project.md) · [工程与五镜分镜](examples/m1/echo.zim/README.md)
 
 ### 包与文档
 

@@ -1,11 +1,12 @@
 import { chromium } from "playwright";
 import type { Browser, BrowserContext, Page } from "playwright";
 import {
-  createProjectTimeline,
+  createLayerTimeline,
   frameRandom,
   parseProject,
 } from "../../core/src/index.js";
-import type { Project, Scene } from "../../core/src/index.js";
+import type { Project, FrameContext, Clip } from "../../core/src/index.js";
+import type { SceneSource } from "../../core/src/project-fields.js";
 import { installBridge } from "./bridge.js";
 
 export interface Resource {
@@ -84,7 +85,7 @@ window.zimotion.onFrame((context) => scene.render(context));
 async function openScene(
   browser: Browser,
   project: Project,
-  scene: Scene,
+  scene: SceneSource,
   resources: Resources,
 ): Promise<ScenePage> {
   const context = await browser.newContext({
@@ -151,13 +152,85 @@ async function openScene(
   }
 }
 
+async function captureScene(
+  scenePage: ScenePage,
+  context: FrameContext,
+  transparent: boolean,
+) {
+  const { page, errors } = scenePage;
+  const checkErrors = () => {
+    if (errors.length) throw new Error(errors.join("\n"));
+  };
+  checkErrors();
+  const { frame, fpsNumerator, fpsDenominator, timeSeconds, durationFrames } =
+    context;
+  await withFrameTimeout(
+    page.evaluate((data) => window.zimotion.setFrame(data), {
+      frame,
+      fpsNumerator,
+      fpsDenominator,
+      timeSeconds,
+      durationFrames,
+    }),
+  );
+  checkErrors();
+  const png = await page.screenshot({
+    type: "png",
+    omitBackground: transparent,
+  });
+  checkErrors();
+  return png;
+}
+
+// Only pixel buffers from scene contexts enter this renderer-owned page.
+async function composite(
+  page: Page,
+  width: number,
+  height: number,
+  layers: { png: string; clip: Clip }[],
+) {
+  const png = await withFrameTimeout(
+    page.evaluate(
+      async ({ width, height, layers }) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, width, height);
+        for (const { png, clip } of layers) {
+          const image = new Image();
+          image.src = "data:image/png;base64," + png;
+          await image.decode();
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(
+            clip.left * width,
+            clip.top * height,
+            (clip.right - clip.left) * width,
+            (clip.bottom - clip.top) * height,
+          );
+          ctx.clip();
+          ctx.drawImage(image, 0, 0);
+          ctx.restore();
+        }
+        return canvas
+          .toDataURL("image/png")
+          .slice("data:image/png;base64,".length);
+      },
+      { width, height, layers },
+    ),
+  );
+  return Buffer.from(png, "base64");
+}
+
 export async function createBrowserRenderer(
   input: Project,
   declaredResources: Resources,
   options: { readonly executablePath?: string } = {},
 ) {
   const project = parseProject(input);
-  const timeline = createProjectTimeline(project);
+  const timeline = createLayerTimeline(project);
   const resources = new Map(declaredResources);
   const browser = await chromium.launch({
     env: chromiumEnvironment(),
@@ -168,9 +241,8 @@ export async function createBrowserRenderer(
       ? { executablePath: options.executablePath }
       : { channel: "chromium" }),
   });
-  let active:
-    | { readonly id: string; readonly scenePage: ScenePage }
-    | undefined;
+  const active = new Map<string, ScenePage>();
+  let compositor: Page | undefined;
   let busy = false;
   let closed = false;
 
@@ -184,43 +256,64 @@ export async function createBrowserRenderer(
         );
       busy = true;
       try {
-        const { scene, context } = timeline.seek(frame);
-        if (active?.id !== scene.id) {
-          await active?.scenePage.context.close();
-          active = undefined;
-          active = {
-            id: scene.id,
-            scenePage: await openScene(browser, project, scene, resources),
-          };
+        const { layers } = timeline.seek(frame);
+        // A sole uncropped layer can be captured directly on Chromium's white
+        // background. This also preserves v1 PNG bytes after manifest migration.
+        const clip = layers.length === 1 ? layers[0]?.clip : undefined;
+        const direct =
+          clip?.left === 0 &&
+          clip.top === 0 &&
+          clip.right === 1 &&
+          clip.bottom === 1;
+        const paths = new Set(layers.map((layer) => layer.path));
+        for (const [key, scenePage] of active) {
+          if (!paths.has(key)) {
+            await scenePage.context.close();
+            active.delete(key);
+          }
         }
-        const { page, errors } = active.scenePage;
-        const checkErrors = () => {
-          if (errors.length) throw new Error(errors.join("\n"));
-        };
-        checkErrors();
-        const {
-          frame: localFrame,
-          fpsNumerator,
-          fpsDenominator,
-          timeSeconds,
-          durationFrames,
-        } = context;
-        await withFrameTimeout(
-          page.evaluate((data) => window.zimotion.setFrame(data), {
-            frame: localFrame,
-            fpsNumerator,
-            fpsDenominator,
-            timeSeconds,
-            durationFrames,
-          }),
+        const buffers: { png: string; clip: Clip }[] = [];
+        for (const { path, scene, context, clip } of layers) {
+          try {
+            let scenePage = active.get(path);
+            if (!scenePage) {
+              scenePage = await openScene(browser, project, scene, resources);
+              active.set(path, scenePage);
+            }
+            const png = await captureScene(scenePage, context, !direct);
+            if (direct) return png;
+            buffers.push({ png: png.toString("base64"), clip });
+          } catch (error) {
+            throw new Error(
+              "Layer " +
+                path +
+                " (" +
+                scene.id +
+                "), source frame " +
+                context.frame +
+                ": " +
+                String(error),
+              { cause: error },
+            );
+          }
+        }
+        compositor ??= await browser.newPage();
+        return await composite(
+          compositor,
+          project.width,
+          project.height,
+          buffers,
         );
-        checkErrors();
-        const screenshot = await page.screenshot({ type: "png" });
-        checkErrors();
-        return screenshot;
       } catch (error) {
-        await active?.scenePage.context.close();
-        active = undefined;
+        try {
+          await Promise.all(
+            [...active.values()].map((scenePage) => scenePage.context.close()),
+          );
+        } finally {
+          active.clear();
+          await compositor?.context().close();
+          compositor = undefined;
+        }
         throw new Error(`Cannot capture frame ${frame}: ${String(error)}`, {
           cause: error,
         });

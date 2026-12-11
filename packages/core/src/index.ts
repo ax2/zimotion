@@ -2,5 +2,14 @@ export * from "./animation.js";
 export * from "./assets.js";
 export * from "./clock.js";
 export * from "./project.js";
+export type {
+  ProjectV2,
+  Shot,
+  Layer,
+  Clip,
+  SourceScene,
+  SceneGroup,
+  ActiveLayer,
+} from "./layered-project.js";
 export * from "./scene.js";
 export * from "./timeline.js";

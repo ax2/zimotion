@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "echo-type",
+      "path": "assets/echo.woff2",
+      "mimeType": "font/woff2",
+      "sha256": "fffe65184a3daa9cc96bb1ae2955652743fe8b0d50102e9e953418be9e8a084f",
+      "source": "Noto Sans SC 2.04, original SHA-256 763146584cf0710223441356b4395e279021b0806c196614377a7a0174ae074a, subset for the example using fontTools 4.69.1",
+      "license": "SIL Open Font License 1.1, see assets/OFL.txt"
+    }
+  ]
+}

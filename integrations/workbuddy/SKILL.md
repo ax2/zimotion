@@ -42,4 +42,13 @@ node (Join-Path $engine "scripts/image.mjs") project demo.zim scene.png --frame 
 node (Join-Path $engine "scripts/render-demo.mjs") mixed
 ```
 
+测试多图层短片时，可使用随本版本提供的《字有回声》。第 210 帧是第三个镜头的起点。检查命令给出当前镜头、可见图层的完整路径、源帧与裁剪范围。
+
+```powershell
+$echoProject = Join-Path $engine "examples/m1/echo.zim"
+node (Join-Path $engine "scripts/inspect-frame.mjs") $echoProject 210
+node (Join-Path $engine "scripts/image.mjs") project $echoProject echo-210.png --frame 210
+node (Join-Path $engine "scripts/render-demo.mjs") --project $echoProject echo-video --resume
+```
+
 打开 `output/mixed/mixed.mp4` 并检查帧数、尺寸、帧率与解码结果。其他可用入口、示例和限制以这个快照内的 `README.md` 与 `package.json` 为准。向用户报告测试提交、执行的命令、实际结果及成片位置。

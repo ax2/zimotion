@@ -1,0 +1,269 @@
+import { createFrameClock } from "./clock.js";
+import type { FrameContext } from "./clock.js";
+import {
+  identifier,
+  integer,
+  objectWithKeys,
+  projectDimensions,
+  sceneSource,
+} from "./project-fields.js";
+import type { ProjectDimensions, SceneSource } from "./project-fields.js";
+import { createTimeline } from "./timeline.js";
+import type { FrameRange } from "./timeline.js";
+
+export interface Shot extends FrameRange {
+  readonly id: string;
+  readonly scene: string;
+  readonly sourceStartFrame: number;
+}
+export interface Clip {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+export interface Layer extends Shot {
+  readonly clip?: Clip;
+}
+interface SceneDefinition {
+  readonly id: string;
+  readonly durationFrames: number;
+}
+export interface SourceScene extends SceneDefinition, SceneSource {}
+export interface SceneGroup extends SceneDefinition {
+  readonly kind: "group";
+  readonly layers: readonly Layer[];
+}
+export interface ProjectV2 extends ProjectDimensions {
+  readonly schemaVersion: 2;
+  readonly scenes: readonly (SourceScene | SceneGroup)[];
+  readonly shots: readonly Shot[];
+}
+
+const extent: Clip = Object.freeze({ left: 0, top: 0, right: 1, bottom: 1 });
+function readClip(value: unknown, path: string): Clip {
+  const record = objectWithKeys(value, path, [
+    "left",
+    "top",
+    "right",
+    "bottom",
+  ]);
+  function edge(key: string) {
+    const v = record[key];
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1)
+      throw new RangeError(path + "." + key + " must be between 0 and 1");
+    return v;
+  }
+  const left = edge("left"),
+    top = edge("top"),
+    right = edge("right"),
+    bottom = edge("bottom");
+  if (left >= right || top >= bottom)
+    throw new RangeError(path + " must have positive area");
+  return Object.freeze({ left, top, right, bottom });
+}
+
+function namedItems<T extends { readonly id: string }>(
+  value: unknown,
+  path: string,
+  parse: (item: unknown, path: string) => T,
+): readonly T[] {
+  if (!Array.isArray(value)) throw new TypeError(path + " must be an array");
+  const ids = new Set<string>();
+  return Object.freeze(
+    Array.from(value, (item, index) => {
+      const result = parse(item, path + "[" + index + "]");
+      if (ids.has(result.id))
+        throw new TypeError(path + " has duplicate id " + result.id);
+      ids.add(result.id);
+      return result;
+    }),
+  );
+}
+
+function placement(
+  value: unknown,
+  path: string,
+  duration: number,
+  layer: boolean,
+): Layer {
+  const input = objectWithKeys(
+    value,
+    path,
+    ["id", "scene", "startFrame", "endFrame", "sourceStartFrame"],
+    layer ? ["clip"] : [],
+  );
+  const id = identifier(input.id, path + ".id"),
+    scene = identifier(input.scene, path + ".scene");
+  const startFrame = integer(input.startFrame, path + ".startFrame", 0);
+  const endFrame = integer(input.endFrame, path + ".endFrame");
+  const sourceStartFrame = integer(
+    input.sourceStartFrame,
+    path + ".sourceStartFrame",
+    0,
+  );
+  if (startFrame >= endFrame || endFrame > duration)
+    throw new RangeError(path + " " + id + " exceeds the parent frame range");
+  return Object.freeze({
+    id,
+    scene,
+    startFrame,
+    endFrame,
+    sourceStartFrame,
+    ...(Object.hasOwn(input, "clip")
+      ? { clip: readClip(input.clip, path + ".clip") }
+      : {}),
+  });
+}
+
+export function parseLayeredProject(value: unknown): ProjectV2 {
+  const input = objectWithKeys(value, "project v2", [
+    "schemaVersion",
+    "width",
+    "height",
+    "fps",
+    "durationFrames",
+    "scenes",
+    "shots",
+  ]);
+  if (input.schemaVersion !== 2)
+    throw new TypeError("Expected schemaVersion 2");
+  const dimensions = projectDimensions(input);
+  const scenes = namedItems(
+    input.scenes,
+    "scenes",
+    (item, path): SourceScene | SceneGroup => {
+      const group = Boolean(
+        item &&
+          typeof item === "object" &&
+          "kind" in item &&
+          item.kind === "group",
+      );
+      const record = objectWithKeys(item, path, [
+        "id",
+        "kind",
+        "durationFrames",
+        group ? "layers" : "entry",
+      ]);
+      const id = identifier(record.id, path + ".id"),
+        durationFrames = integer(
+          record.durationFrames,
+          path + ".durationFrames",
+        );
+      if (group) {
+        const layers = namedItems(
+          record.layers,
+          path + ".layers",
+          (layer, at) => placement(layer, at, durationFrames, true),
+        );
+        return Object.freeze({ id, kind: "group", durationFrames, layers });
+      }
+      return Object.freeze({
+        id,
+        durationFrames,
+        ...sceneSource(record, path),
+      });
+    },
+  );
+  const shots = namedItems(input.shots, "shots", (item, path) =>
+    placement(item, path, dimensions.durationFrames, false),
+  );
+  const byId = new Map(scenes.map((scene) => [scene.id, scene]));
+  function target(ref: Shot, parent: string) {
+    const scene = byId.get(ref.scene);
+    if (!scene)
+      throw new TypeError(
+        parent + "/" + ref.id + " references missing scene " + ref.scene,
+      );
+    if (
+      ref.sourceStartFrame >
+      scene.durationFrames - (ref.endFrame - ref.startFrame)
+    )
+      throw new RangeError(
+        parent + "/" + ref.id + " exceeds source duration of " + scene.id,
+      );
+    return scene;
+  }
+  let next = 0;
+  for (const shot of shots) {
+    if (shot.startFrame !== next)
+      throw new RangeError("Shot " + shot.id + " must start at frame " + next);
+    target(shot, "shots");
+    next = shot.endFrame;
+  }
+  if (next !== dimensions.durationFrames)
+    throw new RangeError("shots must cover the entire project");
+  const checked = new Set<string>(),
+    visiting = new Set<string>();
+  function visit(scene: SourceScene | SceneGroup) {
+    if (scene.kind !== "group" || checked.has(scene.id)) return;
+    if (visiting.has(scene.id))
+      throw new TypeError(
+        "Scene cycle: " + [...visiting, scene.id].join(" -> "),
+      );
+    visiting.add(scene.id);
+    for (const layer of scene.layers) visit(target(layer, scene.id));
+    visiting.delete(scene.id);
+    checked.add(scene.id);
+  }
+  for (const scene of scenes) visit(scene);
+  return Object.freeze({ schemaVersion: 2, ...dimensions, scenes, shots });
+}
+
+export interface ActiveLayer {
+  readonly path: string;
+  readonly scene: SourceScene;
+  readonly context: FrameContext;
+  readonly clip: Clip;
+}
+
+export function layeredTimeline(project: ProjectV2) {
+  const timeline = createTimeline(project.shots, project.durationFrames);
+  const scenes = new Map(project.scenes.map((scene) => [scene.id, scene]));
+  const clocks = new Map(
+    project.scenes.map((scene) => [
+      scene.id,
+      createFrameClock(project.fps, scene.durationFrames),
+    ]),
+  );
+  return {
+    seek(frame: number) {
+      const shot = timeline.at(frame)[0]!;
+      const layers: ActiveLayer[] = [];
+      function expand(
+        ref: Shot,
+        parentFrame: number,
+        path: string,
+        clip: Clip,
+      ) {
+        const scene = scenes.get(ref.scene)!;
+        const local = parentFrame - ref.startFrame + ref.sourceStartFrame;
+        if (scene.kind !== "group") {
+          layers.push({
+            scene,
+            path,
+            clip,
+            context: clocks.get(scene.id)!.seek(local),
+          });
+          return;
+        }
+        for (const layer of scene.layers) {
+          if (local < layer.startFrame || local >= layer.endFrame) continue;
+          const crop = layer.clip;
+          const bounds = crop
+            ? {
+                left: Math.max(clip.left, crop.left),
+                top: Math.max(clip.top, crop.top),
+                right: Math.min(clip.right, crop.right),
+                bottom: Math.min(clip.bottom, crop.bottom),
+              }
+            : clip;
+          if (bounds.left < bounds.right && bounds.top < bounds.bottom)
+            expand(layer, local, path + "/" + layer.id, bounds);
+        }
+      }
+      expand(shot, frame, shot.id, extent);
+      return { shot, layers };
+    },
+  };
+}

@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion layered project v2",
+  "description": "Frame ranges, ID uniqueness, reference resolution, cycle checks and clip edge ordering are additionally validated by parseProject.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "width",
+    "height",
+    "fps",
+    "durationFrames",
+    "scenes",
+    "shots"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "width": {
+      "$ref": "#/$defs/positive"
+    },
+    "height": {
+      "$ref": "#/$defs/positive"
+    },
+    "fps": {
+      "type": "object",
+      "required": ["numerator", "denominator"],
+      "additionalProperties": false,
+      "properties": {
+        "numerator": {
+          "$ref": "#/$defs/positive"
+        },
+        "denominator": {
+          "$ref": "#/$defs/positive"
+        }
+      }
+    },
+    "durationFrames": {
+      "$ref": "#/$defs/positive"
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["id", "durationFrames", "kind", "entry"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "durationFrames": {
+                "$ref": "#/$defs/positive"
+              },
+              "kind": {
+                "const": "html"
+              },
+              "entry": {
+                "type": "string",
+                "pattern": "^(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*\\.html$"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["id", "durationFrames", "kind", "entry"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "durationFrames": {
+                "$ref": "#/$defs/positive"
+              },
+              "kind": {
+                "const": "typescript"
+              },
+              "entry": {
+                "type": "string",
+                "pattern": "^(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*\\.m?js$"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["id", "durationFrames", "kind", "layers"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "durationFrames": {
+                "$ref": "#/$defs/positive"
+              },
+              "kind": {
+                "const": "group"
+              },
+              "layers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/layer"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/shot"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "positive": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "frame": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "edge": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "shot": {
+      "type": "object",
+      "required": ["id", "scene", "startFrame", "endFrame", "sourceStartFrame"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "scene": {
+          "$ref": "#/$defs/id"
+        },
+        "startFrame": {
+          "$ref": "#/$defs/frame"
+        },
+        "endFrame": {
+          "$ref": "#/$defs/positive"
+        },
+        "sourceStartFrame": {
+          "$ref": "#/$defs/frame"
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": ["id", "scene", "startFrame", "endFrame", "sourceStartFrame"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "scene": {
+          "$ref": "#/$defs/id"
+        },
+        "startFrame": {
+          "$ref": "#/$defs/frame"
+        },
+        "endFrame": {
+          "$ref": "#/$defs/positive"
+        },
+        "sourceStartFrame": {
+          "$ref": "#/$defs/frame"
+        },
+        "clip": {
+          "type": "object",
+          "required": ["left", "top", "right", "bottom"],
+          "additionalProperties": false,
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/edge"
+            },
+            "top": {
+              "$ref": "#/$defs/edge"
+            },
+            "right": {
+              "$ref": "#/$defs/edge"
+            },
+            "bottom": {
+              "$ref": "#/$defs/edge"
+            }
+          }
+        }
+      }
+    }
+  }
+}

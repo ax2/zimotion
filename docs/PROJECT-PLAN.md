@@ -2,7 +2,7 @@
 
 2026-12-11 · 以 Complete Design Baseline 1.1 和当前工作区为起点。本页用于产品范围与技术取舍，[交付计划](DELIVERY-PLAN.md) 用于排期、任务依赖和验收。[实测记录](M0.md) 用于判断某项能力能否对用户开放。
 
-**M0 已通过退出评审，M1 已交付可移植工程、静态 PNG 与公众号封面。** 开发者可以移动混合工程，修改源码和素材，在新目录导出视频或指定帧。内容编辑可用同一引擎生成多种风格的横版和方版公众号封面。下一项是可寻址图层和嵌套场景的局部帧映射。[M0 证据](M0.md#退出评审) · [静态输出决策](adr/016-static-images.md)
+**M0 已通过退出评审，M1 已交付可移植工程、静态 PNG 与公众号封面。** 开发者可以移动混合工程，修改源码和素材，在新目录导出视频或指定帧。内容编辑可用同一引擎生成多种风格的横版和方版公众号封面。v2 已贯通可寻址图层、嵌套局部帧和第一部动态文字基础作品。下一项是可复用的动画组合。[多图层工程](adr/017-layered-project.md) [M0 证据](M0.md#退出评审) · [静态输出决策](adr/016-static-images.md)
 
 ## 产品交付给谁
 
@@ -20,8 +20,8 @@ ZiMotion 作为 Zicode 下的独立 MIT 项目发布。优先解决“生成后�
 
 | 边界 | 当前可依赖的能力 | 影响设计的缺口 |
 |---|---|---|
-| 工程与时间 | Project v1 严格校验；工程上的 Scene 连续覆盖全长；FrameClock 支持有理数 FPS；Timeline 接受重叠区间；数值关键帧支持四种 easing | Project v1 的场景序列只支持顺切。通用区间查询还需发展为可合成的 Layer、Shot 和嵌套场景语义。[模型实现](../packages/core/src/project.ts) |
-| 双创作接口 | TS 与 HTML 共用场景局部帧；可导出独立 Mixed 源工程，按清单验证素材并在内存编译 TS | 可信本地工程使用相对导入或版本化的 SDK 模块。可寻址图层与嵌套合成留到工作包 B。[目录加载器](../packages/application/src/project.ts) |
+| 工程与时间 | Project v1 严格校验；工程上的 Scene 连续覆盖全长；FrameClock 支持有理数 FPS；Timeline 接受重叠区间；数值关键帧支持四种 easing | v2 已支持独立 Shot、Group、Layer、源入点与嵌套裁剪。变速与可复用动画组合待验证。[模型实现](../packages/core/src/project.ts) |
+| 双创作接口 | TS 与 HTML 共用场景局部帧；可导出独立 Mixed 源工程，按清单验证素材并在内存编译 TS | 可信本地工程使用相对导入或版本化的 SDK 模块。两种入口均可作为 v2 叶图层进行透明合成。[目录加载器](../packages/application/src/project.ts) |
 | 静态图像 | 通过正式渲染路径提取任意有效帧，或生成编辑、蓝图、水墨三种封面；效果可独立组合 | 首版输出 PNG。固定环境复现中文排版时，需要一致的字体。[静态图像设计](adr/016-static-images.md) |
 | 浏览器与编码 | 软件 2D 光栅、逐帧截图、字体及 HTML 图片就绪屏障、单视频轨 H.264、时间戳校验和完整解码 | 正式桥主动拒绝原生 audio/video；暂无离线多轨合成、媒体定位或非可信代码执行保证。[帧桥](../packages/browser/src/bridge.ts) · [编码器](../packages/browser/src/encoder.ts) |
 | 调度与复用 | 独立 Renderer 可并行；示例按工程和环境摘要恢复经过校验的帧，损坏帧可重算 | 检查点属于 Demo 脚本。尚无对外 Job、取消语义、场景依赖失效或产品级 Worker 池。[检查点](../scripts/frame-checkpoints.mjs) |
