@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": {
+    "numerator": 30,
+    "denominator": 1
+  },
+  "durationFrames": 720,
+  "scenes": [
+    {
+      "id": "optics",
+      "kind": "typescript",
+      "entry": "scenes/studio.js",
+      "durationFrames": 720
+    }
+  ],
+  "shots": [
+    {
+      "id": "edge",
+      "scene": "optics",
+      "startFrame": 0,
+      "endFrame": 120,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "glass",
+      "scene": "optics",
+      "startFrame": 120,
+      "endFrame": 270,
+      "sourceStartFrame": 120
+    },
+    {
+      "id": "wrap",
+      "scene": "optics",
+      "startFrame": 270,
+      "endFrame": 435,
+      "sourceStartFrame": 270
+    },
+    {
+      "id": "impact",
+      "scene": "optics",
+      "startFrame": 435,
+      "endFrame": 570,
+      "sourceStartFrame": 435
+    },
+    {
+      "id": "signature",
+      "scene": "optics",
+      "startFrame": 570,
+      "endFrame": 720,
+      "sourceStartFrame": 570
+    }
+  ]
+}

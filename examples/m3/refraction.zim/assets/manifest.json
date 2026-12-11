@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "refraction-serif",
+      "path": "assets/refraction.woff2",
+      "mimeType": "font/woff2",
+      "sha256": "270e46f9688e9410fd8872b33f4ef34a16aaea18a761e7ff080a04c7661772df",
+      "source": "Noto Serif SC variable font, original SHA-256 a4aed9985a5916fbf6690456f8732a9fccd517938e353165d4142b4f11a39280",
+      "license": "SIL Open Font License 1.1, see assets/OFL.txt"
+    }
+  ]
+}

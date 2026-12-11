@@ -87,3 +87,30 @@ jobs:
             output/tranquility-review/**
             output/tranquility-jobs/**/result/render.mp4
             output/tranquility-render.json
+
+  refraction:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Render the professional look-development example
+        run: |
+          pnpm zimotion export examples/m3/refraction.zim output/refraction-source.zim --include README.md
+          pnpm zimotion preview output/refraction-source.zim output/refraction-review --frame 67 --frame 200 --frame 375 --frame 492 --frame 684
+          node scripts/zimotion.mjs render output/refraction-source.zim output/refraction-jobs --workers 2 --wait > output/refraction-render.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m3-refraction
+          if-no-files-found: error
+          path: |
+            output/refraction-source.zim/**
+            output/refraction-review/**
+            output/refraction-jobs/**/result/render.mp4
+            output/refraction-render.json

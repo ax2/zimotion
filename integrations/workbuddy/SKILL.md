@@ -95,6 +95,14 @@ node $zi preview tranquility.zim tranquility-review --frame 105 --frame 331 --fr
 node $zi render tranquility.zim tranquility-jobs --workers 2 --wait
 ```
 
+测试 WebGL 2 和高端素材时可导出《折光》。第 67 帧看金属倒角，第 200 帧看玻璃和叶片，第 375 帧看缠绕，第 492 帧看粒子，第 684 帧可作为封面。导出副本支持改画幅后再从同一帧出图。
+
+```powershell
+node $zi export (Join-Path $engine "examples/m3/refraction.zim") refraction.zim --include README.md
+node $zi preview refraction.zim refraction-review --frame 67 --frame 200 --frame 375 --frame 492 --frame 684
+node $zi render refraction.zim refraction-jobs --workers 2 --wait
+```
+
 测试后台渲染时保存启动命令返回的作业目录。以下命令使用当前提交的引擎和两个 Worker。需要中断时执行 `cancel`，查询到 `cancelled` 后用 `resume` 恢复同一目录。进度记录中的 `restored` 给出本轮已复用的帧数。只有 `succeeded` 状态会给出可交付的产物路径。
 
 ```powershell

@@ -160,6 +160,17 @@ pnpm zimotion render examples/m1/tranquility.zim output/tranquility-jobs --worke
 
 [分镜与资料授权](examples/m1/tranquility.zim/README.md) · [专业视觉路线](docs/design/04-VISUAL-SYSTEM.md#11-成片目标与第一支视觉标杆)
 
+### 专业视觉样片《折光》
+
+24 秒原创品牌片。WebGL 2 在同一场景中计算倒角反射、玻璃折射、金属带缠绕和触地粒子。将清单宽高对调可重排为竖版，第 684 帧可按横版 1880×800 或方版 1080×1080 输出封面。
+
+```sh
+pnpm zimotion preview examples/m3/refraction.zim output/refraction-review --frame 67 --frame 200 --frame 375 --frame 492 --frame 684
+pnpm zimotion render examples/m3/refraction.zim output/refraction-jobs --workers 2 --wait
+```
+
+[分镜、设计案例和出图方法](examples/m3/refraction.zim/README.md)
+
 ### 跨场景复用动画
 
 HTML 模块与 TypeScript 场景均可从 `/@zimotion/v1/motion.js` 导入 `compileMotion`。例如，同一条轨道让五个字分别在第 0、4、8、12、16 帧开始显现。
