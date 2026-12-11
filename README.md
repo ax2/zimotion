@@ -116,6 +116,17 @@ pnpm render:project examples/m1/echo.zim output/echo --resume
 
 第 210 帧属于 `weight` 镜头。该镜头的两个叶图层为 `weight/paper` 和 `weight/type/copy`。图层按清单顺序从底到顶绘制，局部帧由父帧减去图层起点，再加源入点得到。[v2 契约](docs/adr/017-layered-project.md) · [工程与五镜分镜](examples/m1/echo.zim/README.md)
 
+### 从实测数据生成信息图
+
+《两路采帧，能快多少？》用 12 次 Windows 基准测量生成一部 45 秒短片。编辑工程内的 JSON 可修改标题、数据、单位和来源。第 560 帧是完整柱图，可单独导出作配图。
+
+```sh
+pnpm zimotion snapshot examples/m1/frame-study.zim output/study-chart.png --frame 560
+pnpm zimotion render examples/m1/frame-study.zim output/study-jobs --workers 2 --wait
+```
+
+工程含六个分镜、横竖两种排版和授权中文字体。[分镜与改数示例](examples/m1/frame-study.zim/README.md) · [逐次测量](docs/benchmarks/m0-windows.csv)
+
 ### 跨场景复用动画
 
 HTML 模块与 TypeScript 场景均可从 `/@zimotion/v1/motion.js` 导入 `compileMotion`。例如，同一条轨道让五个字分别在第 0、4、8、12、16 帧开始显现。

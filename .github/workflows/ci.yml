@@ -39,6 +39,9 @@ jobs:
           pnpm zimotion export examples/m1/echo.zim output/echo-source.zim --include README.md
           pnpm zimotion preview output/echo-source.zim output/echo-review
           pnpm render:project output/echo-source.zim output/echo
+          pnpm zimotion export examples/m1/frame-study.zim output/study-source.zim --include README.md
+          pnpm zimotion preview output/study-source.zim output/study-review --frame 100 --frame 330 --frame 560 --frame 870 --frame 1130 --frame 1320
+          node scripts/zimotion.mjs render output/study-source.zim output/study-jobs --workers 2 --wait > output/study-render.json
           pnpm cover output/covers/editorial.png --title "城市的另一面" --subtitle "从三座街区，看见日常设计" --style editorial --effect grain
           pnpm cover output/covers/blueprint.png --title "时间的结构" --style blueprint --effect glow
           pnpm cover output/covers/ink.png --title "山水之间" --style ink --format square --effect halftone
@@ -59,3 +62,7 @@ jobs:
             output/echo/render-*/frames/000270.png
             output/echo-source.zim/**
             output/echo-review/**
+            output/study-source.zim/**
+            output/study-review/**
+            output/study-jobs/**/result/render.mp4
+            output/study-render.json

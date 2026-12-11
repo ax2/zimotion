@@ -63,6 +63,14 @@ node (Join-Path $engine "scripts/render-demo.mjs") --project $echoProject echo-v
 
 测试动画组合时，把 `$echoProject` 复制到当前测试工作目录，再编辑副本的 `assets/motion.json`。例如缩短 `accent` 的停顿，更新素材清单中该 JSON 的 SHA-256，重新导出重音镜头，比较字重与印纹线宽是否同时回落。逐字出现的间隔由 `letter.staggerFrames` 控制。
 
+测试数据图和静态配图时，先从当前版本导出《两路采帧，能快多少？》。第 560 帧是四根采集耗时柱。可按导出的 README 修改数据、来源和单位并更新素材摘要，再渲染同一帧作对照。
+
+```powershell
+node $zi export (Join-Path $engine "examples/m1/frame-study.zim") study.zim --include README.md
+node $zi snapshot study.zim study-chart.png --frame 560
+node $zi render study.zim study-jobs --workers 2 --wait
+```
+
 测试后台渲染时保存启动命令返回的作业目录。以下命令使用当前提交的引擎和两个 Worker。需要中断时执行 `cancel`，查询到 `cancelled` 后用 `resume` 恢复同一目录。进度记录中的 `restored` 给出本轮已复用的帧数。只有 `succeeded` 状态会给出可交付的产物路径。
 
 ```powershell

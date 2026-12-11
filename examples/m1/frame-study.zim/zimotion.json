@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": {
+    "numerator": 30,
+    "denominator": 1
+  },
+  "durationFrames": 1350,
+  "scenes": [
+    {
+      "id": "question",
+      "kind": "typescript",
+      "entry": "scenes/question.js",
+      "durationFrames": 150
+    },
+    {
+      "id": "design",
+      "kind": "typescript",
+      "entry": "scenes/design.js",
+      "durationFrames": 210
+    },
+    {
+      "id": "bars",
+      "kind": "typescript",
+      "entry": "scenes/bars.js",
+      "durationFrames": 300
+    },
+    {
+      "id": "dispatch",
+      "kind": "typescript",
+      "entry": "scenes/dispatch.js",
+      "durationFrames": 300
+    },
+    {
+      "id": "stages",
+      "kind": "typescript",
+      "entry": "scenes/stages.js",
+      "durationFrames": 240
+    },
+    {
+      "id": "finding",
+      "kind": "typescript",
+      "entry": "scenes/finding.js",
+      "durationFrames": 150
+    }
+  ],
+  "shots": [
+    {
+      "id": "question",
+      "scene": "question",
+      "startFrame": 0,
+      "endFrame": 150,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "design",
+      "scene": "design",
+      "startFrame": 150,
+      "endFrame": 360,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "bars",
+      "scene": "bars",
+      "startFrame": 360,
+      "endFrame": 660,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "dispatch",
+      "scene": "dispatch",
+      "startFrame": 660,
+      "endFrame": 960,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "stages",
+      "scene": "stages",
+      "startFrame": 960,
+      "endFrame": 1200,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "finding",
+      "scene": "finding",
+      "startFrame": 1200,
+      "endFrame": 1350,
+      "sourceStartFrame": 0
+    }
+  ]
+}

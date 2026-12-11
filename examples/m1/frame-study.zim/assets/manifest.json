@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "study-data",
+      "path": "assets/study.json",
+      "mimeType": "application/json",
+      "sha256": "9c5dc7a8e8154a21a90531bc229faabd5546a576dc4d928b84a1a5d17fff8e8a",
+      "source": "ZiMotion M0 Windows benchmark, docs/benchmarks/m0-windows.csv",
+      "license": "MIT"
+    },
+    {
+      "id": "study-type",
+      "path": "assets/study.woff2",
+      "mimeType": "font/woff2",
+      "sha256": "94f85a564d9fb3a5e77a1d2aef48274060ae2eebef7de494a57e303c2c64f4b8",
+      "source": "Noto Sans SC 2.04, original SHA-256 763146584cf0710223441356b4395e279021b0806c196614377a7a0174ae074a, subset for the example using fontTools 4.69.1",
+      "license": "SIL Open Font License 1.1, see assets/OFL.txt"
+    }
+  ]
+}
