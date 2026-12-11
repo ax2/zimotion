@@ -161,6 +161,8 @@ export async function createBrowserRenderer(
   const resources = new Map(declaredResources);
   const browser = await chromium.launch({
     env: chromiumEnvironment(),
+    // Keep the M0 2D raster path consistent between browser workers.
+    args: ["--disable-gpu", "--disable-lcd-text"],
     // Use the pinned full Chromium distribution when no explicit local executable is selected.
     ...(options.executablePath
       ? { executablePath: options.executablePath }

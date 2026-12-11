@@ -24,9 +24,12 @@ Linux 上可用 `pnpm exec playwright install --with-deps chromium` 一并安装
 | `pnpm demo html` | HTML/CSS 和 Canvas 场景 |
 | `pnpm demo mixed` | 同一工程按时间轴拼接两种场景 |
 | `pnpm demo mixed --frames-only` | 只输出 PNG |
-| `pnpm bench:m0 1920x1080` | 单 Worker 帧采集基准，输出 JSON |
+| `pnpm demo mixed --resume` | 恢复已校验的帧检查点，并导出 MP4 |
+| `pnpm bench:m0 1920x1080 2 --encode` | 双 Worker 采集基准，另计 PNG 写入和编码校验耗时 |
 
 产物在 `output/<示例名>/`。示例会编译 TypeScript 源文件，并为混合场景加载仓库内共享的示例资源。渲染全程无需 AI Key。
+
+渲染中断后，重跑相同的 `--resume` 命令即可复用完整帧。每次运行的产物写入独立的 `resumed-*` 目录。检查点用于同一台机器、同一浏览器和字体配置。更换系统字体或图形驱动后，可设一个新的 `ZIMOTION_CACHE_EPOCH` 值来切换检查点。
 
 ## 开发
 

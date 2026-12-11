@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc && node scripts/copy-schema.mjs",
     "test": "pnpm build && node --test tests/core.test.mjs",
-    "test:render": "pnpm build && node --test tests/render.test.mjs",
+    "test:render": "pnpm build && node --test --test-concurrency=1 tests/render.test.mjs tests/checkpoints.test.mjs",
     "demo": "node scripts/render-demo.mjs",
     "bench:m0": "node scripts/benchmark.mjs"
   },

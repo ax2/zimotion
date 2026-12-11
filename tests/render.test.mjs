@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { chromium } from "playwright";
+import { installBridge } from "../dist/packages/browser/src/bridge.js";
 import { createBrowserRenderer } from "../dist/packages/browser/src/renderer.js";
 import { encodeMp4 } from "../dist/packages/browser/src/encoder.js";
+import { frameRandom } from "../dist/packages/core/src/clock.js";
 import { browserOptions, loadDemo } from "../scripts/fixtures.mjs";
 
 function hash(value) {
@@ -55,6 +65,47 @@ test(
 );
 
 test(
+  "the complete 1080p mixed sequence matches across browser workers",
+  { timeout: 90000 },
+  async (t) => {
+    const { project, resources } = await loadDemo("mixed");
+    project.width = 1920;
+    project.height = 1080;
+    const options = browserOptions();
+    const serial = await createBrowserRenderer(project, resources, options);
+    const expected = [];
+    try {
+      for (let frame = 0; frame < project.durationFrames; frame++) {
+        expected.push(hash(await serial.capture(frame)));
+      }
+    } finally {
+      await serial.close();
+    }
+
+    const first = await createBrowserRenderer(project, resources, options);
+    t.after(() => first.close());
+    const second = await createBrowserRenderer(project, resources, options);
+    t.after(() => second.close());
+    const midpoint = Math.floor(project.durationFrames / 2);
+    const ranges = [
+      [first, 0, midpoint],
+      [second, midpoint, project.durationFrames],
+    ];
+    await Promise.all(
+      ranges.map(async ([worker, start, end]) => {
+        for (let frame = start; frame < end; frame++) {
+          assert.equal(
+            hash(await worker.capture(frame)),
+            expected[frame],
+            `frame ${frame}`,
+          );
+        }
+      }),
+    );
+  },
+);
+
+test(
   "capture awaits frame updates and declared image decoding",
   { timeout: 30000 },
   async (t) => {
@@ -89,6 +140,80 @@ test(
     const first = hash(await renderer.capture(0));
     assert.notEqual(hash(await renderer.capture(1)), first);
     assert.equal(hash(await renderer.capture(0)), first);
+  },
+);
+
+test(
+  "frame bridge waits for a delayed declared font before completing a frame",
+  { timeout: 30000 },
+  async (t) => {
+    const font = await readFile(
+      new URL("./fixtures/Ahem.ttf", import.meta.url),
+    );
+    const options = browserOptions();
+    const browser = await chromium.launch(
+      options.executablePath ? options : { channel: "chromium" },
+    );
+    t.after(() => browser.close());
+    const page = await browser.newPage({
+      viewport: { width: 160, height: 100 },
+    });
+    const gate = Promise.withResolvers();
+    await page.addInitScript({
+      content: `(${installBridge.toString()})(${frameRandom.toString()});`,
+    });
+    await page.route("**/*", async (route) => {
+      const url = route.request().url();
+      if (url === "http://zimotion.invalid/fixture") {
+        await route.fulfill({
+          contentType: "text/html",
+          body: `<!doctype html><style>
+            @font-face { font-family: Ahem; src: url('/Ahem.ttf'); font-display: swap }
+            body { margin: 0; font: 32px/1 serif }
+            body.loaded { font-family: Ahem, serif }
+            </style><span>ABC</span><script>
+            window.zimotion.onFrame(() => document.body.classList.add('loaded'));
+            </script>`,
+        });
+      } else if (url === "http://zimotion.invalid/Ahem.ttf") {
+        await gate.promise;
+        await route.fulfill({ contentType: "font/ttf", body: font });
+      } else {
+        await route.abort();
+      }
+    });
+    await page.goto("http://zimotion.invalid/fixture");
+    const fallback = hash(await page.screenshot());
+    const request = page.waitForRequest("http://zimotion.invalid/Ahem.ttf", {
+      timeout: 10000,
+    });
+    let completed = false;
+    const frame = page
+      .evaluate(() =>
+        window.zimotion.setFrame({
+          frame: 0,
+          fpsNumerator: 30,
+          fpsDenominator: 1,
+          timeSeconds: 0,
+          durationFrames: 1,
+        }),
+      )
+      .then(() => {
+        completed = true;
+      });
+    try {
+      await request;
+      assert.equal(await page.evaluate(() => document.fonts.status), "loading");
+      assert.equal(completed, false);
+    } finally {
+      gate.resolve();
+      await frame;
+    }
+    assert.equal(
+      await page.evaluate(() => Array.from(document.fonts)[0].status),
+      "loaded",
+    );
+    assert.notEqual(hash(await page.screenshot()), fallback);
   },
 );
 
