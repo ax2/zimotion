@@ -8,6 +8,26 @@ import { readProjectFile, resourceUrl } from "./files.js";
 const virtualRoot = "/__zimotion_project__/";
 const sdkPrefix = "/@zimotion/v1/";
 const jsMime = "text/javascript; charset=utf-8";
+const sdkModules = [
+  "scene",
+  "animation",
+  "clock",
+  "motion",
+  "validation",
+] as const;
+const sdkFile = (stem: string, ext: string) =>
+  new URL("../../core/src/" + stem + ext, import.meta.url);
+
+function addSdkRuntime(resources: Map<string, Resource>) {
+  for (const stem of sdkModules) {
+    const url = sdkPrefix + stem + ".js";
+    if (!resources.has(url))
+      resources.set(url, {
+        body: readFileSync(sdkFile(stem, ".js")),
+        contentType: jsMime,
+      });
+  }
+}
 
 export function compileModules(
   root: string,
@@ -15,6 +35,13 @@ export function compileModules(
   resources: Map<string, Resource>,
   declaredScripts: ReadonlyMap<string, Buffer>,
 ): void {
+  // Inline HTML modules use native browser resolution, including in HTML-only projects.
+  if (
+    [...resources.values()].some(
+      (resource) => resource.contentType.split(";")[0] === "text/html",
+    )
+  )
+    addSdkRuntime(resources);
   if (!entries.length) return;
   const sourceFiles = new Map<string, ts.SourceFile>();
   const modules = new Map<string, ts.ResolvedModuleFull>();
@@ -28,6 +55,7 @@ export function compileModules(
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
+    resolveJsonModule: true,
     strict: true,
     verbatimModuleSyntax: true,
     allowJs: true,
@@ -79,13 +107,11 @@ export function compileModules(
   }
 
   function registerSdk() {
-    for (const stem of ["scene", "animation", "clock"]) {
+    addSdkRuntime(resources);
+    for (const stem of sdkModules) {
       const path = sdkPrefix.slice(1) + stem;
-      const base = new URL("../../core/src/" + stem, import.meta.url);
-      const js = readFileSync(new URL(base.href + ".js"));
-      const declaration = readFileSync(new URL(base.href + ".d.ts"));
+      const declaration = readFileSync(sdkFile(stem, ".d.ts"));
       register(path + ".js", path + ".d.ts", declaration, ts.Extension.Dts);
-      resources.set("/" + path + ".js", { body: js, contentType: jsMime });
     }
   }
 
@@ -97,15 +123,25 @@ export function compileModules(
       registerSdk();
     const existing = modules.get(path);
     if (existing) return existing;
-    if (!isProjectFilePath(path) || !/\.m?js$/u.test(path))
+    if (!isProjectFilePath(path) || !/\.(?:m?js|json)$/u.test(path))
       throw new Error(
-        "Expected a project-relative .js or .mjs module: " + path,
+        "Expected a project-relative JS or declared JSON module: " + path,
       );
     const key = path.toLowerCase();
     if (spellings.has(key) && spellings.get(key) !== path)
       throw new Error("Inconsistent module path casing: " + path);
     spellings.set(key, path);
     const url = resourceUrl(path);
+    if (path.endsWith(".json")) {
+      const data = resources.get(url);
+      if (data?.contentType !== "application/json")
+        throw new Error(
+          "Declare JSON module " +
+            path +
+            " with MIME application/json in assets/manifest.json",
+        );
+      return register(path, path, Buffer.from(data.body), ts.Extension.Json);
+    }
     if (resources.has(url) && !declaredScripts.has(path))
       throw new Error("Conflicting resource: " + path);
     const mts = path.endsWith(".mjs");

@@ -172,12 +172,12 @@ test(
 );
 
 test(
-  "the Echo showcase renders its five shots, reflows in portrait and seeks repeatably",
+  "the Echo showcase renders five shots in both layouts and isolates a shot edit",
   { timeout: 90000 },
   async (t) => {
     const { project, resources } = openProject(base);
     const frames = [
-      0, 89, 90, 150, 209, 210, 270, 329, 330, 401, 402, 479, 480, 599,
+      0, 89, 90, 150, 209, 210, 270, 329, 330, 390, 401, 402, 479, 480, 599,
     ];
     for (const [width, height] of [
       [640, 360],
@@ -188,20 +188,37 @@ test(
         resources,
         browserOptions(),
       );
+      const images = new Map();
       try {
-        const images = [];
-        for (const frame of frames) images.push(await renderer.capture(frame));
+        for (const frame of frames)
+          images.set(frame, await renderer.capture(frame));
         assert.equal(
-          new Set(images.map((b) => b.toString("base64"))).size,
+          new Set(Array.from(images.values(), (b) => b.toString("base64")))
+            .size,
           frames.length,
         );
-        assert.deepEqual(await renderer.capture(90), images[2]);
-        for (const image of images) {
+        assert.deepEqual(await renderer.capture(90), images.get(90));
+        for (const image of images.values()) {
           assert.equal(image.readUInt32BE(16), width);
           assert.equal(image.readUInt32BE(20), height);
         }
       } finally {
         await renderer.close();
+      }
+      const shots = project.shots.map((shot) =>
+        shot.id === "weight" ? { ...shot, sourceStartFrame: 330 } : shot,
+      );
+      const edited = await createBrowserRenderer(
+        { ...project, width, height, shots },
+        resources,
+        browserOptions(),
+      );
+      try {
+        assert.deepEqual(await edited.capture(270), images.get(390));
+        assert.deepEqual(await edited.capture(150), images.get(150));
+        assert.deepEqual(await edited.capture(599), images.get(599));
+      } finally {
+        await edited.close();
       }
     }
   },

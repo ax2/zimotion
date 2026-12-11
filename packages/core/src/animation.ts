@@ -15,11 +15,15 @@ const easingFunctions = {
 
 export type Easing = keyof typeof easingFunctions;
 
+export function isEasing(value: unknown): value is Easing {
+  return typeof value === "string" && Object.hasOwn(easingFunctions, value);
+}
+
 export function createAnimation(
   keyframes: readonly Keyframe[],
   easing: Easing = "linear",
 ) {
-  if (!Object.hasOwn(easingFunctions, easing)) {
+  if (!isEasing(easing)) {
     throw new RangeError(`Unknown easing: ${easing}`);
   }
   const ease = easingFunctions[easing];

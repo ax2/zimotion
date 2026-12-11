@@ -2,6 +2,14 @@
   "schemaVersion": 1,
   "assets": [
     {
+      "id": "echo-motion",
+      "path": "assets/motion.json",
+      "mimeType": "application/json",
+      "sha256": "84234c7924416ffa4b91188e16b0d9686ca86f60d0a73edfe02afb28a369b7da",
+      "source": "ZiMotion Echo timing and animation score",
+      "license": "MIT"
+    },
+    {
       "id": "echo-type",
       "path": "assets/echo.woff2",
       "mimeType": "font/woff2",

@@ -54,7 +54,7 @@
       line-height: 1.13;
       font-weight: 820;
       letter-spacing: -0.075em;
-      white-space: nowrap;
+      white-space: pre;
     }
     h1 span {
       display: inline-block;
@@ -98,10 +98,13 @@
     <h1></h1>
     <p></p>
   </main>
-  <script>
+  <script type="module">
+    import { compileMotion } from "/@zimotion/v1/motion.js";
+    import score from "../assets/motion.json" with { type: "json" };
+    const motion = compileMotion(score);
     const passages = [
       [0, "字有回声", "一笔落下，纸上有声。"],
-      [90, "行与行之间", "留一点空白，让下一句呼吸。"],
+      [90, "行与行\n之间", "留一点空白，让下一句呼吸。"],
       [210, "重音", "把声音，压进字的重量。"],
       [330, "忽而疏朗", "拉开字距，句子也有了停顿。"],
       [402, "忽而紧密", "字与字靠近，节拍随之加快。"],
@@ -116,6 +119,7 @@
       if (title.textContent !== headline) {
         title.replaceChildren(
           ...Array.from(headline, (c) => {
+            if (c === "\n") return document.createTextNode(c);
             const s = document.createElement("span");
             s.textContent = c;
             return s;
@@ -126,18 +130,21 @@
       const emphasis = start === 210;
       document.body.classList.toggle("dark", emphasis);
       for (const [i, span] of Array.from(title.children).entries()) {
-        const progress = Math.min(1, Math.max(0, (local + 6 - i * 4) / 16));
-        const settle = (1 - progress) ** 3;
-        span.style.opacity = String(1 - settle);
-        span.style.transform = "translateY(" + settle * 0.35 + "em)";
+        const reveal = motion.sample("letter", local + 6, i);
+        span.style.opacity = String(reveal);
+        span.style.transform = "translateY(" + (1 - reveal) * 0.35 + "em)";
       }
       title.style.fontWeight = String(
-        emphasis ? Math.round(360 + 520 * Math.min(1, local / 38)) : 820,
+        emphasis ? Math.round(360 + 520 * motion.sample("accent", frame)) : 820,
       );
       title.style.letterSpacing =
-        start === 330 ? Math.min(0.09, local * 0.002) + "em" : "-.075em";
+        start === 330
+          ? motion.sample("spacing", local) * 0.09 + "em"
+          : "-.075em";
       wave.style.strokeDasharray = "110";
-      wave.style.strokeDashoffset = String(54 * (1 - Math.min(1, local / 25)));
+      wave.style.strokeDashoffset = String(
+        54 * (1 - motion.sample("wave", local)),
+      );
       await document.fonts.ready;
       if (title.scrollWidth > title.clientWidth + 1)
         throw new Error("Headline exceeds the text area");

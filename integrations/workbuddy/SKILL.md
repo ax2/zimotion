@@ -51,4 +51,6 @@ node (Join-Path $engine "scripts/image.mjs") project $echoProject echo-210.png -
 node (Join-Path $engine "scripts/render-demo.mjs") --project $echoProject echo-video --resume
 ```
 
+测试动画组合时，把 `$echoProject` 复制到当前测试工作目录，再编辑副本的 `assets/motion.json`。例如缩短 `accent` 的停顿，更新素材清单中该 JSON 的 SHA-256，重新导出重音镜头，比较字重与印纹线宽是否同时回落。逐字出现的间隔由 `letter.staggerFrames` 控制。
+
 打开 `output/mixed/mixed.mp4` 并检查帧数、尺寸、帧率与解码结果。其他可用入口、示例和限制以这个快照内的 `README.md` 与 `package.json` 为准。向用户报告测试提交、执行的命令、实际结果及成片位置。

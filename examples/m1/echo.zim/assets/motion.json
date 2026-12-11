@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "tracks": [
+    {
+      "id": "letter",
+      "count": 5,
+      "staggerFrames": 4,
+      "clip": {
+        "kind": "keyframes",
+        "points": [
+          {
+            "frame": 0,
+            "value": 0
+          },
+          {
+            "frame": 16,
+            "value": 1
+          }
+        ],
+        "easing": "ease-out"
+      }
+    },
+    {
+      "id": "accent",
+      "startFrame": 210,
+      "clip": {
+        "kind": "sequence",
+        "clips": [
+          {
+            "kind": "keyframes",
+            "points": [
+              {
+                "frame": 0,
+                "value": 0
+              },
+              {
+                "frame": 24,
+                "value": 1
+              }
+            ],
+            "easing": "ease-out"
+          },
+          {
+            "kind": "hold",
+            "frames": 35,
+            "value": 1
+          },
+          {
+            "kind": "reverse",
+            "clip": {
+              "kind": "keyframes",
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0
+                },
+                {
+                  "frame": 59,
+                  "value": 1
+                }
+              ],
+              "easing": "ease-out"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ink-breath",
+      "clip": {
+        "kind": "repeat",
+        "count": 10,
+        "clip": {
+          "kind": "sequence",
+          "clips": [
+            {
+              "kind": "keyframes",
+              "points": [
+                {
+                  "frame": 0,
+                  "value": 0
+                },
+                {
+                  "frame": 29,
+                  "value": 1
+                }
+              ],
+              "easing": "ease-in-out"
+            },
+            {
+              "kind": "reverse",
+              "clip": {
+                "kind": "keyframes",
+                "points": [
+                  {
+                    "frame": 0,
+                    "value": 0
+                  },
+                  {
+                    "frame": 29,
+                    "value": 1
+                  }
+                ],
+                "easing": "ease-in-out"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "spacing",
+      "clip": {
+        "kind": "keyframes",
+        "points": [
+          {
+            "frame": 0,
+            "value": 0
+          },
+          {
+            "frame": 45,
+            "value": 1
+          }
+        ],
+        "easing": "linear"
+      }
+    },
+    {
+      "id": "wave",
+      "clip": {
+        "kind": "keyframes",
+        "points": [
+          {
+            "frame": 0,
+            "value": 0
+          },
+          {
+            "frame": 25,
+            "value": 1
+          }
+        ],
+        "easing": "linear"
+      }
+    }
+  ]
+}

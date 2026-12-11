@@ -3,6 +3,7 @@ import type { Browser, BrowserContext, Page } from "playwright";
 import {
   createLayerTimeline,
   frameRandom,
+  isProjectFilePath,
   parseProject,
 } from "../../core/src/index.js";
 import type { Project, FrameContext, Clip } from "../../core/src/index.js";
@@ -33,6 +34,25 @@ const scenePolicy = [
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ");
+
+function policyForResources(resources: Resources): string {
+  const jsonUrls: string[] = [];
+  for (const [path, resource] of resources) {
+    if (resource.contentType !== "application/json" || !path.endsWith(".json"))
+      continue;
+    const local = decodeURIComponent(path.slice(1));
+    if (!path.startsWith("/") || !isProjectFilePath(local))
+      throw new Error("Invalid JSON module path: " + path);
+    jsonUrls.push(
+      origin + "/" + local.split("/").map(encodeURIComponent).join("/"),
+    );
+  }
+  // Chromium applies connect-src to JSON imports. Only immutable project URLs
+  // are eligible, and routing still serves every byte from the snapshot.
+  return jsonUrls.length
+    ? scenePolicy + "; connect-src " + jsonUrls.join(" ")
+    : scenePolicy;
+}
 
 async function withFrameTimeout<T>(operation: Promise<T>): Promise<T> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -104,6 +124,7 @@ async function openScene(
       throw new Error(`Missing declared entry: ${entry}`);
     const startPage =
       scene.kind === "html" ? entry : "/__zimotion_scene__.html";
+    const policy = policyForResources(resources);
 
     await context.routeWebSocket("**/*", async (socket) => {
       errors.push("WebSocket network access is disabled");
@@ -129,7 +150,7 @@ async function openScene(
       await route.fulfill({
         ...resource,
         headers: {
-          "content-security-policy": scenePolicy,
+          "content-security-policy": policy,
           "x-content-type-options": "nosniff",
         },
       });

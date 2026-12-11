@@ -74,9 +74,24 @@ pnpm render:project examples/m1/echo.zim output/echo --resume
 
 第 210 帧属于 `weight` 镜头。该镜头的两个叶图层为 `weight/paper` 和 `weight/type/copy`。图层按清单顺序从底到顶绘制，局部帧由父帧减去图层起点，再加源入点得到。[v2 契约](docs/adr/017-layered-project.md) · [工程与五镜分镜](examples/m1/echo.zim/README.md)
 
+### 跨场景复用动画
+
+HTML 模块与 TypeScript 场景均可从 `/@zimotion/v1/motion.js` 导入 `compileMotion`。例如，同一条轨道让五个字分别在第 0、4、8、12、16 帧开始显现。
+
+```js
+import { compileMotion } from "/@zimotion/v1/motion.js";
+import score from "../assets/motion.json" with { type: "json" };
+
+const motion = compileMotion(score);
+// 读取第三个字在局部第 12 帧的显现程度。
+const reveal = motion.sample("letter", 12, 2);
+```
+
+轨道可以同时运行，片段支持串行、停顿、有限重复和倒放。编辑 JSON 后要同步更新素材清单内的 SHA-256。工程附带的 `accent` 轨道同时控制字体重量与印纹线宽。[可编辑参数](examples/m1/echo.zim/assets/motion.json) · [时间边界及 Schema](docs/adr/018-animation-composition.md)
+
 ### 包与文档
 
-- `packages/core` 提供 Project v1、FrameClock、Timeline、关键帧求值和 TypeScript 场景接口。
+- `packages/core` 提供 Project v1/v2、FrameClock、Timeline、动画组合和 TypeScript 场景接口。
 - `packages/browser` 提供 HTML Frame Bridge、Chromium 帧采集和 FFmpeg 编码验证。
 - `packages/application` 负责目录工程快照、TS 编译、静态图片、封面和成片输出。
 - `examples/m0` 包含三个可运行的技术验证工程。

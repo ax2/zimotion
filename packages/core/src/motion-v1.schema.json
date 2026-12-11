@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion frame-based motion document v1",
+  "description": "compileMotion also checks track IDs for uniqueness, strictly increasing keyframes, and that all computed durations fit in safe integers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "tracks"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "tracks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "clip"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "startFrame": {
+            "$ref": "#/$defs/index"
+          },
+          "count": {
+            "$ref": "#/$defs/positive"
+          },
+          "staggerFrames": {
+            "$ref": "#/$defs/index"
+          },
+          "clip": {
+            "$ref": "#/$defs/clip"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "positive": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "clip": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "points"],
+          "properties": {
+            "kind": {
+              "const": "keyframes"
+            },
+            "points": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["frame", "value"],
+                "properties": {
+                  "frame": {
+                    "$ref": "#/$defs/index"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "easing": {
+              "enum": ["linear", "ease-in", "ease-out", "ease-in-out"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "frames", "value"],
+          "properties": {
+            "kind": {
+              "const": "hold"
+            },
+            "frames": {
+              "$ref": "#/$defs/positive"
+            },
+            "value": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "clips"],
+          "properties": {
+            "kind": {
+              "const": "sequence"
+            },
+            "clips": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/clip"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "count", "clip"],
+          "properties": {
+            "kind": {
+              "const": "repeat"
+            },
+            "count": {
+              "$ref": "#/$defs/positive"
+            },
+            "clip": {
+              "$ref": "#/$defs/clip"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "clip"],
+          "properties": {
+            "kind": {
+              "const": "reverse"
+            },
+            "clip": {
+              "$ref": "#/$defs/clip"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
