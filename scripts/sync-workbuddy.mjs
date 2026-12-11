@@ -64,13 +64,19 @@ if (mode === "--install-hook") {
   const revision = git("rev-parse", "--verify", "HEAD^{commit}");
   const runtime = join(versions, revision);
   const template = git("show", revision + ":integrations/workbuddy/SKILL.md");
+  const psString = (value) => "'" + value.replaceAll("'", "''") + "'";
+  const ffmpeg = join(root, ".tmp", "ffmpeg", "ffmpeg.exe");
+  const localTools =
+    process.platform === "win32" && existsSync(ffmpeg)
+      ? "if (!$env:ZIMOTION_FFMPEG -and !(Get-Command ffmpeg -ErrorAction SilentlyContinue)) { $env:ZIMOTION_FFMPEG = " +
+        psString(ffmpeg) +
+        " }"
+      : "";
   const content =
     template
       .replaceAll("{{revision}}", revision)
-      .replaceAll(
-        "{{runtime_ps}}",
-        () => "'" + runtime.replaceAll("'", "''") + "'",
-      ) + "\n";
+      .replaceAll("{{local_tools_ps}}", () => localTools)
+      .replaceAll("{{runtime_ps}}", () => psString(runtime)) + "\n";
   function verifyTree(directory) {
     for (const record of git("ls-tree", "-rz", revision)
       .split("\0")

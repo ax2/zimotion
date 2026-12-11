@@ -31,6 +31,7 @@ async function runtimeDigests() {
   const directories = [
     "../dist/packages/core/src/",
     "../dist/packages/browser/src/",
+    "../dist/packages/application/src/",
   ];
   const groups = await Promise.all(
     directories.map(async (directory) => {

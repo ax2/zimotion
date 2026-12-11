@@ -13,7 +13,8 @@
     "declaration": true,
     "sourceMap": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": { "/@zimotion/v1/*.js": ["./packages/core/src/*.ts"] }
   },
   "include": ["packages/*/src/**/*.ts", "examples/**/*.ts"]
 }

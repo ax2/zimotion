@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion asset manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "assets"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "path", "mimeType", "sha256", "source", "license"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(?:[\\p{L}\\p{M}\\p{N}_. -]*[\\p{L}\\p{M}\\p{N}_-]/)*[\\p{L}\\p{M}\\p{N}_. -]*[\\p{L}\\p{M}\\p{N}_-]$",
+            "description": "Project-relative path. Each segment must also be a portable filename. Paths are unique ignoring case."
+          },
+          "mimeType": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9+.-]*/[a-z0-9][a-z0-9+.-]*$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "source": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "license": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  }
+}

@@ -4,28 +4,44 @@ const root = new URL("../", import.meta.url);
 const js = "text/javascript; charset=utf-8";
 const html = "text/html; charset=utf-8";
 
-export async function loadDemo(name) {
+export async function readDemoManifest(name) {
   if (!["typescript", "html", "mixed"].includes(name)) {
     throw new Error("Expected one of: typescript, html, mixed");
   }
-  const read = (path) => readFile(new URL(path, root));
-  const project = JSON.parse(
-    await read(`examples/m0/${name}.zim/zimotion.json`),
+  return JSON.parse(
+    await readFile(new URL(`examples/m0/${name}.zim/zimotion.json`, root)),
   );
+}
 
-  const sourceFiles = {
-    "/scenes/seek.js": ["dist/examples/m0/typescript.zim/scenes/seek.js", js],
-    "/scenes/rings.html": ["examples/m0/html.zim/scenes/rings.html", html],
-  };
+const demoSources = {
+  "/scenes/seek.js": "examples/m0/typescript.zim/scenes/seek.ts",
+  "/scenes/rings.html": "examples/m0/html.zim/scenes/rings.html",
+};
+
+export function demoSource(entry) {
+  return new URL(demoSources["/" + entry], root);
+}
+
+export async function loadDemo(name) {
+  const project = await readDemoManifest(name);
+  const read = (path) => readFile(new URL(path, root));
   const resources = new Map();
   for (const scene of project.scenes) {
     const key = "/" + scene.entry;
-    const [path, contentType] = sourceFiles[key];
-    resources.set(key, { body: await read(path), contentType });
+    const path = demoSources[key];
+    resources.set(
+      key,
+      scene.kind === "typescript"
+        ? {
+            body: await read("dist/" + path.replace(/\.ts$/u, ".js")),
+            contentType: js,
+          }
+        : { body: await read(path), contentType: html },
+    );
     if (scene.kind === "typescript") {
       for (const stem of ["scene", "animation", "clock"]) {
         const modulePath = `packages/core/src/${stem}.js`;
-        resources.set("/" + modulePath, {
+        resources.set("/@zimotion/v1/" + stem + ".js", {
           body: await read(`dist/${modulePath}`),
           contentType: js,
         });

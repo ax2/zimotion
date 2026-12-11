@@ -1,10 +1,10 @@
 # ZiMotion
 
-ZiMotion 是 Zicode 的开源程序化视频引擎。TypeScript 和 HTML/CSS 场景共用同一套工程格式和帧时钟，按目标帧渲染，可导出 PNG 和 MP4。**M0 技术验证已通过，当前进入 M1 Engine MVP**，首项工作是让用户在仓库外打开和渲染自己的工程。
+ZiMotion 是 Zicode 的开源程序化图像与视频引擎。TypeScript 和 HTML/CSS 场景共用同一套工程格式和帧时钟，可导出单张 PNG、图像序列和 MP4。**当前处于 M1 Engine MVP**，已支持仓库外的目录工程与公众号封面。
 
 ## 快速开始
 
-需要 Node.js 24.12 或更新版本、pnpm 11.28.5，以及支持 `libx264` 的 FFmpeg。FFmpeg 可从 PATH 查找，也可通过 `ZIMOTION_FFMPEG` 指定。
+需要 Node.js 24.12 或更新版本、pnpm 11.28.5 和 Chromium。导出视频时还需要支持 `libx264` 的 FFmpeg，可从 PATH 查找或通过 `ZIMOTION_FFMPEG` 指定。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -33,8 +33,40 @@ Linux 上可用 `pnpm exec playwright install --with-deps chromium` 一并安装
 
 ## 开发
 
+### 静态图片与公众号封面
+
+安装依赖和 Chromium 后先执行 `pnpm build`。以下命令直接导出成图，无需 FFmpeg 和 AI Key。请给每次导出指定新文件名。中文封面使用本机中文字体，Linux 可安装 Noto CJK。
+
+```sh
+pnpm cover output/editorial.png --title "城市的另一面" --subtitle "从三座街区，看见日常设计" --style editorial --effect grain
+pnpm cover output/blueprint.png --title "时间的结构" --style blueprint --effect glow
+pnpm cover output/ink.png --title "山水之间" --style ink --format square --effect halftone
+```
+
+| 选项 | 可选值与输出 |
+|---|---|
+| `--style` | `editorial` 折纸海报、`blueprint` 工程线框、`ink` 水墨山色 |
+| `--effect` | `none` 原色、`grain` 颗粒、`halftone` 印刷网点、`glow` 柔光 |
+| `--format` | `wide` 横版 1880×800；`square` 方版 1080×1080，单独安排标题与插图 |
+| `--seed` | 指定相同字符串，在固定字体和浏览器环境中复现随机纹理 |
+
+### 渲染自己的工程
+
+从 Mixed 导出可搬移的 TS 与 HTML 源码后，可以改名、编辑、复制到仓库外，并直接导出指定帧或成片：
+
+```sh
+pnpm export:demo mixed my-project.zim
+pnpm image my-project.zim output/cut.png --frame 24
+pnpm render:project my-project.zim output/my-render --resume
+```
+
+工程仍以 v1 的 `zimotion.json` 为入口。清单引用 `.js` 或 `.mjs` 时，同目录的 `.ts` 或 `.mts` 源文件优先；加载器会检查类型并在内存编译。额外素材在 `assets/manifest.json` 中列出 ID、相对路径、MIME、SHA-256、来源与许可。每次视频渲染在输出目录下创建独立的 `render-*` 目录。[目录工程契约](docs/adr/015-project-directory-loader.md) · [素材清单 Schema](packages/core/src/assets-v1.schema.json)
+
+### 包与文档
+
 - `packages/core` 提供 Project v1、FrameClock、Timeline、关键帧求值和 TypeScript 场景接口。
 - `packages/browser` 提供 HTML Frame Bridge、Chromium 帧采集和 FFmpeg 编码验证。
+- `packages/application` 负责目录工程快照、TS 编译、静态图片、封面和成片输出。
 - `examples/m0` 包含三个可运行的技术验证工程。
 - [产品与架构规划](docs/PROJECT-PLAN.md) 说明目标用户、工程模型、渲染架构和五类作品的验收方式。
 - [交付计划](docs/DELIVERY-PLAN.md) 列出 M1 工作包及直至 1.0 的退出条件。

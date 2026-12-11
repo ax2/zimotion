@@ -1,25 +1,45 @@
 ---
 name: zimotion
-description: 使用本地已同步的 ZiMotion 测试版本，验证 TypeScript 或 HTML/CSS 工程、确定性帧渲染与视频导出。在用户要求使用 WorkBuddy 测试最新 ZiMotion 提交或复现示例时使用。
+description: 使用本地最新提交的 ZiMotion 制作公众号封面、导出静态 PNG、测试 TS 或 HTML/CSS 工程及视频。用户要求生成多风格文章封面、提取工程帧、测试 ZiMotion 或复现示例时使用。
 ---
 <!-- Managed by ZiMotion WorkBuddy sync -->
 # 用 WorkBuddy 测试 ZiMotion
 
 当前提交为 `{{revision}}`。以下目录是该提交的源码快照，包含工程文档、脚本、测试和示例。测试使用 Node.js 24.12+ 和仓库指定的 pnpm 版本。
 
+从可写的测试工作目录执行下列命令：
+
 ```powershell
-Set-Location -LiteralPath {{runtime_ps}}
+$engine = {{runtime_ps}}
+$testWorkspace = (Get-Location).Path
+{{local_tools_ps}}
+Set-Location -LiteralPath $engine
 pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm test
 ```
 
-需要验证视频时，安装本版本锁定的 Chromium，使用 PATH 上支持 libx264 的 FFmpeg，或设置 `ZIMOTION_FFMPEG` 为本机 FFmpeg 路径。
+图片和视频都使用本版本锁定的 Chromium。先在上面的快照目录安装浏览器，然后进入独立的输出目录：
 
 ```powershell
 pnpm exec playwright install chromium
-pnpm test:render
-pnpm demo mixed
+Set-Location -LiteralPath $testWorkspace
+$run = New-Item -ItemType Directory -Path ("zimotion-test-" + [guid]::NewGuid().ToString("N"))
+Set-Location -LiteralPath $run.FullName
+```
+
+生成公众号封面时，将标题、副标题替换为用户提供的文案。风格可选 `editorial`、`blueprint`、`ink`，效果可选 `none`、`grain`、`halftone`、`glow`，画幅可选 `wide` 或 `square`。静态图片链路只需 Chromium。
+
+```powershell
+node (Join-Path $engine "scripts/image.mjs") cover cover.png --title "山水之间" --subtitle "沿着江岸，读一座城" --style ink --effect grain --format wide
+node (Join-Path $engine "scripts/export-demo.mjs") mixed demo.zim
+node (Join-Path $engine "scripts/image.mjs") project demo.zim scene.png --frame 24
+```
+
+视频测试使用 PATH 上支持 libx264 的 FFmpeg，或通过 `ZIMOTION_FFMPEG` 指定路径：
+
+```powershell
+node (Join-Path $engine "scripts/render-demo.mjs") mixed
 ```
 
 打开 `output/mixed/mixed.mp4` 并检查帧数、尺寸、帧率与解码结果。其他可用入口、示例和限制以这个快照内的 `README.md` 与 `package.json` 为准。向用户报告测试提交、执行的命令、实际结果及成片位置。

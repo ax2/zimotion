@@ -1,69 +1,98 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { resolve, join } from "node:path";
-import { createBrowserRenderer } from "../dist/packages/browser/src/renderer.js";
-import { encodeMp4 } from "../dist/packages/browser/src/encoder.js";
+import { mkdir, mkdtemp, realpath } from "node:fs/promises";
+import {
+  resolve,
+  dirname,
+  basename,
+  relative,
+  isAbsolute,
+  sep,
+  join,
+} from "node:path";
+import { renderSnapshot } from "../dist/packages/application/src/render.js";
 import {
   createCheckpointId,
   openFrameCheckpoints,
 } from "./frame-checkpoints.mjs";
 import { browserOptions, loadDemo } from "./fixtures.mjs";
 
-const [name = "mixed", ...flags] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const directoryMode = args[0] === "--project";
+if (
+  directoryMode &&
+  (args.length < 3 || args.slice(1, 3).some((value) => value.startsWith("--")))
+)
+  throw new Error(
+    "Usage: pnpm render:project <project-directory> <output-directory> [--frames-only] [--resume]",
+  );
+const name = directoryMode ? "render" : (args[0] ?? "mixed");
+const flags = args.slice(directoryMode ? 3 : 1);
 if (flags.some((flag) => flag !== "--frames-only" && flag !== "--resume")) {
   throw new Error(
     "Usage: pnpm demo <typescript|html|mixed> [--frames-only] [--resume]",
   );
 }
-const { project, resources } = await loadDemo(name);
-const output = resolve("output", name);
+const { project, resources } = directoryMode
+  ? (await import("../dist/packages/application/src/project.js")).openProject(
+      args[1],
+    )
+  : await loadDemo(name);
+const output = directoryMode ? resolve(args[2]) : resolve("output", name);
+if (directoryMode) {
+  // Resolve the existing prefix before creating any output directories.
+  let prefix = output;
+  let suffix = "";
+  while (true) {
+    try {
+      prefix = await realpath(prefix);
+      break;
+    } catch (error) {
+      if (error.code !== "ENOENT" || dirname(prefix) === prefix) throw error;
+      suffix = join(basename(prefix), suffix);
+      prefix = dirname(prefix);
+    }
+  }
+  const local = relative(await realpath(args[1]), join(prefix, suffix));
+  if (!isAbsolute(local) && local !== ".." && !local.startsWith(".." + sep))
+    throw new Error("Choose an output directory outside the source project");
+}
 const resume = flags.includes("--resume");
 await mkdir(output, { recursive: true });
-const run = resume ? await mkdtemp(join(output, "resumed-")) : output;
+const run = directoryMode
+  ? await mkdtemp(join(output, "render-"))
+  : resume
+    ? await mkdtemp(join(output, "resumed-"))
+    : output;
 const frames = join(run, "frames");
-await mkdir(frames, { recursive: true });
 const options = browserOptions();
-const renderer = await createBrowserRenderer(project, resources, options);
-try {
-  let checkpoints;
-  if (resume) {
-    const id = await createCheckpointId(project, resources, {
-      chromiumVersion: renderer.chromiumVersion,
-      executablePath: options.executablePath,
-      epoch: process.env.ZIMOTION_CACHE_EPOCH,
-    });
-    checkpoints = await openFrameCheckpoints(join(output, "checkpoints"), id);
-  }
-  let restored = 0;
-  for (let frame = 0; frame < project.durationFrames; frame++) {
-    let image = await checkpoints?.load(frame);
-    if (image) {
-      restored++;
-    } else {
-      image = await renderer.capture(frame);
-      await checkpoints?.save(frame, image);
-    }
-    await writeFile(
-      join(frames, `${String(frame).padStart(6, "0")}.png`),
-      image,
-    );
-  }
-  console.log(
-    `Wrote ${project.durationFrames} frames to ${frames} (Chromium ${renderer.chromiumVersion})`,
-  );
-  if (resume)
-    console.log(
-      `Captured ${project.durationFrames - restored}; restored ${restored}`,
-    );
-} finally {
-  await renderer.close();
-}
-if (!flags.includes("--frames-only")) {
-  const stream = await encodeMp4(
-    project,
+const video = flags.includes("--frames-only")
+  ? undefined
+  : join(run, name + ".mp4");
+const checkpoints = async (chromiumVersion) => {
+  const id = await createCheckpointId(project, resources, {
+    chromiumVersion,
+    executablePath: options.executablePath,
+    epoch: process.env.ZIMOTION_CACHE_EPOCH,
+  });
+  return openFrameCheckpoints(join(output, "checkpoints"), id);
+};
+const result = await renderSnapshot(
+  { project, resources },
+  {
     frames,
-    join(run, `${name}.mp4`),
-    process.env.ZIMOTION_FFMPEG,
+    video,
+    browser: options,
+    ffmpeg: process.env.ZIMOTION_FFMPEG,
+    checkpoints: resume ? checkpoints : undefined,
+  },
+);
+console.log(
+  `Wrote ${project.durationFrames} frames to ${frames} (Chromium ${result.chromium})`,
+);
+if (resume)
+  console.log(
+    `Captured ${project.durationFrames - result.restored}; restored ${result.restored}`,
   );
-  if (resume) console.log(`Video: ${join(run, `${name}.mp4`)}`);
-  console.log(JSON.stringify(stream, null, 2));
+if (result.stream) {
+  if (resume || directoryMode) console.log("Video: " + video);
+  console.log(JSON.stringify(result.stream, null, 2));
 }

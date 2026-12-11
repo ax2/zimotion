@@ -27,15 +27,18 @@ jobs:
       - if: runner.os == 'Linux'
         run: pnpm exec playwright install --with-deps chromium
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-cjk
       - if: runner.os == 'Linux'
         run: pnpm test:render
       - if: runner.os == 'Linux'
-        name: Render the three M0 examples
+        name: Render the M0 videos and WeChat covers
         run: |
           pnpm demo typescript
           pnpm demo html
           pnpm demo mixed
+          pnpm cover output/covers/editorial.png --title "城市的另一面" --subtitle "从三座街区，看见日常设计" --style editorial --effect grain
+          pnpm cover output/covers/blueprint.png --title "时间的结构" --style blueprint --effect glow
+          pnpm cover output/covers/ink.png --title "山水之间" --style ink --format square --effect halftone
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
@@ -47,3 +50,4 @@ jobs:
             output/*/frames/000023.png
             output/mixed/frames/000024.png
             output/mixed/frames/000047.png
+            output/covers/*.png

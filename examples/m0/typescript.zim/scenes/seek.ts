@@ -1,5 +1,5 @@
-import { createAnimation } from "../../../../packages/core/src/animation.js";
-import { defineScene } from "../../../../packages/core/src/scene.js";
+import { createAnimation } from "/@zimotion/v1/animation.js";
+import { defineScene } from "/@zimotion/v1/scene.js";
 
 const movement = createAnimation(
   [
