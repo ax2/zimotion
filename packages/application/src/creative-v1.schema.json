@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion creative plan v1",
+  "type": "object",
+  "required": ["schemaVersion", "request", "outline"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "request": {
+      "$ref": "#/$defs/request"
+    },
+    "outline": {
+      "$ref": "#/$defs/outline"
+    }
+  },
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "The creator's brief. Can be written in any language."
+        },
+        "format": {
+          "enum": ["landscape", "portrait", "square"]
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "minimum": 6,
+          "maximum": 60
+        }
+      },
+      "required": ["schemaVersion", "prompt", "format", "durationSeconds"],
+      "additionalProperties": false
+    },
+    "outline": {
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "description": "Short title used in the signature; use the creator's language."
+            },
+            "audience": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "description": "Who the piece is for."
+            },
+            "intent": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 360,
+              "description": "What it should make the audience notice or feel."
+            }
+          },
+          "required": ["title", "audience", "intent"],
+          "additionalProperties": false
+        },
+        "assetPlan": {
+          "type": "object",
+          "properties": {
+            "motif": {
+              "type": "string",
+              "enum": ["aura", "weave", "orbit"],
+              "description": "Procedural motif used in every shot."
+            },
+            "palette": {
+              "type": "string",
+              "enum": ["amber", "ultraviolet", "jade"],
+              "description": "Lighting palette used throughout."
+            },
+            "direction": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 360,
+              "description": "Art direction handoff for a human reviewer."
+            }
+          },
+          "required": ["motif", "palette", "direction"],
+          "additionalProperties": false
+        },
+        "storyboard": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["opening", "detail", "closing"],
+                "description": "First opening, last closing, and only detail shots in between."
+              },
+              "durationSeconds": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 58,
+                "description": "Whole seconds. All shot durations must add up to the requested duration."
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "description": "Short headline visible in this shot. The closing headline matches brief.title."
+              },
+              "caption": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 64,
+                "description": "Optional supporting copy on screen. Use an empty string to omit it."
+              },
+              "visual": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 360,
+                "description": "Readable visual and camera intention for the reviewer."
+              }
+            },
+            "required": [
+              "kind",
+              "durationSeconds",
+              "title",
+              "caption",
+              "visual"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["brief", "assetPlan", "storyboard"],
+      "additionalProperties": false
+    }
+  }
+}

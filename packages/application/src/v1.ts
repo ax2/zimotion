@@ -20,3 +20,21 @@ export { startRenderJob, resumeRenderJob, waitForJob } from "./job-client.js";
 export { jobStatus, cancelJob } from "./jobs.js";
 export type { JobStatus } from "./jobs.js";
 export { diagnostic, AuthoringError } from "./diagnostics.js";
+export {
+  createCreativePlan,
+  parseCreativePlan,
+  parseCreativeRequest,
+} from "./creative.js";
+export type {
+  CreativeOutline,
+  CreativePlan,
+  CreativeProvider,
+  CreativeRequest,
+  CreativeShot,
+} from "./creative.js";
+export {
+  buildCreativeProject,
+  planToFile,
+  readCreativeJson,
+} from "./creative-build.js";
+export { createOpenAIPlanningProvider } from "./openai-planning.js";

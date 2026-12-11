@@ -1,6 +1,6 @@
 ---
 name: zimotion
-description: 使用本地最新提交的 ZiMotion 制作公众号封面、导出静态 PNG、测试 TS 或 HTML/CSS 工程及视频。用户要求生成多风格文章封面、提取工程帧、测试 ZiMotion 或复现示例时使用。
+description: 使用本地最新提交的 ZiMotion。从创作分镜构建可编辑视频，制作公众号封面，导出工程 PNG 和 MP4，或复现示例时使用。
 ---
 <!-- Managed by ZiMotion WorkBuddy sync -->
 # 用 WorkBuddy 测试 ZiMotion
@@ -50,6 +50,15 @@ node $zi cover cover.png --title "山水之间" --subtitle "沿着江岸，读�
 
 ```powershell
 node (Join-Path $engine "scripts/render-demo.mjs") mixed
+```
+
+从分镜制作视频时，读取快照中的 `examples/m2/README.md` 和 `packages/application/src/creative-v1.schema.json`。把创作简报、素材计划和逐镜文案写成方案 JSON。先用以下样片验证本机版本，再把示例方案替换为实际方案。交付前打开预览关键帧，并按用户指定的画幅实际导出。
+
+```powershell
+node $zi build (Join-Path $engine "examples/m2/afterlight-plan.json") afterlight.zim
+node $zi preview afterlight.zim afterlight-review --frame 47 --frame 132 --frame 250
+node $zi snapshot afterlight.zim afterlight.png --frame 250
+node $zi render afterlight.zim afterlight-jobs --workers 2 --wait
 ```
 
 测试多图层短片时，可使用随本版本提供的《字有回声》。第 210 帧是第三个镜头的起点。检查命令给出当前镜头、可见图层的完整路径、源帧与裁剪范围。

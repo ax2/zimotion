@@ -18,6 +18,10 @@ import {
   exportProject,
   createCover,
   renderImage,
+  buildCreativeProject,
+  createOpenAIPlanningProvider,
+  planToFile,
+  readCreativeJson,
 } from "../dist/packages/application/src/v1.js";
 import commands from "../dist/packages/application/src/authoring-v1.schema.json" with { type: "json" };
 
@@ -122,6 +126,26 @@ async function execute(v) {
   switch (operation) {
     case "init":
       return initProject(v.directory, v.template);
+    case "plan": {
+      const cancellation = new AbortController();
+      const cancel = () => cancellation.abort();
+      process.once("SIGINT", cancel);
+      try {
+        return await planToFile(
+          await readCreativeJson(v.request),
+          v.output,
+          createOpenAIPlanningProvider(v.model),
+          cancellation.signal,
+        );
+      } finally {
+        process.removeListener("SIGINT", cancel);
+      }
+    }
+    case "build":
+      return buildCreativeProject(
+        await readCreativeJson(v.plan),
+        v.destination,
+      );
     case "check":
       return checkProject(v.project, {
         target: v.target,
@@ -190,7 +214,12 @@ try {
     if (!command) throw argumentError("Unknown operation: " + operation);
     const values = parse(command);
     location = resolve(
-      values.project ?? values.directory ?? values.output ?? ".",
+      values.project ??
+        values.directory ??
+        values.request ??
+        values.plan ??
+        values.output ??
+        ".",
     );
     result = await execute(values);
   }

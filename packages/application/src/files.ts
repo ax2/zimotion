@@ -1,4 +1,12 @@
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { constants, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  copyFile,
+  link,
+  mkdir,
+  mkdtemp,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -63,6 +71,35 @@ export function parseJson(bytes: Buffer, path: string): unknown {
 
 export function resourceUrl(path: string): string {
   return new URL(path, "http://zimotion.invalid/").pathname;
+}
+
+export async function publishFile(
+  destination: string,
+  contents: Buffer | string,
+) {
+  const path = resolve(destination);
+  const parent = dirname(path);
+  await mkdir(parent, { recursive: true });
+  const staging = await mkdtemp(join(parent, ".zimotion-file-"));
+  try {
+    const file = join(staging, "content");
+    await writeFile(file, contents);
+    // Publish complete bytes in one operation on filesystems with hard links.
+    try {
+      await link(file, path);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (
+        !code ||
+        !["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV"].includes(code)
+      )
+        throw error;
+      await copyFile(file, path, constants.COPYFILE_EXCL);
+    }
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+  return path;
 }
 
 // Resolve links in the existing prefix even when the output itself is new.

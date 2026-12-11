@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "request": {
+    "schemaVersion": 1,
+    "prompt": "为原创光学装置展《光的余响》制作 10 秒开场。三镜依次看见暖色光纹、靠近观察折叠细节、在安静的蓝紫暗部读到展名。像文化展览视觉，留白规整，图形像薄雾里的干涉条纹。简短双行中文，画面中不放展期、地址或其他未经提供的事实。",
+    "format": "landscape",
+    "durationSeconds": 10
+  },
+  "outline": {
+    "brief": {
+      "title": "光的余响",
+      "audience": "走进光学装置展的公众",
+      "intent": "先感到一束光正在成形，随后留意层间的细小结构，最后停下来读完展名。"
+    },
+    "assetPlan": {
+      "motif": "aura",
+      "palette": "amber",
+      "direction": "琥珀与冷紫交叠，金属箔般的亮线在暗部聚拢。全片使用同一套程序化曲面，保持纸面式横向网格和克制的中文衬线字。"
+    },
+    "storyboard": [
+      {
+        "kind": "opening",
+        "durationSeconds": 3,
+        "title": "光开始游移",
+        "caption": "一种缓慢成形的光",
+        "visual": "先见完整的轮廓和刚浮现的光纹，标题与主体各占一侧。"
+      },
+      {
+        "kind": "detail",
+        "durationSeconds": 3,
+        "title": "明暗之间",
+        "caption": "沿着光纹，看见它折叠的方式",
+        "visual": "切到斜向近景，保留叶状细线与薄雾交界，文字落在低处。"
+      },
+      {
+        "kind": "closing",
+        "durationSeconds": 4,
+        "title": "光的余响",
+        "caption": "光学装置展",
+        "visual": "形体退向湿润的夜色，居中展名停留至最后一帧。"
+      }
+    ]
+  }
+}

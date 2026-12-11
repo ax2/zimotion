@@ -32,7 +32,7 @@ function existing(root: string) {
   );
 }
 
-async function publishSources(
+export async function publishSources(
   directory: string,
   files: ReadonlyMap<string, Buffer>,
   allowEmpty: boolean,

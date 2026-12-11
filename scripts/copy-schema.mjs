@@ -16,6 +16,7 @@ for (const name of [
   "job-v1.schema.json",
   "authoring-v1.schema.json",
   "diagnostic-v1.schema.json",
+  "creative-v1.schema.json",
   "preview.html",
 ]) {
   await copyFile(

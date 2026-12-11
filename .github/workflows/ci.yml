@@ -99,7 +99,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-cjk
       - name: Render the professional look-development example
         run: |
           pnpm zimotion export examples/m3/refraction.zim output/refraction-source.zim --include README.md
@@ -114,3 +114,19 @@ jobs:
             output/refraction-review/**
             output/refraction-jobs/**/result/render.mp4
             output/refraction-render.json
+      - name: Build and render the creative storyboard example
+        run: |
+          node scripts/zimotion.mjs build examples/m2/afterlight-plan.json output/afterlight.zim
+          node scripts/zimotion.mjs preview output/afterlight.zim output/afterlight-review --frame 47 --frame 132 --frame 250
+          node scripts/zimotion.mjs render output/afterlight.zim output/afterlight-jobs --workers 2 --wait > output/afterlight-render.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m2-afterlight
+          if-no-files-found: error
+          path: |
+            examples/m2/afterlight-request.json
+            examples/m2/afterlight-plan.json
+            output/afterlight.zim/**
+            output/afterlight-review/**
+            output/afterlight-jobs/**/result/render.mp4
+            output/afterlight-render.json

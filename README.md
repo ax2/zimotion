@@ -1,6 +1,6 @@
 # ZiMotion
 
-ZiMotion 是 Zicode 的开源程序化图像与视频引擎。TypeScript 和 HTML/CSS 场景共用同一套工程格式和帧时钟，可导出单张 PNG、图像序列和 MP4。**当前处于 M1 Engine MVP**，已支持仓库外的目录工程与公众号封面。
+ZiMotion 是 Zicode 的开源程序化图像与视频引擎。TypeScript 和 HTML/CSS 场景共用同一套工程格式和帧时钟，可导出单张 PNG、图像序列和 MP4。**当前推进 M2 AI 与 Agent**，从创作简报和分镜生成可编辑工程，沿用 M1 的目录工程、无 Key 渲染和公众号封面。
 
 ## 快速开始
 
@@ -58,6 +58,19 @@ node $zi render delivery.zim jobs --wait
 渲染中断后，重跑相同的 `--resume` 命令即可复用完整帧。每次运行的产物写入独立的 `resumed-*` 目录。检查点用于同一台机器、同一浏览器和字体配置。更换系统字体或图形驱动后，可设一个新的 `ZIMOTION_CACHE_EPOCH` 值来切换检查点。
 
 ## 开发
+
+### 从分镜生成展览片头
+
+使用 `build` 从创作简报、素材计划和分镜生成 v2 工程。以下示例全部在本地完成：
+
+```sh
+pnpm zimotion build examples/m2/afterlight-plan.json output/afterlight.zim
+pnpm zimotion preview output/afterlight.zim output/afterlight-review --frame 47 --frame 132 --frame 250
+pnpm zimotion snapshot output/afterlight.zim output/afterlight-cover.png --frame 250
+pnpm zimotion render output/afterlight.zim output/afterlight-jobs --workers 2 --wait
+```
+
+有 OpenAI API 凭证时，可以用 `pnpm zimotion plan examples/m2/afterlight-request.json afterlight-plan.json --model MODEL_ID` 从创作请求取得同格式方案。`MODEL_ID` 使用账户中支持 Structured Outputs 的模型，凭证从 `OPENAI_API_KEY` 读取。外部 Agent 可以直接起草相同的 JSON。审看方案后，将它交给 `build`。第一套画面支持三种程序化图形和三套色板，横、竖、方分别排版。[样片和局部改稿](examples/m2/README.md) · [分镜 Schema](packages/application/src/creative-v1.schema.json) · [契约](docs/adr/021-creative-planning.md)
 
 ### 静态图片与公众号封面
 
