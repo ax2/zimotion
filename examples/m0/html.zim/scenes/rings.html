@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>ZiMotion HTML frame demo</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #071720;
+      color: #e1fff4;
+      font-family: sans-serif;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    main {
+      position: absolute;
+      top: 31%;
+      left: 9%;
+    }
+    h1 {
+      margin: 0;
+      font-size: 9vw;
+      line-height: 0.98;
+      letter-spacing: -0.055em;
+    }
+    p {
+      color: #64eac0;
+      letter-spacing: 0.18em;
+      font: 1.8vw monospace;
+    }
+  </style>
+  <canvas id="field" aria-hidden="true"></canvas>
+  <main>
+    <p>ZIMOTION / HTML</p>
+    <h1>Motion<br />by frame</h1>
+  </main>
+  <script>
+    const canvas = document.querySelector("canvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    const { width, height } = canvas;
+
+    window.zimotion.onFrame(({ frame, durationFrames }) => {
+      const phase = frame / Math.max(1, durationFrames - 1);
+      const centerX = width * (0.71 + 0.09 * phase);
+      const centerY = height * 0.53;
+      ctx.clearRect(0, 0, width, height);
+      for (let index = 0; index < 24; index++) {
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(101,233,193,${0.08 + index / 90})`;
+        const radius = height * (0.1 + index * 0.024);
+        ctx.arc(
+          centerX,
+          centerY,
+          radius,
+          phase * 2,
+          Math.PI * 1.66 + phase * 2,
+        );
+        ctx.stroke();
+      }
+    });
+  </script>
+</html>

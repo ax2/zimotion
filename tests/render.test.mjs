@@ -1,0 +1,174 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtemp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createBrowserRenderer } from "../dist/packages/browser/src/renderer.js";
+import { encodeMp4 } from "../dist/packages/browser/src/encoder.js";
+import { browserOptions, loadDemo } from "../scripts/fixtures.mjs";
+
+function hash(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+test(
+  "HTML and TypeScript frames survive random seeks and independent workers",
+  { timeout: 60000 },
+  async (t) => {
+    const { project, resources } = await loadDemo("mixed");
+    const serial = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    t.after(() => serial.close());
+    const parallel = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    t.after(() => parallel.close());
+
+    const frames = [0, 9, 23, 24, 31, 47];
+    const expected = new Map();
+    for (const frame of frames)
+      expected.set(frame, hash(await serial.capture(frame)));
+    assert.equal(new Set(expected.values()).size, frames.length);
+
+    for (const [left, right] of [
+      [47, 9],
+      [0, 31],
+      [24, 23],
+      [9, 24],
+    ]) {
+      const actual = await Promise.all([
+        serial.capture(left),
+        parallel.capture(right),
+      ]);
+      assert.deepEqual(actual.map(hash), [
+        expected.get(left),
+        expected.get(right),
+      ]);
+    }
+  },
+);
+
+test(
+  "capture awaits frame updates and declared image decoding",
+  { timeout: 30000 },
+  async (t) => {
+    const { project } = await loadDemo("html");
+    const resources = new Map([
+      [
+        "/scenes/rings.html",
+        {
+          contentType: "text/html",
+          body: `<img width="200" height="200"><script>
+        window.zimotion.onFrame(async ({frame}) => {
+          await Promise.resolve();
+          document.querySelector('img').src = frame ? '/green.svg' : '/red.svg';
+        });
+      </script>`,
+        },
+      ],
+      ...["green", "red"].map((color) => [
+        `/${color}.svg`,
+        {
+          contentType: "image/svg+xml",
+          body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${color}"/></svg>`,
+        },
+      ]),
+    ]);
+    const renderer = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    t.after(() => renderer.close());
+    const first = hash(await renderer.capture(0));
+    assert.notEqual(hash(await renderer.capture(1)), first);
+    assert.equal(hash(await renderer.capture(0)), first);
+  },
+);
+
+test(
+  "capture reports uncontrolled animation, undeclared resources and wall-clock usage",
+  { timeout: 45000 },
+  async () => {
+    const { project } = await loadDemo("html");
+    for (const [body, diagnostic] of [
+      [
+        "<style>body {animation:x 1s infinite} @keyframes x {to {opacity:0}}</style>",
+        /Uncontrolled CSS/,
+      ],
+      ['<img src="/missing.svg">', /Unavailable scene resource/],
+      ["<script>Date.now()</script>", /Date\.now\(\) is unavailable/],
+    ]) {
+      const resources = new Map([
+        ["/scenes/rings.html", { contentType: "text/html", body }],
+      ]);
+      const renderer = await createBrowserRenderer(
+        project,
+        resources,
+        browserOptions(),
+      );
+      try {
+        await assert.rejects(() => renderer.capture(0), diagnostic);
+      } finally {
+        await renderer.close();
+      }
+    }
+  },
+);
+
+test(
+  "FFmpeg encodes and verifies fractional rate, frame count and dimensions",
+  {
+    timeout: 60000,
+  },
+  async (t) => {
+    const { project, resources } = await loadDemo("html");
+    project.durationFrames = 3;
+    project.scenes[0].endFrame = 3;
+    project.fps = { numerator: 30000, denominator: 1001 };
+    const directory = await mkdtemp(join(tmpdir(), "zimotion-test-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const frames = join(directory, "frames");
+    await mkdir(frames);
+
+    const renderer = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    try {
+      for (let frame = 0; frame < 3; frame++) {
+        await writeFile(
+          join(frames, `00000${frame}.png`),
+          await renderer.capture(frame),
+        );
+      }
+    } finally {
+      await renderer.close();
+    }
+    const stream = await encodeMp4(
+      project,
+      frames,
+      join(directory, "test.mp4"),
+      process.env.ZIMOTION_FFMPEG,
+    );
+    assert.equal(stream.avg_frame_rate, "30000/1001");
+    assert.equal(Number(stream.nb_read_frames), 3);
+    project.durationFrames = project.scenes[0].endFrame = 4;
+    await assert.rejects(() =>
+      encodeMp4(
+        project,
+        frames,
+        join(directory, "missing.mp4"),
+        process.env.ZIMOTION_FFMPEG,
+      ),
+    );
+    assert.deepEqual((await readdir(directory)).sort(), ["frames", "test.mp4"]);
+  },
+);

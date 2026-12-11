@@ -1,0 +1,146 @@
+import { execFile } from "node:child_process";
+import { mkdtemp, rename, rm } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { parseProject } from "../../core/src/project.js";
+import type { Project } from "../../core/src/project.js";
+
+const run = promisify(execFile);
+
+function validateVideoPackets(report: string, project: Project) {
+  const lines = report.trim().split(/\r?\n/u);
+  const mediaTypes = lines.filter((line) => line.startsWith("#media_type "));
+  const timeBase = /^#tb 0: ([1-9]\d*)\/([1-9]\d*)$/mu.exec(report);
+  if (
+    mediaTypes.length !== 1 ||
+    mediaTypes[0] !== "#media_type 0: video" ||
+    !lines.includes("#codec_id 0: h264") ||
+    !lines.includes(`#dimensions 0: ${project.width}x${project.height}`) ||
+    !timeBase?.[1] ||
+    !timeBase[2]
+  ) {
+    throw new Error(
+      "Expected a single H.264 video stream with the project dimensions",
+    );
+  }
+
+  const { numerator, denominator } = project.fps;
+  const ticksNumerator = BigInt(denominator) * BigInt(timeBase[2]);
+  const ticksDenominator = BigInt(numerator) * BigInt(timeBase[1]);
+  if (ticksNumerator % ticksDenominator !== 0n) {
+    throw new Error(
+      "The encoded time base cannot represent the project frame rate",
+    );
+  }
+  const ticksPerFrame = ticksNumerator / ticksDenominator;
+
+  // H.264 packets can arrive in decode order. Validate each presentation time by frame index.
+  const seen = new Set<bigint>();
+  for (const line of lines) {
+    if (line.startsWith("#")) continue;
+    const packet = /^\s*0,\s*-?\d+,\s*(\d+),\s*(\d+),/u.exec(line);
+    if (!packet?.[1] || !packet[2])
+      throw new Error(`Invalid video packet report: ${line}`);
+    const pts = BigInt(packet[1]);
+    const frame = pts / ticksPerFrame;
+    if (
+      BigInt(packet[2]) !== ticksPerFrame ||
+      pts % ticksPerFrame !== 0n ||
+      frame >= BigInt(project.durationFrames) ||
+      seen.has(frame)
+    ) {
+      throw new Error(
+        `Unexpected encoded timestamp or packet duration at PTS ${pts}`,
+      );
+    }
+    seen.add(frame);
+  }
+  if (seen.size !== project.durationFrames) {
+    throw new Error(
+      `Expected ${project.durationFrames} video frames, found ${seen.size}`,
+    );
+  }
+
+  return {
+    codec_name: "h264",
+    width: project.width,
+    height: project.height,
+    avg_frame_rate: `${numerator}/${denominator}`,
+    nb_read_frames: seen.size,
+    duration_ts: String(ticksPerFrame * BigInt(seen.size)),
+    time_base: `${timeBase[1]}/${timeBase[2]}`,
+  };
+}
+
+export async function encodeMp4(
+  input: Project,
+  pngDirectory: string,
+  outputFile: string,
+  ffmpeg = "ffmpeg",
+) {
+  const project = parseProject(input);
+  if (project.width % 2 || project.height % 2) {
+    throw new RangeError("H.264 yuv420p requires even width and height");
+  }
+
+  const output = resolve(outputFile);
+  const directory = await mkdtemp(join(dirname(output), ".zimotion-encode-"));
+  const video = join(directory, "video.mp4");
+  const { numerator, denominator } = project.fps;
+  const base = ["-hide_banner", "-loglevel", "error", "-nostdin"];
+  try {
+    await run(ffmpeg, [
+      ...base,
+      "-framerate",
+      `${numerator}/${denominator}`,
+      "-start_number",
+      "0",
+      "-i",
+      join(resolve(pngDirectory), "%06d.png"),
+      "-frames:v",
+      String(project.durationFrames),
+      "-an",
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      "-movflags",
+      "+faststart",
+      video,
+    ]);
+
+    const { stdout } = await run(
+      ffmpeg,
+      [
+        ...base,
+        "-i",
+        video,
+        "-map",
+        "0",
+        "-c",
+        "copy",
+        "-f",
+        "framecrc",
+        "pipe:1",
+      ],
+      { maxBuffer: 32 * 1024 * 1024 },
+    );
+    const stream = validateVideoPackets(stdout, project);
+    await run(ffmpeg, [
+      ...base,
+      "-xerror",
+      "-i",
+      video,
+      "-map",
+      "0:v:0",
+      "-f",
+      "null",
+      "-",
+    ]);
+
+    await rename(video, output);
+    return stream;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}

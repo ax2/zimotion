@@ -1,0 +1,119 @@
+# ZiMotion Roadmap
+
+## 原则
+
+Engine First；先验证再扩展；双创作接口；内置 AI 与外部 Agent 平等；完整 GUI 后置；里程碑必须有退出条件。
+
+## M0 — Technical Validation
+
+目标：证明核心技术路径成立。
+
+- Monorepo、CI、测试基建。
+- Project Schema 初稿。
+- FrameClock。
+- Timeline。
+- Animation Evaluator。
+- Chromium Runtime。
+- HTML Frame Bridge。
+- TypeScript Scene API 原型。
+- Frame Capture。
+- FFmpeg 编码。
+- 确定性与性能测试。
+- ADR 审查。
+- 三个 Demo：TS、HTML、Mixed。
+
+退出条件：TS 和 HTML 使用同一时钟；随机访问帧；重复帧比较；可生成 MP4；关键风险有结论。
+
+## M1 — Engine MVP
+
+目标：无 AI 即可独立创作和渲染。
+
+- Project Loader/Validator。
+- Scene Graph、Scene、Shot、Layer。
+- 完整 Timeline/Animation。
+- TS API、HTML Runtime。
+- DOM/SVG/Canvas。
+- Browser Worker。
+- Frame Capture、基础 Cache。
+- FFmpeg Compositor。
+- CLI。
+- 工程检查。
+- 五类基准作品的可运行版本。
+
+退出条件：开发者可以用两种接口创建、检查、预览和渲染工程。
+
+## M2 — AI & Agent
+
+目标：内置 AI 与外部 Agent 都能完成创作闭环。
+
+内置 AI：Provider Registry、Prompt Understanding、Creative Brief、Script、Storyboard、Asset Plan、Scene Generator、Workflow Orchestrator、Preview Review、Edit Workflow。
+
+外部 Agent：Skills、MCP、CLI JSON、SDK、Async Job、Project/Scene/Asset/Render/Review 工具。
+
+退出条件：两种入口生成兼容工程，共享组件、检查和渲染服务。
+
+## M3 — Professional Visuals
+
+- 基础组件。
+- Typography。
+- Shape/Path。
+- Transitions。
+- Particle。
+- Shader。
+- Camera Motion。
+- Three.js Adapter。
+- 3D Model Loader。
+- 字体与中文排版。
+- Audio Timeline/Mixer。
+- Subtitle。
+- 12 种风格示例。
+
+退出条件：五类代表作品达到视觉和技术验收要求。
+
+## M4 — Quality & Performance
+
+- Dependency Graph。
+- Asset Hash。
+- Incremental Rendering。
+- Cache Invalidation。
+- Worker Pool。
+- Recovery。
+- Contact Sheet。
+- Visual/Motion/Audio Review。
+- Quality Report。
+- AI Quality Director。
+- Safe Repair。
+- Performance Regression CI。
+
+退出条件：确定性、缓存、恢复、质量检查和性能回归测试通过。
+
+## M5 — Plugin Ecosystem
+
+- Manifest。
+- Plugin SDK。
+- Loader。
+- Local Installer。
+- Dependency Resolver。
+- Permission Model。
+- Isolation。
+- 官方示例和文档。
+
+退出条件：第三方示例插件可按权限运行。
+
+## M6 — 1.0 Release
+
+- Windows/macOS/Linux 打包。
+- npm/CLI/MCP/Skills 发布。
+- 文档站和示例。
+- 许可证、安全审查。
+- 兼容性矩阵。
+- 性能基准。
+- Release Acceptance。
+
+## GUI
+
+完整 GUI 后置。M0/M1 仅做预览、关键帧、Contact Sheet 和诊断页面。后续优先评估与 ZiStudio 集成。
+
+## 调整机制
+
+每个里程碑结束时检查技术假设、未达标项、架构返工、依赖和下一阶段接口。未满足退出条件不得仅因日程推进而关闭里程碑。

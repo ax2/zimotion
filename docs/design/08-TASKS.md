@@ -1,0 +1,259 @@
+# ZiMotion Engineering Tasks
+
+## 1. 编号与优先级
+
+- ZM-001–099：M0。
+- ZM-101–199：M1。
+- ZM-201–299：M2。
+- ZM-301–399：M3。
+- ZM-401–499：M4。
+- ZM-501–599：M5。
+- ZM-601–699：M6。
+
+P0：里程碑关键；P1：本阶段重要；P2：增强；P3：未来。
+
+每个 Issue 必须包含 Objective、Scope、Out of Scope、Dependencies、Technical Requirements、Acceptance Criteria、Tests、Deliverables。
+
+## 2. M0 — Technical Validation
+
+| ID | 任务 | 优先级 | 依赖 |
+|---|---|---|---|
+| ZM-001 | Monorepo 初始化 | P0 | — |
+| ZM-002 | CI 与测试基础设施 | P0 | 001 |
+| ZM-003 | Project Schema 初稿 | P0 | 001 |
+| ZM-004 | FrameClock | P0 | 001 |
+| ZM-005 | Timeline Core | P0 | 004 |
+| ZM-006 | Animation Evaluator | P0 | 004,005 |
+| ZM-007 | Scene Graph 原型 | P0 | 003,006 |
+| ZM-008 | Chromium Runtime | P0 | 001 |
+| ZM-009 | HTML Frame Bridge | P0 | 004,008 |
+| ZM-010 | TypeScript Scene API | P0 | 003,007 |
+| ZM-011 | Frame Capture | P0 | 008,009 |
+| ZM-012 | FFmpeg Encoder 原型 | P0 | 011 |
+| ZM-013 | Determinism Tests | P0 | 004,009,011 |
+| ZM-014 | Render Benchmark | P0 | 011,012 |
+| ZM-015 | Architecture ADR Review | P0 | 003–014 |
+| ZM-016 | M0 Demo Projects | P0 | 015 |
+
+### ZM-001 — Monorepo 初始化
+
+目标：在 `D:\work\zimotion` 建立仓库骨架。
+
+范围：
+- pnpm workspace。
+- TypeScript 基础配置。
+- 根级 lint/typecheck/test/build。
+- README、MIT LICENSE、.gitignore。
+- 基础目录和包命名规则。
+
+验收：
+- 新环境按 README 可安装。
+- workspace 可识别。
+- 构建和测试命令可运行。
+- 不包含密钥、私人文件和媒体临时产物。
+
+### ZM-004 — FrameClock
+
+目标：实现整数帧和 FPS 有理数时间模型。
+
+验收：
+- 支持 seek。
+- 支持 30000/1001 等 FPS。
+- 访问顺序不影响当前时间上下文。
+- 边界和换算测试齐全。
+
+### ZM-009 — HTML Frame Bridge
+
+目标：受控 HTML Scene 可按指定帧更新。
+
+验收：
+- `setFrame()` 完成后才允许截图。
+- 字体和资源加载有屏障。
+- 不受控动画可检测。
+- 固定环境重复帧比较通过。
+
+### ZM-013 — Determinism Tests
+
+必须覆盖：
+- 随机顺序帧访问。
+- 重复帧。
+- 正反向 seek。
+- 串行/并行。
+- 冷/热缓存。
+- 字体延迟。
+- 图片/视频资源延迟。
+- 渲染中断和恢复。
+
+## 3. M1 — Engine MVP
+
+| ID | 任务 | 优先级 | 依赖 |
+|---|---|---|---|
+| ZM-101 | Project Loader | P0 | M0 |
+| ZM-102 | Project Validator | P0 | 101 |
+| ZM-103 | Nested Scene Support | P0 | 007 |
+| ZM-104 | Layer System | P0 | 103 |
+| ZM-105 | Advanced Timeline | P0 | 005 |
+| ZM-106 | Animation Composition | P0 | 006 |
+| ZM-107 | DOM Renderer | P0 | 008,103 |
+| ZM-108 | SVG Renderer | P0 | 103 |
+| ZM-109 | Canvas Renderer | P0 | 103 |
+| ZM-110 | HTML Runtime 完善 | P0 | 009 |
+| ZM-111 | TypeScript API 完善 | P0 | 010 |
+| ZM-112 | Browser Worker Pool | P1 | 008,011 |
+| ZM-113 | Frame Cache | P1 | 011,014 |
+| ZM-114 | Render Scheduler | P0 | 112 |
+| ZM-115 | FFmpeg Compositor | P0 | 012 |
+| ZM-116 | CLI 基础命令 | P0 | 101,114,115 |
+| ZM-117 | Project Export | P1 | 101 |
+| ZM-118 | Render Recovery | P1 | 114 |
+| ZM-119 | Quality Checker | P1 | 102,107,115 |
+| ZM-120 | M1 Acceptance Suite | P0 | 101–119 |
+
+## 4. M2 — AI 与 Agent
+
+| ID | 任务 | 优先级 | 依赖 |
+|---|---|---|---|
+| ZM-201 | AI Provider Interface | P0 | SDK |
+| ZM-202 | Provider Configuration | P0 | 201 |
+| ZM-203 | Prompt Understanding | P0 | 201 |
+| ZM-204 | Creative Brief Generator | P0 | 203 |
+| ZM-205 | Storyboard Generator | P0 | 204 |
+| ZM-206 | Asset Planner | P1 | 205 |
+| ZM-207 | Scene Generator | P0 | 205,111 |
+| ZM-208 | AI Workflow Orchestrator | P0 | 204–207 |
+| ZM-209 | MCP Server | P0 | SDK,116 |
+| ZM-210 | Agent Skills | P0 | SDK,209 |
+| ZM-211 | Async Job Management | P0 | 114,209 |
+| ZM-212 | AI Preview Review | P1 | 119,208 |
+| ZM-213 | AI Edit Workflow | P1 | 208,211 |
+| ZM-214 | Internal/External Parity Tests | P0 | 208–213 |
+
+## 5. M3 — Professional Visual System
+
+| ID | 任务 | 优先级 |
+|---|---|---|
+| ZM-301 | Base Visual Components | P0 |
+| ZM-302 | Typography Components | P0 |
+| ZM-303 | Shape and Path System | P0 |
+| ZM-304 | Transition Library | P1 |
+| ZM-305 | Particle System | P1 |
+| ZM-306 | Shader Effects | P1 |
+| ZM-307 | Camera Motion | P1 |
+| ZM-308 | Three.js Adapter | P1 |
+| ZM-309 | 3D Model Loader | P1 |
+| ZM-310 | Font and Typography Manager | P0 |
+| ZM-311 | Audio Timeline | P0 |
+| ZM-312 | Audio Mixer | P1 |
+| ZM-313 | Subtitle System | P0 |
+| ZM-314 | TTS Provider | P1 |
+| ZM-315 | Music/SFX Provider | P2 |
+| ZM-316 | 12 Style Systems | P1 |
+| ZM-317 | Visual Example Gallery | P1 |
+
+## 6. M4 — Quality & Performance
+
+| ID | 任务 | 优先级 |
+|---|---|---|
+| ZM-401 | Scene Dependency Graph | P0 |
+| ZM-402 | Asset Content Hashing | P0 |
+| ZM-403 | Incremental Rendering | P0 |
+| ZM-404 | Cache Invalidation | P0 |
+| ZM-405 | Worker Pool Optimization | P1 |
+| ZM-406 | Render Recovery | P1 |
+| ZM-407 | Contact Sheet | P1 |
+| ZM-408 | Visual Review | P1 |
+| ZM-409 | Motion Review | P1 |
+| ZM-410 | Audio Review | P1 |
+| ZM-411 | Quality Report | P0 |
+| ZM-412 | AI Quality Director | P1 |
+| ZM-413 | Safe Automated Repair | P2 |
+| ZM-414 | Performance Regression CI | P1 |
+
+## 7. M5 — Plugin Ecosystem
+
+| ID | 任务 | 优先级 |
+|---|---|---|
+| ZM-501 | Plugin Manifest | P0 |
+| ZM-502 | Plugin SDK | P0 |
+| ZM-503 | Plugin Loader | P0 |
+| ZM-504 | Local Plugin Installer | P1 |
+| ZM-505 | Dependency Resolver | P1 |
+| ZM-506 | Permission Model | P0 |
+| ZM-507 | Plugin Isolation | P0 |
+| ZM-508 | Official Example Plugins | P1 |
+| ZM-509 | Plugin Developer Docs | P1 |
+
+## 8. M6 — Release
+
+| ID | 任务 | 优先级 |
+|---|---|---|
+| ZM-601 | Windows Packaging | P0 |
+| ZM-602 | macOS Packaging | P0 |
+| ZM-603 | Linux Packaging | P0 |
+| ZM-604 | npm Release Pipeline | P0 |
+| ZM-605 | CLI Release | P0 |
+| ZM-606 | MCP Release | P0 |
+| ZM-607 | Skills Release | P0 |
+| ZM-608 | Documentation Site | P1 |
+| ZM-609 | License Audit | P0 |
+| ZM-610 | Security Audit | P0 |
+| ZM-611 | Compatibility Matrix | P0 |
+| ZM-612 | 1.0 Release Acceptance | P0 |
+
+## 9. 并行边界
+
+可并行：
+- Project Schema 与 FrameClock 的接口设计。
+- FFmpeg 原型与基础 Scene Runtime。
+- AI Provider 抽象与 Engine 原型。
+- 文档、CI、基准测试框架。
+
+接口冻结后可并行：
+- TypeScript API 与 HTML Runtime。
+- SVG、Canvas 和基础组件。
+- CLI 与 MCP 服务层。
+- 音频系统与视觉组件。
+
+单一 Owner：
+- Project Schema。
+- FrameClock。
+- 公共 SDK 类型。
+- RenderJob 状态机。
+- 插件权限模型。
+
+多 Agent 不得同时修改同一核心协议。
+
+## 10. Definition of Done
+
+- 功能符合 Scope。
+- 类型检查通过。
+- 单元/集成测试通过。
+- 错误处理完整。
+- 文档和示例更新。
+- 性能影响评估。
+- 许可证和安全影响检查。
+- PR 审查完成。
+- 渲染任务附真实帧/视频、日志和视觉测试结果。
+
+## 11. Issue 模板
+
+```markdown
+# [ZM-XXX] Title
+
+## Objective
+## Scope
+## Out of Scope
+## Dependencies
+## Technical Requirements
+## Acceptance Criteria
+- [ ] ...
+## Tests
+## Deliverables
+## Risks
+```
+
+## 12. M0 初始执行顺序
+
+ZM-001 → ZM-002 → ZM-003/004 → ZM-008 → ZM-005 → ZM-006 → ZM-007/009 → ZM-010 → ZM-011 → ZM-012 → ZM-013/014 → ZM-015 → ZM-016。
+
+M0 验收前不大规模开发组件库、3D、完整 AI 或 GUI。

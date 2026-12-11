@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "width": 640,
+  "height": 360,
+  "fps": {
+    "numerator": 30,
+    "denominator": 1
+  },
+  "durationFrames": 48,
+  "scenes": [
+    {
+      "id": "seek",
+      "kind": "typescript",
+      "entry": "scenes/seek.js",
+      "startFrame": 0,
+      "endFrame": 24
+    },
+    {
+      "id": "rings",
+      "kind": "html",
+      "entry": "scenes/rings.html",
+      "startFrame": 24,
+      "endFrame": 48
+    }
+  ]
+}
