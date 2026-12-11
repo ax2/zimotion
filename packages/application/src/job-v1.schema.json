@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion local render job status v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "directory",
+    "snapshotSha256",
+    "totalFrames",
+    "workers",
+    "framesOnly",
+    "phase",
+    "attempt",
+    "pid",
+    "completed",
+    "restored",
+    "retries",
+    "cancelRequested"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "directory": {
+      "type": "string",
+      "minLength": 1
+    },
+    "snapshotSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "totalFrames": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "workers": {
+      "enum": [1, 2]
+    },
+    "framesOnly": {
+      "type": "boolean"
+    },
+    "phase": {
+      "enum": [
+        "queued",
+        "rendering",
+        "encoding",
+        "succeeded",
+        "cancelled",
+        "interrupted",
+        "failed"
+      ]
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "completed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "restored": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "retries": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cancelRequested": {
+      "type": "boolean"
+    },
+    "diagnostic": {
+      "type": "string"
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frames", "chromium"],
+      "properties": {
+        "chromium": { "type": "string", "minLength": 1 },
+        "stream": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "codec_name",
+            "width",
+            "height",
+            "avg_frame_rate",
+            "nb_read_frames",
+            "duration_ts",
+            "time_base"
+          ],
+          "properties": {
+            "codec_name": { "const": "h264" },
+            "width": { "type": "integer", "minimum": 1 },
+            "height": { "type": "integer", "minimum": 1 },
+            "avg_frame_rate": { "type": "string" },
+            "nb_read_frames": { "type": "integer", "minimum": 1 },
+            "duration_ts": { "type": "string" },
+            "time_base": { "type": "string" }
+          }
+        },
+        "frames": {
+          "type": "string",
+          "minLength": 1
+        },
+        "video": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "phase": {
+            "const": "succeeded"
+          }
+        }
+      },
+      "then": {
+        "required": ["output"]
+      },
+      "else": {
+        "not": {
+          "required": ["output"]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "phase": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "required": ["diagnostic"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "phase": {
+            "const": "succeeded"
+          },
+          "framesOnly": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "output": {
+            "required": ["video", "stream"]
+          }
+        }
+      }
+    }
+  ]
+}

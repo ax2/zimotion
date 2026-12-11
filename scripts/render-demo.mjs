@@ -1,13 +1,6 @@
-import { mkdir, mkdtemp, realpath } from "node:fs/promises";
-import {
-  resolve,
-  dirname,
-  basename,
-  relative,
-  isAbsolute,
-  sep,
-  join,
-} from "node:path";
+import { mkdir, mkdtemp } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import { assertOutputOutsideProject } from "../dist/packages/application/src/files.js";
 import { renderSnapshot } from "../dist/packages/application/src/render.js";
 import {
   createCheckpointId,
@@ -37,24 +30,7 @@ const { project, resources } = directoryMode
     )
   : await loadDemo(name);
 const output = directoryMode ? resolve(args[2]) : resolve("output", name);
-if (directoryMode) {
-  // Resolve the existing prefix before creating any output directories.
-  let prefix = output;
-  let suffix = "";
-  while (true) {
-    try {
-      prefix = await realpath(prefix);
-      break;
-    } catch (error) {
-      if (error.code !== "ENOENT" || dirname(prefix) === prefix) throw error;
-      suffix = join(basename(prefix), suffix);
-      prefix = dirname(prefix);
-    }
-  }
-  const local = relative(await realpath(args[1]), join(prefix, suffix));
-  if (!isAbsolute(local) && local !== ".." && !local.startsWith(".." + sep))
-    throw new Error("Choose an output directory outside the source project");
-}
+if (directoryMode) assertOutputOutsideProject(args[1], output);
 const resume = flags.includes("--resume");
 await mkdir(output, { recursive: true });
 const run = directoryMode

@@ -1,5 +1,13 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { isProjectFilePath } from "../../core/src/assets.js";
 
 // All host reads of project-controlled paths pass through this boundary.
@@ -42,4 +50,27 @@ export function parseJson(bytes: Buffer, path: string): unknown {
 
 export function resourceUrl(path: string): string {
   return new URL(path, "http://zimotion.invalid/").pathname;
+}
+
+// Resolve links in the existing prefix even when the output itself is new.
+export function assertOutputOutsideProject(project: string, output: string) {
+  let prefix = resolve(output);
+  let suffix = "";
+  for (;;) {
+    try {
+      prefix = realpathSync(prefix);
+      break;
+    } catch (error) {
+      if (
+        (error as NodeJS.ErrnoException).code !== "ENOENT" ||
+        dirname(prefix) === prefix
+      )
+        throw error;
+      suffix = join(basename(prefix), suffix);
+      prefix = dirname(prefix);
+    }
+  }
+  const local = relative(realpathSync(project), join(prefix, suffix));
+  if (!isAbsolute(local) && local !== ".." && !local.startsWith(".." + sep))
+    throw new Error("Choose an output directory outside the source project");
 }

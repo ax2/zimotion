@@ -77,7 +77,9 @@ export async function encodeMp4(
   pngDirectory: string,
   outputFile: string,
   ffmpeg = "ffmpeg",
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
   const project = parseProject(input);
   if (project.width % 2 || project.height % 2) {
     throw new RangeError("H.264 yuv420p requires even width and height");
@@ -88,26 +90,31 @@ export async function encodeMp4(
   const video = join(directory, "video.mp4");
   const { numerator, denominator } = project.fps;
   const base = ["-hide_banner", "-loglevel", "error", "-nostdin"];
+  const subprocess = { windowsHide: true, ...(signal && { signal }) };
   try {
-    await run(ffmpeg, [
-      ...base,
-      "-framerate",
-      `${numerator}/${denominator}`,
-      "-start_number",
-      "0",
-      "-i",
-      join(resolve(pngDirectory), "%06d.png"),
-      "-frames:v",
-      String(project.durationFrames),
-      "-an",
-      "-c:v",
-      "libx264",
-      "-pix_fmt",
-      "yuv420p",
-      "-movflags",
-      "+faststart",
-      video,
-    ]);
+    await run(
+      ffmpeg,
+      [
+        ...base,
+        "-framerate",
+        `${numerator}/${denominator}`,
+        "-start_number",
+        "0",
+        "-i",
+        join(resolve(pngDirectory), "%06d.png"),
+        "-frames:v",
+        String(project.durationFrames),
+        "-an",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        video,
+      ],
+      subprocess,
+    );
 
     const { stdout } = await run(
       ffmpeg,
@@ -123,21 +130,16 @@ export async function encodeMp4(
         "framecrc",
         "pipe:1",
       ],
-      { maxBuffer: 32 * 1024 * 1024 },
+      { ...subprocess, maxBuffer: 32 * 1024 * 1024 },
     );
     const stream = validateVideoPackets(stdout, project);
-    await run(ffmpeg, [
-      ...base,
-      "-xerror",
-      "-i",
-      video,
-      "-map",
-      "0:v:0",
-      "-f",
-      "null",
-      "-",
-    ]);
+    await run(
+      ffmpeg,
+      [...base, "-xerror", "-i", video, "-map", "0:v:0", "-f", "null", "-"],
+      subprocess,
+    );
 
+    signal?.throwIfAborted();
     await rename(video, output);
     return stream;
   } finally {

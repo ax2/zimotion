@@ -145,6 +145,8 @@ test(
       assert.deepEqual(first, expected);
       assert.deepEqual(second, expected);
     }
+    // The edit comparison only needs the original HTML renderer.
+    await Promise.all([b.close(), reference.close()]);
     const original = await a.capture(2);
     rise.points[1].value = 160;
     await put(path, JSON.stringify(score));

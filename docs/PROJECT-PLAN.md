@@ -2,7 +2,7 @@
 
 2026-12-11 · 以 Complete Design Baseline 1.1 和当前工作区为起点。本页用于产品范围与技术取舍，[交付计划](DELIVERY-PLAN.md) 用于排期、任务依赖和验收。[实测记录](M0.md) 用于判断某项能力能否对用户开放。
 
-**M0 已通过退出评审，M1 已交付可移植工程、静态 PNG 与公众号封面。** 开发者可以移动混合工程，修改源码和素材，在新目录导出视频或指定帧。内容编辑可用同一引擎生成多种风格的横版和方版公众号封面。v2 已贯通可寻址图层、嵌套局部帧和第一部动态文字基础作品。HTML 与 TS 已能共用版本化动画 JSON；M1 下一项是可查询、可恢复的渲染作业。[动画组合](adr/018-animation-composition.md) · [多图层工程](adr/017-layered-project.md) [M0 证据](M0.md#退出评审) · [静态输出决策](adr/016-static-images.md)
+**M0 已通过退出评审，M1 已支持目录工程、静态 PNG、公众号封面和后台视频渲染。** 内容编辑可按横版和方版分别排版，选择封面风格与效果。开发者可用 TS 与 HTML 共用的动画轨道编排图层，按帧检查镜头，提交、查询、取消和恢复本机渲染作业。下一项是把创建工程、预览、检查和导出接入统一的开发者入口。[作业契约](adr/019-render-jobs.md) · [动画组合](adr/018-animation-composition.md) · [静态输出决策](adr/016-static-images.md) · [M0 证据](M0.md#退出评审)
 
 ## 产品交付给谁
 
@@ -24,8 +24,8 @@ ZiMotion 作为 Zicode 下的独立 MIT 项目发布。优先解决“生成后�
 | 双创作接口 | TS 与 HTML 共用场景局部帧；可导出独立 Mixed 源工程，按清单验证素材并在内存编译 TS | 可信本地工程使用相对导入或版本化的 SDK 模块。两种入口均可作为 v2 叶图层进行透明合成。[目录加载器](../packages/application/src/project.ts) |
 | 静态图像 | 通过正式渲染路径提取任意有效帧，或生成编辑、蓝图、水墨三种封面；效果可独立组合 | 首版输出 PNG。固定环境复现中文排版时，需要一致的字体。[静态图像设计](adr/016-static-images.md) |
 | 浏览器与编码 | 软件 2D 光栅、逐帧截图、字体及 HTML 图片就绪屏障、单视频轨 H.264、时间戳校验和完整解码 | 正式桥主动拒绝原生 audio/video；暂无离线多轨合成、媒体定位或非可信代码执行保证。[帧桥](../packages/browser/src/bridge.ts) · [编码器](../packages/browser/src/encoder.ts) |
-| 调度与复用 | 独立 Renderer 可并行；示例按工程和环境摘要恢复经过校验的帧，损坏帧可重算 | 检查点属于 Demo 脚本。尚无对外 Job、取消语义、场景依赖失效或产品级 Worker 池。[检查点](../scripts/frame-checkpoints.mjs) |
-| 交付与验证 | Core、Browser、Application 三个工作区包，三个视频示例与三种封面。每次本地提交同步到 WorkBuddy Skill 并核验源码摘要 | 三平台 CI 执行基础检查，Linux 另测 Chromium 和 FFmpeg 并保存样例。完整 M1 仍需五类基础作品、作业恢复和独立作者流程。[复验明细](M0.md) · [工作包](DELIVERY-PLAN.md) |
+| 调度与复用 | 本机后台作业独立保存快照。1–2 个 Worker 按帧采集，浏览器断连可重试；取消、进程中断或编码故障后可复用通过摘要校验的帧 | 当前以整工程和运行环境计算检查点键。按场景与素材依赖局部失效列入 M4。[作业契约](adr/019-render-jobs.md) |
+| 交付与验证 | Core、Browser、Application 三个工作区包、技术示例、动态文字短片与三种封面。每次本地提交同步到 WorkBuddy Skill 并核验源码摘要 | 三平台 CI 执行基础检查，Linux 另测 Chromium 和 FFmpeg 并保存样例。完整 M1 仍需独立作者流程及五类基础作品验收。[复验明细](M0.md) · [工作包](DELIVERY-PLAN.md) |
 
 ## 从用户工程到成片
 

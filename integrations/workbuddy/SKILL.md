@@ -53,4 +53,12 @@ node (Join-Path $engine "scripts/render-demo.mjs") --project $echoProject echo-v
 
 测试动画组合时，把 `$echoProject` 复制到当前测试工作目录，再编辑副本的 `assets/motion.json`。例如缩短 `accent` 的停顿，更新素材清单中该 JSON 的 SHA-256，重新导出重音镜头，比较字重与印纹线宽是否同时回落。逐字出现的间隔由 `letter.staggerFrames` 控制。
 
+测试后台渲染时保存启动命令返回的作业目录。以下命令使用当前提交的引擎和两个 Worker。需要中断时执行 `cancel`，查询到 `cancelled` 后用 `resume` 恢复同一目录。进度记录中的 `restored` 给出本轮已复用的帧数。只有 `succeeded` 状态会给出可交付的产物路径。
+
+```powershell
+$jobTool = Join-Path $engine "scripts/job.mjs"
+$job = node $jobTool start $echoProject jobs --workers 2 | ConvertFrom-Json
+node $jobTool status $job.directory
+```
+
 打开 `output/mixed/mixed.mp4` 并检查帧数、尺寸、帧率与解码结果。其他可用入口、示例和限制以这个快照内的 `README.md` 与 `package.json` 为准。向用户报告测试提交、执行的命令、实际结果及成片位置。

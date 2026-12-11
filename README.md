@@ -62,6 +62,22 @@ pnpm render:project my-project.zim output/my-render --resume
 
 工程从 `zimotion.json` 打开。v1 支持顺切场景，v2 进一步支持镜头、图层与嵌套场景。清单引用 `.js` 或 `.mjs` 时，同目录的 `.ts` 或 `.mts` 源文件优先，加载器会检查类型并在内存编译。额外素材在 `assets/manifest.json` 中声明 ID、相对路径、MIME、SHA-256、来源与许可。每次视频渲染在输出目录下创建独立的 `render-*` 目录。[目录工程契约](docs/adr/015-project-directory-loader.md) · [素材清单 Schema](packages/core/src/assets-v1.schema.json)
 
+### 后台渲染、取消和恢复
+
+在已经构建的仓库内运行以下 PowerShell 命令。启动命令返回作业目录后即可关闭终端。第二条命令可在另一个终端用同一目录查询。
+
+```powershell
+$job = node scripts/job.mjs start examples/m1/echo.zim output/jobs --workers 2 | ConvertFrom-Json
+node scripts/job.mjs status $job.directory
+node scripts/job.mjs cancel $job.directory
+# 状态变为 cancelled 后，恢复同一个作业
+node scripts/job.mjs resume $job.directory
+```
+
+`pnpm job` 提供相同子命令。默认使用 1 个 Worker，也可指定 2 个；`--frames-only` 导出 PNG 序列。每次启动都会保存当时的工程快照。原文件修改后，恢复旧作业仍渲染旧版本，重新提交则渲染新版本。
+
+状态 JSON 的 `completed / totalFrames` 是当前轮次的进度，`restored` 是已复用的帧数。取消请求发出后，当前帧可能仍会完成。等到 `cancelled`、`interrupted` 或 `failed` 即可恢复；编码器故障时可先修正 `ZIMOTION_FFMPEG`。成功后从 `output.frames` 或 `output.video` 读取产物。检查点依赖同机环境，本版作业使用本地磁盘。[作业状态与恢复契约](docs/adr/019-render-jobs.md) · [状态 JSON Schema](packages/application/src/job-v1.schema.json)
+
 ### 用镜头和图层编排动态文字
 
 《字有回声》是可移到任意目录的 20 秒工程。五个镜头复用一组 TS Canvas 印纹与 HTML/SVG 文字。工程附带文案所需的中文可变字体，可离线生成成片。将工程副本中的宽高对调即可得到竖屏版。

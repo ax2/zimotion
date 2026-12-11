@@ -269,6 +269,7 @@ export async function createBrowserRenderer(
 
   return {
     chromiumVersion: browser.version(),
+    isConnected: () => browser.isConnected(),
     async capture(frame: number): Promise<Buffer> {
       if (closed) throw new Error("Renderer is closed");
       if (busy)

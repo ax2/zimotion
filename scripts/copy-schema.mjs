@@ -11,3 +11,11 @@ for (const name of [
     new URL("../dist/packages/core/src/" + name, import.meta.url),
   );
 }
+
+await copyFile(
+  new URL("../packages/application/src/job-v1.schema.json", import.meta.url),
+  new URL(
+    "../dist/packages/application/src/job-v1.schema.json",
+    import.meta.url,
+  ),
+);
