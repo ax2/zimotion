@@ -52,6 +52,15 @@ test(
     assert.deepEqual(editOpening, opening);
     assert.notDeepEqual(editDetail, detail);
     assert.deepEqual(editClosing, closing);
+    const portrait = structuredClone(fixture);
+    portrait.request.format = "portrait";
+    const [direct] = await capture(portrait, "portrait-direct", [250]);
+    const [, , afterReveal] = await capture(
+      portrait,
+      "portrait-sequential",
+      [180, 190, 250],
+    );
+    assert.deepEqual(direct, afterReveal);
     for (const [format, height] of [
       ["portrait", 1920],
       ["square", 1080],

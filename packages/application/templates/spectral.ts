@@ -31,8 +31,8 @@ canvas{position:fixed;width:100vw;height:100vh;inset:0}
 .copy{position:fixed;top:50%;left:7.4vw;width:45vw;translate:0 -50%;box-sizing:border-box}
 .copy[data-kind=detail]{top:auto;bottom:9vh;translate:0;width:43vw}
 .copy[data-kind=closing]{left:50%;top:50%;width:73vw;text-align:center;translate:-50% -50%}
-.rule{width:clamp(1.5rem,3.6vw,5rem);height:1px;margin:0 0 1.3rem;background:linear-gradient(90deg,#f0d3b4,#f0d3b450)}
-[data-kind=closing] .rule{margin-inline:auto;background:linear-gradient(90deg,#f0d3b450,#f0d3b4,#f0d3b450)}
+.rule{width:clamp(1.5rem,3.6vw,5rem);height:1px;margin:0 0 1.3rem;background:#bca089}
+[data-kind=closing] .rule{margin-inline:auto}
 h1,p{margin:0;overflow-wrap:anywhere;word-break:normal;text-wrap:balance}
 h1{--title-size:min(6.8vw,12.2vh);font:400 calc(var(--title-size) * var(--type-scale,1))/1.03 Georgia,"Noto Serif CJK SC","Songti SC",SimSun,serif;letter-spacing:-.047em}
 h1:lang(zh){letter-spacing:.052em;line-height:1.18}
