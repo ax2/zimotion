@@ -130,6 +130,13 @@ Project Model、API、CLI、MCP、插件、渲染参数、确定性行为和兼�
 
 ## 14. Definition of Done
 
+### 本机 WorkBuddy 版本同步
+
+- **每次 Git 提交（含 amend）都要同步本机 WorkBuddy 的 ZiMotion Skill。** 同步以提交的完整 SHA 为准，Skill 指向该提交的独立源码快照，WorkBuddy 可直接按快照中的说明测试。
+- 本机首次在仓库根运行 `node scripts/sync-workbuddy.mjs --install-hook` 启用仓库级 post-commit Hook。已有自定义 Hook 时保留其逻辑并接入同一同步命令。
+- 提交后运行 `node scripts/sync-workbuddy.mjs --check` 核对 Skill 和 HEAD。若 Hook 未执行或同步失败，运行 `node scripts/sync-workbuddy.mjs` 后重新核对，并在交付时记录实际状态。默认目的地是用户目录下的 `.workbuddy/skills/zimotion`。
+- 在改变测试或渲染入口的版本，从已安装 Skill 指向的快照实际运行受影响命令，并记录 SHA、测试结果与产物。Skill 的说明源在 `integrations/workbuddy/SKILL.md`。
+
 功能完成、类型检查通过、测试通过、文档/示例更新、错误处理完整、许可证/安全检查完成、无未批准架构依赖、报告真实测试结果并说明已知限制。
 
 渲染任务必须附实际输出帧/视频或可复现测试工程；不能只凭代码审查代替视觉验证。

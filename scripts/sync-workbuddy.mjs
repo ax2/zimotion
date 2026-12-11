@@ -1,0 +1,126 @@
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+
+const args = process.argv.slice(2);
+const mode = args[0];
+if (args.length > 1 || (mode && !["--check", "--install-hook"].includes(mode)))
+  throw new Error(
+    "Usage: node scripts/sync-workbuddy.mjs [--install-hook|--check]",
+  );
+const git = (...args) =>
+  execFileSync("git", args, { encoding: "utf8", windowsHide: true }).trimEnd();
+const root = git("rev-parse", "--show-toplevel");
+process.chdir(root);
+const marker = "<!-- Managed by ZiMotion WorkBuddy sync -->";
+
+if (mode === "--install-hook") {
+  const path = git(
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-path",
+    "hooks/post-commit",
+  );
+  // Do not replace user hooks or install into a shared hooks directory.
+  const sharedGit = git(
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-common-dir",
+  );
+  if (resolve(dirname(path)) !== resolve(sharedGit, "hooks"))
+    throw new Error(
+      "Custom hooksPath: add node scripts/sync-workbuddy.mjs to your existing post-commit hook.",
+    );
+  const content =
+    '#!/bin/sh\nset -e\ncd "$(git rev-parse --show-toplevel)"\ngit show HEAD:scripts/sync-workbuddy.mjs | node --input-type=module\n';
+  mkdirSync(dirname(path), { recursive: true });
+  if (existsSync(path)) {
+    if (readFileSync(path, "utf8") !== content)
+      throw new Error(
+        "Existing post-commit hook: preserve it and add node scripts/sync-workbuddy.mjs.",
+      );
+  } else writeFileSync(path, content, { flag: "wx", mode: 0o755 });
+  console.log("Installed ZiMotion post-commit hook: " + path);
+} else {
+  const skill = join(
+    process.env.ZIMOTION_WORKBUDDY_SKILLS ||
+      join(homedir(), ".workbuddy", "skills"),
+    "zimotion",
+  );
+  const versions = join(skill, ".versions");
+  const entry = join(skill, "SKILL.md");
+  const revision = git("rev-parse", "--verify", "HEAD^{commit}");
+  const runtime = join(versions, revision);
+  const template = git("show", revision + ":integrations/workbuddy/SKILL.md");
+  const content =
+    template
+      .replaceAll("{{revision}}", revision)
+      .replaceAll(
+        "{{runtime_ps}}",
+        () => "'" + runtime.replaceAll("'", "''") + "'",
+      ) + "\n";
+  const expectedPackage = execFileSync("git", [
+    "show",
+    revision + ":package.json",
+  ]);
+  function verify() {
+    if (
+      !readFileSync(join(runtime, "package.json")).equals(expectedPackage) ||
+      readFileSync(entry, "utf8") !== content
+    )
+      throw new Error(
+        "WorkBuddy skill revision or snapshot does not match HEAD",
+      );
+  }
+  if (mode !== "--check") {
+    for (const path of [skill, versions, runtime, entry]) {
+      if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
+        throw new Error("Refusing to replace a linked path: " + path);
+    }
+    if (existsSync(entry) && !readFileSync(entry, "utf8").includes(marker))
+      throw new Error("An unmanaged zimotion skill already exists at " + entry);
+    mkdirSync(versions, { recursive: true });
+    if (!existsSync(runtime)) {
+      const staging = mkdtempSync(join(versions, ".sync-"));
+      try {
+        const tar = join(staging, "source.tar");
+        const tree = join(staging, "tree");
+        mkdirSync(tree);
+        git("archive", "--format=tar", "--output=" + tar, revision);
+        execFileSync("tar", ["-xf", tar, "-C", tree], { windowsHide: true });
+        if (!readFileSync(join(tree, "package.json")).equals(expectedPackage))
+          throw new Error("Incomplete WorkBuddy snapshot");
+        try {
+          renameSync(tree, runtime);
+        } catch (error) {
+          if (!existsSync(runtime)) throw error;
+        }
+      } finally {
+        rmSync(staging, { recursive: true, force: true });
+      }
+    }
+    const temp = join(skill, ".skill-" + randomUUID());
+    try {
+      writeFileSync(temp, content, { flag: "wx" });
+      if (git("rev-parse", "HEAD") !== revision)
+        throw new Error("HEAD changed during WorkBuddy sync; rerun sync");
+      renameSync(temp, entry);
+    } finally {
+      if (existsSync(temp)) unlinkSync(temp);
+    }
+  }
+  verify();
+  console.log("WorkBuddy " + revision + "\n" + runtime);
+}
