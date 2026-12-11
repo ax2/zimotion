@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": {
+    "numerator": 30,
+    "denominator": 1
+  },
+  "durationFrames": 900,
+  "scenes": [
+    {
+      "id": "art",
+      "kind": "typescript",
+      "entry": "scenes/ink.js",
+      "durationFrames": 900
+    },
+    {
+      "id": "lettering",
+      "kind": "html",
+      "entry": "scenes/lettering.html",
+      "durationFrames": 330
+    },
+    {
+      "id": "district",
+      "kind": "group",
+      "durationFrames": 120,
+      "layers": [
+        {
+          "id": "ink",
+          "scene": "art",
+          "startFrame": 0,
+          "endFrame": 120,
+          "sourceStartFrame": 0
+        }
+      ]
+    },
+    {
+      "id": "closeup",
+      "kind": "group",
+      "durationFrames": 150,
+      "layers": [
+        {
+          "id": "ink",
+          "scene": "art",
+          "startFrame": 0,
+          "endFrame": 150,
+          "sourceStartFrame": 120
+        },
+        {
+          "id": "copy",
+          "scene": "lettering",
+          "startFrame": 0,
+          "endFrame": 150,
+          "sourceStartFrame": 0
+        }
+      ]
+    },
+    {
+      "id": "dialogue",
+      "kind": "group",
+      "durationFrames": 180,
+      "layers": [
+        {
+          "id": "ink",
+          "scene": "art",
+          "startFrame": 0,
+          "endFrame": 180,
+          "sourceStartFrame": 270
+        },
+        {
+          "id": "copy",
+          "scene": "lettering",
+          "startFrame": 0,
+          "endFrame": 180,
+          "sourceStartFrame": 150
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "kind": "group",
+      "durationFrames": 210,
+      "layers": [
+        {
+          "id": "ink",
+          "scene": "art",
+          "startFrame": 0,
+          "endFrame": 210,
+          "sourceStartFrame": 450
+        }
+      ]
+    },
+    {
+      "id": "panels",
+      "kind": "group",
+      "durationFrames": 150,
+      "layers": [
+        {
+          "id": "ink",
+          "scene": "art",
+          "startFrame": 0,
+          "endFrame": 150,
+          "sourceStartFrame": 660
+        }
+      ]
+    },
+    {
+      "id": "chapter",
+      "kind": "group",
+      "durationFrames": 90,
+      "layers": [
+        {
+          "id": "ink",
+          "scene": "art",
+          "startFrame": 0,
+          "endFrame": 90,
+          "sourceStartFrame": 810
+        }
+      ]
+    }
+  ],
+  "shots": [
+    {
+      "id": "district",
+      "scene": "district",
+      "startFrame": 0,
+      "endFrame": 120,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "closeup",
+      "scene": "closeup",
+      "startFrame": 120,
+      "endFrame": 270,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "dialogue",
+      "scene": "dialogue",
+      "startFrame": 270,
+      "endFrame": 450,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "contact",
+      "scene": "contact",
+      "startFrame": 450,
+      "endFrame": 660,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "panels",
+      "scene": "panels",
+      "startFrame": 660,
+      "endFrame": 810,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "chapter",
+      "scene": "chapter",
+      "startFrame": 810,
+      "endFrame": 900,
+      "sourceStartFrame": 0
+    }
+  ]
+}

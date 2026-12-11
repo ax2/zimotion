@@ -79,6 +79,14 @@ node $zi preview signal.zim signal-review --frame 192 --frame 380 --frame 585
 node $zi render signal.zim signal-jobs --workers 2 --wait
 ```
 
+测试动态漫画时，可导出《末班灯》，对照第 370 帧的气泡和第 529 帧的冲击画面。副本的 `scenes/lettering.html` 可直接改对白，交换清单内宽高可检查竖版重排。
+
+```powershell
+node $zi export (Join-Path $engine "examples/m1/last-light.zim") last-light.zim --include README.md
+node $zi preview last-light.zim last-light-review --frame 205 --frame 370 --frame 529 --frame 759
+node $zi render last-light.zim last-light-jobs --workers 2 --wait
+```
+
 测试后台渲染时保存启动命令返回的作业目录。以下命令使用当前提交的引擎和两个 Worker。需要中断时执行 `cancel`，查询到 `cancelled` 后用 `resume` 恢复同一目录。进度记录中的 `restored` 给出本轮已复用的帧数。只有 `succeeded` 状态会给出可交付的产物路径。
 
 ```powershell

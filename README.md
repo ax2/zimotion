@@ -138,6 +138,17 @@ pnpm zimotion render examples/m1/signal.zim output/signal-jobs --workers 2 --wai
 
 [六镜分镜和改稿示例](examples/m1/signal.zim/README.md)
 
+### 原创动态漫画
+
+《末班灯》是 30 秒动态漫画工程，使用同一角色绘图、TypeScript 景别变化和独立 HTML 对白。第 370 帧可作静态漫画配图，第 529 帧可查看冲击画面。
+
+```sh
+pnpm zimotion snapshot examples/m1/last-light.zim output/last-light-dialogue.png --frame 370
+pnpm zimotion render examples/m1/last-light.zim output/last-light-jobs --workers 2 --wait
+```
+
+[六镜分镜、素材授权和改对白](examples/m1/last-light.zim/README.md)
+
 ### 跨场景复用动画
 
 HTML 模块与 TypeScript 场景均可从 `/@zimotion/v1/motion.js` 导入 `compileMotion`。例如，同一条轨道让五个字分别在第 0、4、8、12、16 帧开始显现。

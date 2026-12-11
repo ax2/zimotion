@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="850" viewBox="0 0 1440 850">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#172b3a"/><stop offset="1" stop-color="#4f8990"/>
+    </linearGradient>
+    <pattern id="windows" width="25" height="30" patternUnits="userSpaceOnUse">
+      <path d="M4 4h9v12H4z" fill="#a7c0a9" opacity=".45"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v850H0z"/>
+  <circle cx="1093" cy="178" r="92" fill="#c5d4ad" opacity=".88"/>
+  <path fill="#335768" d="M0 392 116 311 183 343 257 249 351 329 435 242 578 302 640 210 743 275 816 206 941 298 1014 271 1123 327 1205 254 1345 322 1440 233v467H0Z"/>
+  <path fill="#234255" d="M0 458h61V341h57v-31h10v32h63v119h30V399h54V279h20v-29h4v29h91v153h34v-62h20v-66h69v-36h3v35h39v135h36V319h21v-40h7v40h31v37h25v119h96V345h111v130h44v-77h100v119h50V384h39v132h117V371h31v-26h67v93h38V266h99v266H0Z"/>
+  <path fill="url(#windows)" d="M61 357h129v104H61Zm225-65h91v169h-91Zm159 10h96v169h-96Zm160 42h49v143h-49Zm161 19h102v119H766Zm151 54h87v103h-87Zm271-21h74v105h-74Zm161-102h80v210h-80Z"/>
+  <path fill="#385e6a" d="M0 524q329-41 630 0t810-12v280H0Z"/>
+  <g fill="none" stroke="#122b39" stroke-width="8">
+    <path d="M-50 620Q709 443 1490 621m-1540 24Q709 464 1490 645"/>
+    <path d="M107 590v83m151-115v83m164-108v85m181-102v93m185-95v93m189-82v94m180-74v84m161-53v87"/>
+  </g>
+  <path fill="#203a45" d="M0 660 587 573 882 588 1440 709v141H0Z"/>
+  <path fill="#132832" d="M0 745 583 604 719 609 1440 811v39H0Z"/>
+  <path fill="none" stroke="#6d9c96" stroke-width="4" d="m0 768 598-144M40 803l563-173m257 3 580 178M248 837l388-195"/>
+  <path fill="none" stroke="#588b88" stroke-linecap="round" stroke-width="4" opacity=".7" d="M214 728h121m37 35h119m303 20h181M420 811h128m240-88h101m-329 6h131"/>
+  <path fill="#172b35" d="M954 423 1118 371 1322 424 1300 446 1300 661 980 624V451Z" stroke="#101c24" stroke-width="8"/>
+  <path fill="#244452" d="M981 454 1115 409 1115 635 981 616Z"/>
+  <path d="M1060 619V502l45-17v142m34 12V462l140 14v191" fill="#10252e" stroke="#467779" stroke-width="5"/>
+  <path d="M1144 485 1270 498v43l-126-16z" fill="#b78952" stroke="#142936" stroke-width="5"/>
+  <path d="m1154 506 22 3m13 2 65 7" fill="none" stroke="#f5d88d" stroke-width="4"/>
+  <path d="M904 569v-69q0-35 29-35h28" fill="none" stroke="#142935" stroke-width="8"/>
+  <path d="m948 465 18-11 16 16-34 13Z" fill="#ffd084" stroke="#243f46" stroke-width="5"/>
+</svg>

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "courier",
+      "path": "assets/courier.svg",
+      "mimeType": "image/svg+xml",
+      "sha256": "23ffc89ecb053254ee6a18021ff76b379444c874c730068dbb8948877b71de3a",
+      "source": "Original ZiMotion Last Light courier illustration",
+      "license": "MIT"
+    },
+    {
+      "id": "district",
+      "path": "assets/district.svg",
+      "mimeType": "image/svg+xml",
+      "sha256": "93ba1c678c4c6d95645ac6cb5f4ffe3df1f4e646211f0d1c673bf6def96b2740",
+      "source": "Original ZiMotion Last Light station district illustration",
+      "license": "MIT"
+    },
+    {
+      "id": "lantern-font",
+      "path": "assets/lantern.woff2",
+      "mimeType": "font/woff2",
+      "sha256": "0ce1fd0a4993d7655eaacfe49c2bdcd7e4247bc1d2df531d15b1102442cc66fa",
+      "source": "Noto Sans SC 2.04, original SHA-256 763146584cf0710223441356b4395e279021b0806c196614377a7a0174ae074a, subset for the example using fontTools 4.69.1",
+      "license": "SIL Open Font License 1.1, see assets/OFL.txt"
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>末班灯对白与旁白</title>
+  <style>
+    @font-face {
+      font-family: Lantern;
+      src: url("/assets/lantern.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: block;
+    }
+    :root {
+      --unit: min(100vw / 1280, 100vh / 720);
+      color: #152830;
+      font-family: Lantern, sans-serif;
+    }
+    @media (orientation: portrait) {
+      :root {
+        --unit: min(100vw / 720, 100vh / 1280);
+      }
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    .page {
+      position: absolute;
+      width: calc(1280 * var(--unit));
+      height: calc(720 * var(--unit));
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+    }
+    p {
+      position: absolute;
+      margin: 0;
+      font-size: calc(29 * var(--unit));
+      line-height: 1.45;
+      font-weight: 700;
+      white-space: pre-line;
+    }
+    .caption {
+      bottom: calc(75 * var(--unit));
+      left: calc(74 * var(--unit));
+      border-left: calc(5 * var(--unit)) solid #c35d45;
+      background: #f4e6c6;
+      padding: calc(11 * var(--unit)) calc(20 * var(--unit));
+    }
+    .speech {
+      border: calc(4 * var(--unit)) solid #152830;
+      background: #fff2d1;
+      width: calc(380 * var(--unit));
+      padding: calc(17 * var(--unit)) calc(26 * var(--unit));
+      border-radius: calc(26 * var(--unit));
+      left: calc(122 * var(--unit));
+      top: calc(161 * var(--unit));
+    }
+    .answer {
+      top: calc(317 * var(--unit));
+      left: calc(200 * var(--unit));
+      border-color: #522e2a;
+      background: #f4c982;
+      width: calc(346 * var(--unit));
+    }
+    .speech::after {
+      content: "";
+      position: absolute;
+      bottom: calc(-15 * var(--unit));
+      left: calc(243 * var(--unit));
+      width: calc(24 * var(--unit));
+      height: calc(24 * var(--unit));
+      border-right: calc(4 * var(--unit)) solid #152830;
+      border-bottom: calc(4 * var(--unit)) solid #152830;
+      background: inherit;
+      transform: skewX(18deg) rotate(36deg);
+    }
+    .question::after {
+      left: calc(72 * var(--unit));
+      transform: skewX(-18deg) rotate(48deg);
+    }
+    .answer::after {
+      border-color: #522e2a;
+    }
+    @media (orientation: portrait) {
+      .page {
+        width: calc(720 * var(--unit));
+        height: calc(1280 * var(--unit));
+      }
+      .speech {
+        left: calc(84 * var(--unit));
+        top: calc(165 * var(--unit));
+      }
+      .answer {
+        left: calc(248 * var(--unit));
+        top: calc(335 * var(--unit));
+      }
+    }
+  </style>
+  <main class="page">
+    <p class="caption" hidden>再晚一点，站台就没人了。</p>
+    <p class="speech question" hidden>“灯芯带来了？”</p>
+    <p class="speech answer" hidden>“在这。让我试试。”</p>
+  </main>
+  <script>
+    const caption = document.querySelector(".caption");
+    const question = document.querySelector(".question");
+    const answer = document.querySelector(".answer");
+    window.zimotion.onFrame(({ frame }) => {
+      caption.hidden = frame < 18 || frame >= 150;
+      question.hidden = frame < 165;
+      answer.hidden = frame < 216;
+    });
+  </script>
+</html>
