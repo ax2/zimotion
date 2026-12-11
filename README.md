@@ -36,8 +36,10 @@ Linux 上可用 `pnpm exec playwright install --with-deps chromium` 一并安装
 - `packages/core` 提供 Project v1、FrameClock、Timeline、关键帧求值和 TypeScript 场景接口。
 - `packages/browser` 提供 HTML Frame Bridge、Chromium 帧采集和 FFmpeg 编码验证。
 - `examples/m0` 包含三个可运行的技术验证工程。
-- [M0 当前状态](docs/M0.md) 记录实际验收结果、依赖版本、工程约束和后续任务。
-- [设计基线](docs/design/00-README.md) 包含 PRD、技术设计、视觉系统、路线图和任务清单。
+- [产品与架构规划](docs/PROJECT-PLAN.md) 说明目标用户、工程模型、渲染架构和五类作品的验收方式。
+- [交付计划](docs/DELIVERY-PLAN.md) 列出 M0 剩余工作、M1 工作包及直至 1.0 的退出条件。
+- [M0 当前状态](docs/M0.md) 记录实测结果、环境和已知限制。
+- [原始设计基线](docs/design/00-README.md) 保存 PRD、技术设计、视觉规范和原任务编号。
 - [AGENTS.md](AGENTS.md) 记录工程与协作规范。
 
-接受贡献前请按 [M0 任务清单](docs/design/08-TASKS.md) 确认范围，并运行受影响的测试。代码与文档采用 [MIT 许可证](LICENSE)。
+接受贡献前请按 [交付计划](docs/DELIVERY-PLAN.md) 确认范围和原任务编号，并运行受影响的测试。项目采用 [MIT 许可证](LICENSE)。

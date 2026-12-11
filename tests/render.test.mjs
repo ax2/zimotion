@@ -143,79 +143,101 @@ test(
   },
 );
 
-test(
-  "frame bridge waits for a delayed declared font before completing a frame",
-  { timeout: 30000 },
-  async (t) => {
-    const font = await readFile(
-      new URL("./fixtures/Ahem.ttf", import.meta.url),
-    );
-    const options = browserOptions();
-    const browser = await chromium.launch(
-      options.executablePath ? options : { channel: "chromium" },
-    );
-    t.after(() => browser.close());
-    const page = await browser.newPage({
-      viewport: { width: 160, height: 100 },
-    });
-    const gate = Promise.withResolvers();
-    await page.addInitScript({
-      content: `(${installBridge.toString()})(${frameRandom.toString()});`,
-    });
-    await page.route("**/*", async (route) => {
-      const url = route.request().url();
-      if (url === "http://zimotion.invalid/fixture") {
-        await route.fulfill({
-          contentType: "text/html",
-          body: `<!doctype html><style>
-            @font-face { font-family: Ahem; src: url('/Ahem.ttf'); font-display: swap }
-            body { margin: 0; font: 32px/1 serif }
-            body.loaded { font-family: Ahem, serif }
-            </style><span>ABC</span><script>
-            window.zimotion.onFrame(() => document.body.classList.add('loaded'));
-            </script>`,
-        });
-      } else if (url === "http://zimotion.invalid/Ahem.ttf") {
-        await gate.promise;
-        await route.fulfill({ contentType: "font/ttf", body: font });
-      } else {
-        await route.abort();
-      }
-    });
-    await page.goto("http://zimotion.invalid/fixture");
-    const fallback = hash(await page.screenshot());
-    const request = page.waitForRequest("http://zimotion.invalid/Ahem.ttf", {
-      timeout: 10000,
-    });
-    let completed = false;
-    const frame = page
-      .evaluate(() =>
-        window.zimotion.setFrame({
-          frame: 0,
-          fpsNumerator: 30,
-          fpsDenominator: 1,
-          timeSeconds: 0,
-          durationFrames: 1,
-        }),
-      )
-      .then(() => {
-        completed = true;
-      });
-    try {
-      await request;
-      assert.equal(await page.evaluate(() => document.fonts.status), "loading");
-      assert.equal(completed, false);
-    } finally {
-      gate.resolve();
-      await frame;
-    }
-    assert.equal(
-      await page.evaluate(() => Array.from(document.fonts)[0].status),
-      "loaded",
-    );
-    assert.notEqual(hash(await page.screenshot()), fallback);
+for (const asset of [
+  {
+    name: "font",
+    path: "/Ahem.ttf",
+    contentType: "font/ttf",
+    body: () => readFile(new URL("./fixtures/Ahem.ttf", import.meta.url)),
+    html: `<style>
+      @font-face { font-family: Ahem; src: url('/Ahem.ttf'); font-display: swap }
+      body { margin: 0; font: 32px/1 serif }
+      body.loaded { font-family: Ahem, serif }
+      </style><span>ABC</span><script>
+      window.zimotion.onFrame(() => document.body.classList.add('loaded'));
+      </script>`,
+    isReady: () => Array.from(document.fonts)[0].status === "loaded",
   },
-);
+  {
+    name: "image",
+    path: "/square.svg",
+    contentType: "image/svg+xml",
+    body: () =>
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="red"/></svg>',
+    html: `<img width="64" height="64"><script>
+      window.zimotion.onFrame(() => document.images[0].src = '/square.svg');
+      </script>`,
+    isReady: () => document.images[0].naturalWidth === 64,
+  },
+]) {
+  test(
+    `frame bridge waits for a delayed ${asset.name}`,
+    { timeout: 30000 },
+    async (t) => {
+      const options = browserOptions();
+      const browser = await chromium.launch(
+        options.executablePath ? options : { channel: "chromium" },
+      );
+      t.after(() => browser.close());
+      const page = await browser.newPage({
+        viewport: { width: 160, height: 100 },
+      });
+      const gate = Promise.withResolvers();
+      await page.addInitScript({
+        content: `(${installBridge.toString()})(${frameRandom.toString()});`,
+      });
+      await page.route("**/*", async (route) => {
+        const url = route.request().url();
+        if (url === "http://zimotion.invalid/fixture") {
+          await route.fulfill({
+            contentType: "text/html",
+            body: "<!doctype html>" + asset.html,
+          });
+        } else if (url === "http://zimotion.invalid" + asset.path) {
+          await gate.promise;
+          await route.fulfill({
+            contentType: asset.contentType,
+            body: await asset.body(),
+          });
+        } else {
+          await route.abort();
+        }
+      });
+      await page.goto("http://zimotion.invalid/fixture");
+      const fallback = hash(await page.screenshot());
+      const request = page.waitForRequest(
+        "http://zimotion.invalid" + asset.path,
+        {
+          timeout: 10000,
+        },
+      );
+      let completed = false;
+      const frame = page
+        .evaluate(() =>
+          window.zimotion.setFrame({
+            frame: 0,
+            fpsNumerator: 30,
+            fpsDenominator: 1,
+            timeSeconds: 0,
+            durationFrames: 1,
+          }),
+        )
+        .then(() => {
+          completed = true;
+        });
+      try {
+        await request;
+        assert.equal(await page.evaluate(asset.isReady), false);
+        assert.equal(completed, false);
+      } finally {
+        gate.resolve();
+        await frame;
+      }
+      assert.equal(await page.evaluate(asset.isReady), true);
+      assert.notEqual(hash(await page.screenshot()), fallback);
+    },
+  );
+}
 
 test(
   "capture reports uncontrolled animation, undeclared resources and wall-clock usage",
@@ -228,6 +250,14 @@ test(
         /Uncontrolled CSS/,
       ],
       ['<img src="/missing.svg">', /Unavailable scene resource/],
+      [
+        "<video></video>",
+        /Video and audio elements are outside the M0 frame bridge/,
+      ],
+      [
+        "<audio></audio>",
+        /Video and audio elements are outside the M0 frame bridge/,
+      ],
       ["<script>Date.now()</script>", /Date\.now\(\) is unavailable/],
     ]) {
       const resources = new Map([

@@ -30,3 +30,20 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - if: runner.os == 'Linux'
         run: pnpm test:render
+      - if: runner.os == 'Linux'
+        name: Render the three M0 examples
+        run: |
+          pnpm demo typescript
+          pnpm demo html
+          pnpm demo mixed
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: m0-examples
+          if-no-files-found: error
+          path: |
+            output/*/*.mp4
+            output/*/frames/000000.png
+            output/*/frames/000023.png
+            output/mixed/frames/000024.png
+            output/mixed/frames/000047.png
