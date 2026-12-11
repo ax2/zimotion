@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": {
+    "numerator": 30,
+    "denominator": 1
+  },
+  "durationFrames": 900,
+  "scenes": [
+    {
+      "id": "origin",
+      "kind": "typescript",
+      "entry": "scenes/origin.js",
+      "durationFrames": 120
+    },
+    {
+      "id": "globe",
+      "kind": "typescript",
+      "entry": "scenes/globe.js",
+      "durationFrames": 150
+    },
+    {
+      "id": "chip",
+      "kind": "typescript",
+      "entry": "scenes/chip.js",
+      "durationFrames": 180
+    },
+    {
+      "id": "metrics",
+      "kind": "typescript",
+      "entry": "scenes/metrics.js",
+      "durationFrames": 210
+    },
+    {
+      "id": "pulse",
+      "kind": "typescript",
+      "entry": "scenes/pulse.js",
+      "durationFrames": 150
+    },
+    {
+      "id": "brand",
+      "kind": "typescript",
+      "entry": "scenes/brand.js",
+      "durationFrames": 90
+    }
+  ],
+  "shots": [
+    {
+      "id": "origin",
+      "scene": "origin",
+      "startFrame": 0,
+      "endFrame": 120,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "globe",
+      "scene": "globe",
+      "startFrame": 120,
+      "endFrame": 270,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "chip",
+      "scene": "chip",
+      "startFrame": 270,
+      "endFrame": 450,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "metrics",
+      "scene": "metrics",
+      "startFrame": 450,
+      "endFrame": 660,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "pulse",
+      "scene": "pulse",
+      "startFrame": 660,
+      "endFrame": 810,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "brand",
+      "scene": "brand",
+      "startFrame": 810,
+      "endFrame": 900,
+      "sourceStartFrame": 0
+    }
+  ]
+}

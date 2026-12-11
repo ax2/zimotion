@@ -71,6 +71,14 @@ node $zi snapshot study.zim study-chart.png --frame 560
 node $zi render study.zim study-jobs --workers 2 --wait
 ```
 
+测试科技宣传片时，从当前版本导出《每一帧，都可定位》。第 380 帧显示展开的芯片。可在副本修改芯片表面色和标签，对照第 192、380 和 585 帧。完整作业生成 900 帧、30 秒成片。
+
+```powershell
+node $zi export (Join-Path $engine "examples/m1/signal.zim") signal.zim --include README.md
+node $zi preview signal.zim signal-review --frame 192 --frame 380 --frame 585
+node $zi render signal.zim signal-jobs --workers 2 --wait
+```
+
 测试后台渲染时保存启动命令返回的作业目录。以下命令使用当前提交的引擎和两个 Worker。需要中断时执行 `cancel`，查询到 `cancelled` 后用 `resume` 恢复同一目录。进度记录中的 `restored` 给出本轮已复用的帧数。只有 `succeeded` 状态会给出可交付的产物路径。
 
 ```powershell

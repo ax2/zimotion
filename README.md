@@ -127,6 +127,17 @@ pnpm zimotion render examples/m1/frame-study.zim output/study-jobs --workers 2 -
 
 工程含六个分镜、横竖两种排版和授权中文字体。[分镜与改数示例](examples/m1/frame-study.zim/README.md) · [逐次测量](docs/benchmarks/m0-windows.csv)
 
+### 科技宣传片
+
+《每一帧，都可定位》以 30 秒展示粒子字标、线框球体、芯片分层、指标卡、扫光和品牌页。可直接导出第 380 帧的芯片画面，也可重新编排完整影片。
+
+```sh
+pnpm zimotion snapshot examples/m1/signal.zim output/signal-chip.png --frame 380
+pnpm zimotion render examples/m1/signal.zim output/signal-jobs --workers 2 --wait
+```
+
+[六镜分镜和改稿示例](examples/m1/signal.zim/README.md)
+
 ### 跨场景复用动画
 
 HTML 模块与 TypeScript 场景均可从 `/@zimotion/v1/motion.js` 导入 `compileMotion`。例如，同一条轨道让五个字分别在第 0、4、8、12、16 帧开始显现。
