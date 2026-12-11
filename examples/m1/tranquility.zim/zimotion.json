@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 2,
+  "width": 1920,
+  "height": 1080,
+  "fps": {
+    "numerator": 30,
+    "denominator": 1
+  },
+  "durationFrames": 1350,
+  "scenes": [
+    {
+      "id": "record",
+      "kind": "typescript",
+      "entry": "scenes/record.js",
+      "durationFrames": 1350
+    }
+  ],
+  "shots": [
+    {
+      "id": "overview",
+      "scene": "record",
+      "startFrame": 0,
+      "endFrame": 150,
+      "sourceStartFrame": 0
+    },
+    {
+      "id": "region",
+      "scene": "record",
+      "startFrame": 150,
+      "endFrame": 390,
+      "sourceStartFrame": 150
+    },
+    {
+      "id": "photos",
+      "scene": "record",
+      "startFrame": 390,
+      "endFrame": 630,
+      "sourceStartFrame": 390
+    },
+    {
+      "id": "traverse",
+      "scene": "record",
+      "startFrame": 630,
+      "endFrame": 900,
+      "sourceStartFrame": 630
+    },
+    {
+      "id": "facts",
+      "scene": "record",
+      "startFrame": 900,
+      "endFrame": 1170,
+      "sourceStartFrame": 900
+    },
+    {
+      "id": "sources",
+      "scene": "record",
+      "startFrame": 1170,
+      "endFrame": 1350,
+      "sourceStartFrame": 1170
+    }
+  ]
+}

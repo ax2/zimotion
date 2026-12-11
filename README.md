@@ -149,6 +149,17 @@ pnpm zimotion render examples/m1/last-light.zim output/last-light-jobs --workers
 
 [六镜分镜、素材授权和改对白](examples/m1/last-light.zim/README.md)
 
+### 历史地图纪录片
+
+《静海着陆点》由 NASA 照片、LRO 底图和科学报告地图组成六镜，可编辑坐标和中文字幕。选择第 105 帧导出片头画面，选择第 862 帧导出步行地图和任务时间线。
+
+```sh
+pnpm zimotion snapshot examples/m1/tranquility.zim output/tranquility-map.png --frame 862
+pnpm zimotion render examples/m1/tranquility.zim output/tranquility-jobs --workers 2 --wait
+```
+
+[分镜与资料授权](examples/m1/tranquility.zim/README.md) · [专业视觉路线](docs/design/04-VISUAL-SYSTEM.md#11-成片目标与第一支视觉标杆)
+
 ### 跨场景复用动画
 
 HTML 模块与 TypeScript 场景均可从 `/@zimotion/v1/motion.js` 导入 `compileMotion`。例如，同一条轨道让五个字分别在第 0、4、8、12、16 帧开始显现。

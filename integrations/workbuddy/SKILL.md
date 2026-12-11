@@ -87,6 +87,14 @@ node $zi preview last-light.zim last-light-review --frame 205 --frame 370 --fram
 node $zi render last-light.zim last-light-jobs --workers 2 --wait
 ```
 
+测试纪录片时可导出《静海着陆点》。第 105 帧用于审看片头光影，第 331 帧显示着陆坐标，第 862 帧用于核对报告步行图和任务时间线。工程副本支持修改 `assets/record.json` 中的字幕，更新素材摘要后按同一帧对照。
+
+```powershell
+node $zi export (Join-Path $engine "examples/m1/tranquility.zim") tranquility.zim --include README.md
+node $zi preview tranquility.zim tranquility-review --frame 105 --frame 331 --frame 862
+node $zi render tranquility.zim tranquility-jobs --workers 2 --wait
+```
+
 测试后台渲染时保存启动命令返回的作业目录。以下命令使用当前提交的引擎和两个 Worker。需要中断时执行 `cancel`，查询到 `cancelled` 后用 `resume` 恢复同一目录。进度记录中的 `restored` 给出本轮已复用的帧数。只有 `succeeded` 状态会给出可交付的产物路径。
 
 ```powershell

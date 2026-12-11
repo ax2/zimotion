@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "facts",
+      "path": "assets/record.json",
+      "mimeType": "application/json",
+      "sha256": "a8a7c7b2ab17878069e12c77ab09de019d8d738afbc26aea9dcf31b6e80306fb",
+      "source": "Curated NASA mission facts, sources, timed copy, and SP-214 overlay points",
+      "license": "MIT for the edited data and copy"
+    },
+    {
+      "id": "atlas",
+      "path": "assets/lroc-color-2k.jpg",
+      "mimeType": "image/jpeg",
+      "sha256": "f7130a1822681fa7512d7dcfd40db8c10b9ba4f06777910348698260ed7a2170",
+      "source": "NASA Scientific Visualization Studio CGI Moon Kit / LROC WAC / LOLA",
+      "license": "NASA Images and Media Usage Guidelines, factual educational use with credit and no implied endorsement"
+    },
+    {
+      "id": "bootprint",
+      "path": "assets/apollo-bootprint.jpg",
+      "mimeType": "image/jpeg",
+      "sha256": "81cb0e082eaf31c2a44e817cf58c078abcee7d3d0df03bc220b56ed8770f6bbb",
+      "source": "NASA / Edwin Buzz Aldrin, AS11-40-5878, NASA Science",
+      "license": "NASA Images and Media Usage Guidelines, factual educational use with credit and no implied endorsement"
+    },
+    {
+      "id": "crater",
+      "path": "assets/as11-40-5954.jpg",
+      "mimeType": "image/jpeg",
+      "sha256": "5b795c7fd544b61a0d7db8f38d238b19edfe0a9a096de0d8e87dda0d6aa8d41e",
+      "source": "NASA / Neil Armstrong, AS11-40-5954, NASA JSC, resized from original SHA-256 1975e80d09dde22c6382c61198f64a11fba985b8eca2e38eaa8085e6f29dd314",
+      "license": "U.S. public domain (NASA; DVIDS photo 859951)"
+    },
+    {
+      "id": "route",
+      "path": "assets/sp214-route-page.png",
+      "mimeType": "image/png",
+      "sha256": "896c583e819116a9803400774edce7a1611778e959cab91dc77aa9253296b2d5",
+      "source": "NASA SP-214 p. 52 (PDF page 60), fig. 3-16; Poppler raster from PDF SHA-256 99b1984f2e0e66682d2a33331f39915447e89032055683d283620c52b2f9fdcb",
+      "license": "NASA Images and Media Usage Guidelines, factual educational use with credit and no implied endorsement"
+    },
+    {
+      "id": "type",
+      "path": "assets/atlas.woff2",
+      "mimeType": "font/woff2",
+      "sha256": "90d0621c026fab8d88b62553b77229cfb1c846ea38de31ee36b8cb8280e43174",
+      "source": "Noto Sans SC 2.04, original SHA-256 763146584cf0710223441356b4395e279021b0806c196614377a7a0174ae074a, subset using fontTools 4.69.1",
+      "license": "SIL Open Font License 1.1, see assets/OFL.txt"
+    }
+  ]
+}

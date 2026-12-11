@@ -1,0 +1,115 @@
+{
+  "site": {
+    "lat": 0.67416,
+    "lon": 23.47314,
+    "datum": "ME/PA DE421"
+  },
+  "craterDiameterM": 33,
+  "distanceM": 60,
+  "samplesKg": 21.7,
+  "events": [
+    {
+      "utc": "1969-07-16T13:32:00Z",
+      "label": "发射"
+    },
+    {
+      "utc": "1969-07-19T17:27:00Z",
+      "label": "进入月球轨道"
+    },
+    {
+      "utc": "1969-07-20T20:17:00Z",
+      "label": "鹰号着陆"
+    },
+    {
+      "utc": "1969-07-21T02:56:00Z",
+      "label": "踏上月面"
+    },
+    {
+      "utc": "1969-07-24T16:50:00Z",
+      "label": "返回地球"
+    }
+  ],
+  "cues": [
+    {
+      "startFrame": 15,
+      "endFrame": 141,
+      "text": "1969 年，鹰号降落在月球静海。"
+    },
+    {
+      "startFrame": 166,
+      "endFrame": 270,
+      "text": "现代月球轨道影像定位了登月舱。"
+    },
+    {
+      "startFrame": 270,
+      "endFrame": 382,
+      "text": "着陆点在静海的西南缘。"
+    },
+    {
+      "startFrame": 399,
+      "endFrame": 503,
+      "text": "奥尔德林拍下了这枚月壤实验靴印。"
+    },
+    {
+      "startFrame": 510,
+      "endFrame": 621,
+      "text": "阿姆斯特朗在小西撞击坑边拍下这张照片。"
+    },
+    {
+      "startFrame": 635,
+      "endFrame": 756,
+      "text": "勘察路线由任务人员根据月面记录重建。"
+    },
+    {
+      "startFrame": 756,
+      "endFrame": 894,
+      "text": "图外的全景站 5 距登月舱约 60 米。"
+    },
+    {
+      "startFrame": 916,
+      "endFrame": 1030,
+      "text": "小西撞击坑直径约 33 米。"
+    },
+    {
+      "startFrame": 1030,
+      "endFrame": 1161,
+      "text": "这次任务带回约 21.7 千克月球样品。"
+    },
+    {
+      "startFrame": 1180,
+      "endFrame": 1338,
+      "text": "1969 年 7 月 24 日，乘组返回地球。"
+    }
+  ],
+  "citations": {
+    "coordinates": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_sites.html",
+    "mission": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html",
+    "events": "https://www.nasa.gov/wp-content/uploads/static/history/ap11ann/ap11events.html",
+    "traverse": "https://ntrs.nasa.gov/api/citations/19700000726/downloads/19700000726.pdf#page=60",
+    "samples": "https://science.nasa.gov/wp-content/uploads/2023/09/Apollo11AnniversaryLitho_updated.pdf",
+    "media": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+  },
+  "figure": {
+    "sourcePage": 60,
+    "printedPage": 52,
+    "figureLabel": "3-16",
+    "raster": {
+      "width": 1351,
+      "height": 1700
+    },
+    "landing": [606, 611],
+    "towardStation": [1079, 663],
+    "eastTrace": [
+      [607, 694],
+      [660, 700],
+      [748, 716],
+      [850, 726],
+      [952, 740],
+      [1063, 751],
+      [1121, 757]
+    ],
+    "scaleStart": [985, 1060],
+    "scaleEnd": [1152, 1060],
+    "scaleM": 10
+  }
+}
