@@ -72,6 +72,14 @@ function validateVideoPackets(report: string, project: Project) {
   };
 }
 
+export function assertVideoSize({
+  width,
+  height,
+}: Pick<Project, "width" | "height">) {
+  if (width % 2 || height % 2)
+    throw new RangeError("H.264 yuv420p requires even width and height");
+}
+
 export async function encodeMp4(
   input: Project,
   pngDirectory: string,
@@ -81,9 +89,7 @@ export async function encodeMp4(
 ) {
   signal?.throwIfAborted();
   const project = parseProject(input);
-  if (project.width % 2 || project.height % 2) {
-    throw new RangeError("H.264 yuv420p requires even width and height");
-  }
+  assertVideoSize(project);
 
   const output = resolve(outputFile);
   const directory = await mkdtemp(join(dirname(output), ".zimotion-encode-"));

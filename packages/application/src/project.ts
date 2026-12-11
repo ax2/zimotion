@@ -5,7 +5,8 @@ import { parseProject } from "../../core/src/project.js";
 import type { Project } from "../../core/src/project.js";
 import type { Resource, Resources } from "../../browser/src/renderer.js";
 import { compileModules } from "./modules.js";
-import { parseJson, readProjectFile, resourceUrl } from "./files.js";
+import { parseJson, projectReader, resourceUrl } from "./files.js";
+import { AuthoringError } from "./diagnostics.js";
 
 export interface ProjectSnapshot {
   readonly project: Project;
@@ -13,16 +14,25 @@ export interface ProjectSnapshot {
 }
 
 // Take the full snapshot before starting a browser or creating output.
-export function openProject(directory: string): ProjectSnapshot {
+export function openProject(
+  directory: string,
+  sources?: Map<string, Buffer>,
+): ProjectSnapshot {
   const root = realpathSync(directory);
+  const read = projectReader(root, sources);
   const filename = "zimotion.json";
   let project: Project;
   try {
-    project = parseProject(
-      parseJson(readProjectFile(root, filename), filename),
-    );
+    project = parseProject(parseJson(read(filename), filename));
   } catch (error) {
-    throw new Error(filename + ": " + String(error), { cause: error });
+    if (error instanceof AuthoringError) throw error;
+    throw new AuthoringError(
+      "PROJECT_INVALID",
+      filename,
+      filename + ": " + String(error),
+      "Correct the reported manifest field and check its project schema version.",
+      { cause: error },
+    );
   }
   const resources = new Map<string, Resource>();
   const modules = new Set<string>();
@@ -38,12 +48,12 @@ export function openProject(directory: string): ProjectSnapshot {
     if (scene.kind === "typescript") modules.add(scene.entry);
     else
       resources.set(resourceUrl(scene.entry), {
-        body: readProjectFile(root, scene.entry),
+        body: read(scene.entry),
         contentType: "text/html; charset=utf-8",
       });
   }
   const manifestPath = "assets/manifest.json";
-  const bytes = readProjectFile(root, manifestPath, true);
+  const bytes = read(manifestPath, true);
   if (bytes) {
     for (const asset of parseAssetManifest(parseJson(bytes, manifestPath))
       .assets) {
@@ -56,15 +66,18 @@ export function openProject(directory: string): ProjectSnapshot {
         throw new Error(
           manifestPath + ": conflicting resource path " + asset.path,
         );
-      const data = readProjectFile(root, asset.path);
+      const data = read(asset.path);
       if (createHash("sha256").update(data).digest("hex") !== asset.sha256)
-        throw new Error(
+        throw new AuthoringError(
+          "ASSET_DIGEST",
+          asset.path,
           manifestPath +
             ": SHA-256 mismatch for " +
             asset.id +
             " (" +
             asset.path +
             ")",
+          "Restore the declared bytes, or update the SHA-256 in assets/manifest.json after an intentional edit.",
         );
       if (
         /\.m?js$/u.test(asset.path) &&
@@ -79,6 +92,6 @@ export function openProject(directory: string): ProjectSnapshot {
       });
     }
   }
-  compileModules(root, [...modules], resources, declaredScripts);
+  compileModules(read, [...modules], resources, declaredScripts);
   return { project, resources };
 }

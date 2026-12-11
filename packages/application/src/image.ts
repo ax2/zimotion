@@ -12,6 +12,17 @@ import { createBrowserRenderer } from "../../browser/src/renderer.js";
 import { createFrameClock } from "../../core/src/clock.js";
 import type { ProjectSnapshot } from "./project.js";
 
+export function validateImage(png: Buffer, width: number, height: number) {
+  if (
+    png.length < 24 ||
+    png.toString("hex", 0, 8) !== "89504e470d0a1a0a" ||
+    png.toString("ascii", 12, 16) !== "IHDR" ||
+    png.readUInt32BE(16) !== width ||
+    png.readUInt32BE(20) !== height
+  )
+    throw new Error("Captured PNG dimensions do not match the project");
+}
+
 export async function renderImage(
   snapshot: ProjectSnapshot,
   destination: string,
@@ -30,14 +41,7 @@ export async function renderImage(
   } finally {
     await renderer.close();
   }
-  if (
-    png.length < 24 ||
-    png.toString("hex", 0, 8) !== "89504e470d0a1a0a" ||
-    png.toString("ascii", 12, 16) !== "IHDR" ||
-    png.readUInt32BE(16) !== project.width ||
-    png.readUInt32BE(20) !== project.height
-  )
-    throw new Error("Captured PNG dimensions do not match the project");
+  validateImage(png, project.width, project.height);
   const parent = dirname(path);
   await mkdir(parent, { recursive: true });
   const staging = await mkdtemp(join(parent, ".zimotion-image-"));

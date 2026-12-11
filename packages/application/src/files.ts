@@ -9,35 +9,48 @@ import {
   sep,
 } from "node:path";
 import { isProjectFilePath } from "../../core/src/assets.js";
+import { AuthoringError } from "./diagnostics.js";
 
-// All host reads of project-controlled paths pass through this boundary.
-export function readProjectFile(root: string, path: string): Buffer;
-export function readProjectFile(
-  root: string,
-  path: string,
-  optional: true,
-): Buffer | undefined;
-export function readProjectFile(
-  root: string,
-  path: string,
-  optional = false,
-): Buffer | undefined {
-  if (!isProjectFilePath(path))
-    throw new Error("Invalid project-relative path: " + path);
-  let target: string;
-  try {
-    target = realpathSync(resolve(root, path));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    if (optional) return undefined;
-    throw new Error("Missing project file: " + path, { cause: error });
-  }
+export function resolveProjectPath(root: string, path: string) {
+  const target = realpathSync(resolve(root, path));
   const local = relative(root, target);
   if (isAbsolute(local) || local === ".." || local.startsWith(".." + sep))
-    throw new Error("Path resolves outside the project: " + path);
-  if (!statSync(target).isFile())
-    throw new Error("Expected a project file: " + path);
-  return readFileSync(target);
+    throw new AuthoringError(
+      "PATH_OUTSIDE",
+      path,
+      "Path resolves outside the project: " + path,
+      "Put the referenced file inside the project and update its project-relative path.",
+    );
+  return target;
+}
+
+export function projectReader(root: string, sources?: Map<string, Buffer>) {
+  function read(path: string): Buffer;
+  function read(path: string, optional: true): Buffer | undefined;
+  function read(path: string, optional = false): Buffer | undefined {
+    if (!isProjectFilePath(path))
+      throw new Error("Invalid project-relative path: " + path);
+    let target: string;
+    try {
+      target = resolveProjectPath(root, path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (optional) return undefined;
+      throw new AuthoringError(
+        "FILE_MISSING",
+        path,
+        "Missing project file: " + path,
+        "Restore this file at the project-relative path or correct its reference and asset manifest.",
+        { cause: error },
+      );
+    }
+    if (!statSync(target).isFile())
+      throw new Error("Expected a project file: " + path);
+    const bytes = readFileSync(target);
+    sources?.set(path, bytes);
+    return bytes;
+  }
+  return read;
 }
 
 export function parseJson(bytes: Buffer, path: string): unknown {

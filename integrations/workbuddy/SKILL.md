@@ -28,12 +28,22 @@ $run = New-Item -ItemType Directory -Path ("zimotion-test-" + [guid]::NewGuid().
 Set-Location -LiteralPath $run.FullName
 ```
 
+在当前测试目录通过统一入口创建、检查和导出。默认工程第 24 帧从 TS 切换为 HTML。预览成功后打开 `page` 指向的本地页面；导出成片时使用 `output.video`。CLI 失败时读取 stderr 的 `location` 和 `hint`。
+
+```powershell
+$zi = Join-Path $engine "scripts/zimotion.mjs"
+node $zi init demo.zim
+node $zi check demo.zim --frame 23 --frame 24
+node $zi preview demo.zim review --frame 23 --frame 24
+node $zi snapshot demo.zim scene.png --frame 24
+node $zi export demo.zim delivery.zim
+node $zi render delivery.zim jobs --workers 2 --wait
+```
+
 生成公众号封面时，将标题、副标题替换为用户提供的文案。风格可选 `editorial`、`blueprint`、`ink`，效果可选 `none`、`grain`、`halftone`、`glow`，画幅可选 `wide` 或 `square`。静态图片链路只需 Chromium。
 
 ```powershell
-node (Join-Path $engine "scripts/image.mjs") cover cover.png --title "山水之间" --subtitle "沿着江岸，读一座城" --style ink --effect grain --format wide
-node (Join-Path $engine "scripts/export-demo.mjs") mixed demo.zim
-node (Join-Path $engine "scripts/image.mjs") project demo.zim scene.png --frame 24
+node $zi cover cover.png --title "山水之间" --subtitle "沿着江岸，读一座城" --style ink --effect grain --format wide
 ```
 
 视频测试使用 PATH 上支持 libx264 的 FFmpeg，或通过 `ZIMOTION_FFMPEG` 指定路径：

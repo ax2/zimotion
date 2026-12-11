@@ -9,14 +9,40 @@ ZiMotion 是 Zicode 的开源程序化图像与视频引擎。TypeScript 和 HTM
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm test:render
-pnpm demo mixed
+pnpm build
+pnpm zimotion init my-film.zim
+pnpm zimotion check my-film.zim --frame 23 --frame 24
+pnpm zimotion preview my-film.zim output/review
+pnpm zimotion render my-film.zim output/jobs --workers 2 --wait
 ```
 
-Linux 上可用 `pnpm exec playwright install --with-deps chromium` 一并安装 Chromium 系统依赖。已有本地 Chromium 时可用 `ZIMOTION_CHROMIUM` 指定可执行文件。固定环境比较帧时应使用 Playwright 锁定的 Chromium 发行版。
+默认工程含 48 帧，前 24 帧来自 TS，其余帧来自 HTML。打开预览结果中 `page` 指向的本地 HTML，点选切镜两侧的缩略图查看镜头和局部源帧。渲染成功的 JSON 中，`output.video` 指向已校验的 MP4。Linux 上可用 `pnpm exec playwright install --with-deps chromium` 安装浏览器系统依赖。已有本地 Chromium 时可用 `ZIMOTION_CHROMIUM` 指定可执行文件。
+
+### 在自己的工作目录使用
+
+从构建好的引擎目录取得 CLI 的绝对路径，之后所有工程和输出路径都相对于调用者的工作目录。以下 PowerShell 示例使用新建的工作目录。
+
+```powershell
+$zi = (Resolve-Path scripts/zimotion.mjs).Path
+$workspace = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ("zimotion-" + [guid]::NewGuid().ToString("N")))
+Set-Location -LiteralPath $workspace.FullName
+node $zi init film.zim --template mixed
+node $zi inspect film.zim --frame 24
+node $zi snapshot film.zim cut.png --frame 24
+node $zi preview film.zim review --frame 23 --frame 24
+node $zi export film.zim delivery.zim
+node $zi render delivery.zim jobs --wait
+```
+
+`init` 也可选择 `typescript` 或 `html` 模板。编辑工程中的源文件后，重新运行 `check` 可检查模型、依赖和素材摘要，加 `--frame` 会实际采集指定帧。PNG 工程可用 `--target image`。预览默认展示每个镜头的首末帧，`--all` 生成所有帧并启用播放和逐帧浏览，耗时和磁盘用量随帧数增加。
+
+`export` 保留作者源码、传递模块、声明素材和常规许可证文件，`--include notes.md` 可随工程交付指定文档。`render` 默认后台运行，用 `jobs status|wait|cancel|resume <作业目录>` 管理。生成公众号封面可用 `zimotion cover`，参数见下文。
+
+命令成功向 stdout 输出 v1 JSON，错误向 stderr 输出带 `code`、`location`、`message` 和 `hint` 的诊断。退出码 0 为成功，1 为执行错误，2 为参数错误。Node 调用者可从构建目录的 `dist/packages/application/src/v1.js` 导入同一服务及对应的类型声明。[公共服务入口](packages/application/src/v1.ts) · [命令参数 Schema](packages/application/src/authoring-v1.schema.json) · [诊断 Schema](packages/application/src/diagnostic-v1.schema.json)
+
+### 回归与基准
+
+开发检查使用 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:render`。固定环境比较帧时使用 Playwright 锁定的 Chromium 发行版。
 
 | 命令 | 输出 |
 |---|---|

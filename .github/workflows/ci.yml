@@ -36,7 +36,9 @@ jobs:
           pnpm demo typescript
           pnpm demo html
           pnpm demo mixed
-          pnpm render:project examples/m1/echo.zim output/echo
+          pnpm zimotion export examples/m1/echo.zim output/echo-source.zim --include README.md
+          pnpm zimotion preview output/echo-source.zim output/echo-review
+          pnpm render:project output/echo-source.zim output/echo
           pnpm cover output/covers/editorial.png --title "城市的另一面" --subtitle "从三座街区，看见日常设计" --style editorial --effect grain
           pnpm cover output/covers/blueprint.png --title "时间的结构" --style blueprint --effect glow
           pnpm cover output/covers/ink.png --title "山水之间" --style ink --format square --effect halftone
@@ -55,3 +57,5 @@ jobs:
             output/echo/render-*/render.mp4
             output/echo/render-*/frames/000060.png
             output/echo/render-*/frames/000270.png
+            output/echo-source.zim/**
+            output/echo-review/**

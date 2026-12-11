@@ -3,7 +3,9 @@ import { posix } from "node:path";
 import ts from "typescript";
 import type { Resource } from "../../browser/src/renderer.js";
 import { isProjectFilePath } from "../../core/src/assets.js";
-import { readProjectFile, resourceUrl } from "./files.js";
+import { resourceUrl } from "./files.js";
+import type { projectReader } from "./files.js";
+import { AuthoringError } from "./diagnostics.js";
 
 const virtualRoot = "/__zimotion_project__/";
 const sdkPrefix = "/@zimotion/v1/";
@@ -30,7 +32,7 @@ function addSdkRuntime(resources: Map<string, Resource>) {
 }
 
 export function compileModules(
-  root: string,
+  read: ReturnType<typeof projectReader>,
   entries: readonly string[],
   resources: Map<string, Resource>,
   declaredScripts: ReadonlyMap<string, Buffer>,
@@ -147,7 +149,7 @@ export function compileModules(
     const mts = path.endsWith(".mjs");
     const source = path.replace(/\.m?js$/u, mts ? ".mts" : ".ts");
     const declared = declaredScripts.get(path);
-    const typed = declared ? undefined : readProjectFile(root, source, true);
+    const typed = declared ? undefined : read(source, true);
     if (typed) {
       const resolved = register(
         path,
@@ -158,7 +160,7 @@ export function compileModules(
       outputUrls.set(resolved.resolvedFileName, url);
       return resolved;
     }
-    const js = declared ?? readProjectFile(root, path);
+    const js = declared ?? read(path);
     resources.set(url, { body: js, contentType: jsMime });
     return register(path, path, js, mts ? ts.Extension.Mjs : ts.Extension.Js);
   }
@@ -208,12 +210,16 @@ export function compileModules(
   const program = ts.createProgram(roots, options, host);
   const diagnostics = ts.getPreEmitDiagnostics(program);
   if (diagnostics.length) {
-    throw new Error(
+    throw new AuthoringError(
+      "TYPESCRIPT_INVALID",
+      diagnostics[0]?.file?.fileName.replace(virtualRoot, "") ??
+        "zimotion.json",
       ts.formatDiagnostics(diagnostics, {
         getCanonicalFileName: (name) => name,
         getCurrentDirectory: () => virtualRoot,
         getNewLine: () => "\n",
       }),
+      "Fix the reported TypeScript errors at the indicated line and column, then run check again.",
     );
   }
   const emitted = program.emit(

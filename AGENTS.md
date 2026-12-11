@@ -9,7 +9,7 @@
 - 目标 GitHub：`ax2/zimotion`。
 - MIT。
 - TypeScript 核心。
-- 当前优先级：M0 技术验证。
+- 当前阶段和优先级以 `docs/DELIVERY-PLAN.md` 的验收记录为准。
 
 开始任务先阅读 PRD、TDD、ROADMAP、TASKS、相关 ADR 和本文件。
 

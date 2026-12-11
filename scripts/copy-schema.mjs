@@ -12,10 +12,14 @@ for (const name of [
   );
 }
 
-await copyFile(
-  new URL("../packages/application/src/job-v1.schema.json", import.meta.url),
-  new URL(
-    "../dist/packages/application/src/job-v1.schema.json",
-    import.meta.url,
-  ),
-);
+for (const name of [
+  "job-v1.schema.json",
+  "authoring-v1.schema.json",
+  "diagnostic-v1.schema.json",
+  "preview.html",
+]) {
+  await copyFile(
+    new URL("../packages/application/src/" + name, import.meta.url),
+    new URL("../dist/packages/application/src/" + name, import.meta.url),
+  );
+}

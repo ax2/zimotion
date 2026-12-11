@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion local authoring requests v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["directory"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "init"
+        },
+        "directory": {
+          "type": "string",
+          "minLength": 1
+        },
+        "template": {
+          "enum": ["mixed", "typescript", "html"]
+        }
+      },
+      "required": ["schemaVersion", "operation", "directory"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "check"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "enum": ["video", "image"]
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "minItems": 1,
+          "x-flag": "frame"
+        }
+      },
+      "required": ["schemaVersion", "operation", "project"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "inspect"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["schemaVersion", "operation", "project"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "output"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "preview"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "minItems": 1,
+          "x-flag": "frame"
+        },
+        "all": {
+          "type": "boolean"
+        }
+      },
+      "required": ["schemaVersion", "operation", "project", "output"],
+      "not": {
+        "properties": {
+          "all": {
+            "const": true
+          }
+        },
+        "required": ["all", "frames"]
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "output"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "snapshot"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["schemaVersion", "operation", "project", "output"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "output"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "render"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workers": {
+          "type": "integer",
+          "enum": [1, 2]
+        },
+        "framesOnly": {
+          "type": "boolean",
+          "x-flag": "frames-only"
+        },
+        "wait": {
+          "type": "boolean"
+        }
+      },
+      "required": ["schemaVersion", "operation", "project", "output"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "destination"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "export"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      },
+      "required": ["schemaVersion", "operation", "project", "destination"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["action", "directory"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "jobs"
+        },
+        "action": {
+          "enum": ["status", "cancel", "resume", "wait"]
+        },
+        "directory": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["schemaVersion", "operation", "action", "directory"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["output"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "cover"
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "style": {
+          "enum": ["editorial", "blueprint", "ink"]
+        },
+        "effect": {
+          "enum": ["none", "grain", "halftone", "glow"]
+        },
+        "format": {
+          "enum": ["wide", "square"]
+        },
+        "seed": {
+          "type": "string"
+        }
+      },
+      "required": ["schemaVersion", "operation", "output", "title"]
+    }
+  ]
+}
