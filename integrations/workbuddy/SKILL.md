@@ -61,6 +61,10 @@ node $zi snapshot afterlight.zim afterlight.png --frame 250
 node $zi render afterlight.zim afterlight-jobs --workers 2 --wait
 ```
 
+通过本地 MCP 接手时，使用支持 stdio 的客户端，命令为 `node`。第一个参数用 `Join-Path $engine "scripts/mcp.mjs"` 取得脚本绝对路径，第二个参数为单独创建的可信工作目录。只将授权使用的方案和工程放入该目录。给客户端配置与上面相同的 Chromium 和 FFmpeg 环境，无需模型凭证。
+
+调用 `zimotion_build` 构建工作目录中的方案。用 `zimotion_inspect` 复核镜头归属，调用 `zimotion_snapshot` 查看指定帧。提交 `zimotion_render` 后保存 `directory`，重连也可将它交给 `zimotion_jobs` 查询进度。只有确认 `phase` 为 `succeeded` 并核对预览和输出后，才交付成片。参数示例见快照 README 的“从本地 MCP 客户端创作”。
+
 测试多图层短片时，可使用随本版本提供的《字有回声》。第 210 帧是第三个镜头的起点。检查命令给出当前镜头、可见图层的完整路径、源帧与裁剪范围。
 
 ```powershell

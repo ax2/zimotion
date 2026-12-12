@@ -59,6 +59,12 @@ node $zi render delivery.zim jobs --wait
 
 ## 开发
 
+### 在多台电脑上接续开发
+
+每台电脑使用独立检出和功能分支。开工时先看 `git status -sb`，再用 `git fetch origin` 更新远端引用。从最新的 `origin/main` 创建分支，例如 `git switch -c feature/shot-review origin/main`。要在另一台电脑继续同一任务，先推送该分支，再在另一台电脑跟踪它。不同任务按包或文件分工，共享接口的变更先写 ADR。
+
+新检出需要按快速开始安装和构建。提交前按 [AGENTS.md](AGENTS.md) 安装本机 WorkBuddy 同步钩子。切换到另一台电脑的提交后，可用 `node scripts/sync-workbuddy.mjs` 刷新快照，用 `node scripts/sync-workbuddy.mjs --check` 验证版本。合并前核对远端更新并运行受影响的测试。工程源码和素材可通过导出交接，正在执行的作业和帧缓存留在原机。
+
 ### 从分镜生成展览片头
 
 使用 `build` 从创作简报、素材计划和分镜生成 v2 工程。以下示例全部在本地完成：
@@ -71,6 +77,37 @@ pnpm zimotion render output/afterlight.zim output/afterlight-jobs --workers 2 --
 ```
 
 有 OpenAI API 凭证时，可以用 `pnpm zimotion plan examples/m2/afterlight-request.json afterlight-plan.json --model MODEL_ID` 从创作请求取得同格式方案。`MODEL_ID` 使用账户中支持 Structured Outputs 的模型，凭证从 `OPENAI_API_KEY` 读取。外部 Agent 可以直接起草相同的 JSON。审看方案后，将它交给 `build`。第一套画面支持三种程序化图形和三套色板，横、竖、方分别排版。[样片和局部改稿](examples/m2/README.md) · [分镜 Schema](packages/application/src/creative-v1.schema.json) · [契约](docs/adr/021-creative-planning.md)
+
+### 从本地 MCP 客户端创作
+
+安装依赖并执行 `pnpm build` 后，可以在支持 stdio 的客户端中添加以下服务。将两个示例路径换成本机的脚本绝对路径和已创建的工作目录。工作目录只放准备交给 Agent 的可信工程、方案和作业。不要指向整个用户目录。
+
+```json
+{
+  "mcpServers": {
+    "zimotion": {
+      "command": "node",
+      "args": ["D:/work/zimotion/scripts/mcp.mjs", "D:/films/local"]
+    }
+  }
+}
+```
+
+客户端会启动服务并通过标准输入输出通信。把 `examples/m2/afterlight-plan.json` 复制到工作目录后，可以按下表调用工具。相对路径从工作目录开始解析，也可直接使用服务返回的工作区内绝对路径。
+
+| 工具 | 示例参数 | 结果 |
+|---|---|---|
+| `zimotion_init` | `{"directory":"mixed.zim"}` | 可选的 48 帧入门工程 |
+| `zimotion_build` | `{"plan":"afterlight-plan.json","destination":"film.zim"}` | 从方案生成可编辑工程 |
+| `zimotion_check` | `{"project":"film.zim","frames":[89,90]}` | 检查工程并采样切镜两侧 |
+| `zimotion_inspect` | `{"project":"film.zim","frame":90}` | 镜头、图层与源帧 |
+| `zimotion_preview` | `{"project":"film.zim","output":"review","frames":[47,132,250]}` | 离线预览页及 PNG |
+| `zimotion_snapshot` | `{"project":"film.zim","output":"cut.png","frame":132}` | PNG 路径，小于等于 4 MiB 时附图 |
+| `zimotion_export` | `{"project":"film.zim","destination":"delivery.zim"}` | 独立可编辑副本 |
+| `zimotion_render` | `{"project":"delivery.zim","output":"jobs","workers":2}` | 后台作业，保存返回的 `directory` |
+| `zimotion_jobs` | `{"action":"status","directory":"上一步返回的目录"}` | 进度和终态，也可用 `cancel` 或 `resume` |
+
+所有工具都能在无 AI Key 环境运行。渲染视频时，让客户端能找到 FFmpeg，或为该服务设置 `ZIMOTION_FFMPEG`。检查、预览单次最多显式指定 24 帧。全帧预览和等待终态可使用 CLI。重连后按原目录继续查询，只有 `phase` 为 `succeeded` 才读取交付路径。工具会向客户端返回本地路径、诊断及指定的画面，请核对客户端的数据处理设置。[工作区和调用边界](docs/adr/022-local-mcp.md)
 
 ### 静态图片与公众号封面
 

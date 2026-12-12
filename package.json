@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "bin": {
-    "zimotion": "scripts/zimotion.mjs"
+    "zimotion": "scripts/zimotion.mjs",
+    "zimotion-mcp": "scripts/mcp.mjs"
   },
   "packageManager": "pnpm@11.28.5",
   "engines": {
@@ -14,8 +15,8 @@
     "lint": "prettier --check package.json pnpm-workspace.yaml \"packages/**/*.{ts,html,json}\" \"scripts/*.mjs\" \"tests/*.mjs\" \"examples/**/*.{ts,html,json}\" tsconfig.json",
     "typecheck": "tsc --noEmit",
     "build": "tsc && node scripts/copy-schema.mjs",
-    "test": "pnpm build && node --test tests/core.test.mjs tests/directory.test.mjs tests/layers.test.mjs tests/motion.test.mjs tests/jobs.test.mjs tests/authoring.test.mjs tests/frame-study.test.mjs tests/creative.test.mjs",
-    "test:render": "pnpm build && node --test --test-concurrency=1 tests/render.test.mjs tests/checkpoints.test.mjs tests/portable-render.test.mjs tests/images.test.mjs tests/layer-render.test.mjs tests/motion-render.test.mjs tests/job-render.test.mjs tests/authoring-render.test.mjs tests/frame-study-render.test.mjs tests/signal-render.test.mjs tests/last-light-render.test.mjs tests/tranquility-render.test.mjs tests/refraction-render.test.mjs tests/creative-render.test.mjs",
+    "test": "pnpm build && node --test tests/core.test.mjs tests/directory.test.mjs tests/layers.test.mjs tests/motion.test.mjs tests/jobs.test.mjs tests/authoring.test.mjs tests/frame-study.test.mjs tests/creative.test.mjs tests/mcp.test.mjs",
+    "test:render": "pnpm build && node --test --test-concurrency=1 tests/render.test.mjs tests/checkpoints.test.mjs tests/portable-render.test.mjs tests/images.test.mjs tests/layer-render.test.mjs tests/motion-render.test.mjs tests/job-render.test.mjs tests/authoring-render.test.mjs tests/frame-study-render.test.mjs tests/signal-render.test.mjs tests/last-light-render.test.mjs tests/tranquility-render.test.mjs tests/refraction-render.test.mjs tests/creative-render.test.mjs tests/mcp-render.test.mjs",
     "demo": "node scripts/render-demo.mjs",
     "export:demo": "node scripts/export-demo.mjs",
     "render:project": "node scripts/render-demo.mjs --project",
@@ -27,10 +28,12 @@
     "bench:m0": "node scripts/benchmark.mjs"
   },
   "devDependencies": {
-    "prettier": "3.4.2",
-    "@types/node": "24.12.0"
+    "@modelcontextprotocol/client": "2.5.0",
+    "@types/node": "24.12.0",
+    "prettier": "3.4.2"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
     "playwright": "1.64.1",
     "typescript": "5.9.3"
   }

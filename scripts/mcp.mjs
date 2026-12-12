@@ -1,0 +1,172 @@
+#!/usr/bin/env node
+import { lstatSync, realpathSync, statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import {
+  AuthoringError,
+  diagnostic,
+} from "../dist/packages/application/src/v1.js";
+import commands from "../dist/packages/application/src/authoring-v1.schema.json" with { type: "json" };
+import metadata from "../package.json" with { type: "json" };
+import { executeAuthoring } from "./authoring.mjs";
+
+// Opt in per operation. Provider calls and blocking job waits stay CLI-only.
+const tools = {
+  init: "Create an editable project in a new or empty directory. Defaults to mixed TS/HTML.",
+  build:
+    "Build a new editable project from a local creative v1 plan JSON file.",
+  check:
+    "Validate a project and optionally capture selected zero-based frames.",
+  inspect:
+    "Locate a frame's shot, visible layers and source frames. Defaults to frame 0.",
+  preview:
+    "Write an offline HTML preview of selected frames or shot boundaries.",
+  snapshot:
+    "Save one frame as a new PNG. Images up to 4 MiB are also returned inline.",
+  export:
+    "Export editable sources and declared assets to a new directory. include paths are project-relative.",
+  render:
+    "Start a background render. Pass the returned directory to zimotion_jobs. Only succeeded has final output.",
+  jobs: "Query status, cancel or resume a local render using the job directory returned by zimotion_render.",
+};
+
+function inputSchema(operation) {
+  const spec = commands.oneOf.find(
+    (item) => item.properties.operation.const === operation,
+  );
+  const {
+    schemaVersion,
+    operation: name,
+    all,
+    wait,
+    ...properties
+  } = spec.properties;
+  if (operation === "jobs") {
+    properties.action = {
+      enum: properties.action.enum.filter((action) => action !== "wait"),
+    };
+  }
+  if (properties.frames)
+    properties.frames = { ...properties.frames, maxItems: 24 };
+  return fromJsonSchema({
+    type: "object",
+    additionalProperties: false,
+    properties,
+    required: spec.required.filter((key) => Object.hasOwn(properties, key)),
+  });
+}
+
+function workspacePath(root, value) {
+  const local = relative(root, resolve(root, value));
+  const invalid = () =>
+    new AuthoringError(
+      "WORKSPACE_PATH",
+      value,
+      "Path is outside the workspace or uses an unsupported link or filename.",
+      "Choose a path inside the configured workspace without symlinks or junctions.",
+    );
+  if (
+    isAbsolute(local) ||
+    local === ".." ||
+    local.startsWith(".." + sep) ||
+    value.includes("\0")
+  )
+    throw invalid();
+  // Also check existing parents of outputs that have not been created yet.
+  let path = root;
+  for (const segment of local.split(sep)) {
+    if (
+      process.platform === "win32" &&
+      (segment.includes(":") || /[. ]$/u.test(segment))
+    )
+      throw invalid();
+    path = join(path, segment);
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
+      throw invalid();
+  }
+  return path;
+}
+
+function response(data, isError = false) {
+  return {
+    content: [{ type: "text", text: JSON.stringify(data) }],
+    structuredContent: data,
+    isError,
+  };
+}
+
+async function call(root, operation, args) {
+  const values = { ...args };
+  try {
+    for (const key of [
+      "plan",
+      "project",
+      "directory",
+      "output",
+      "destination",
+    ]) {
+      if (Object.hasOwn(values, key))
+        values[key] = workspacePath(root, values[key]);
+    }
+    const data = await executeAuthoring(operation, values);
+    const result = response(data);
+    if (operation === "snapshot" && data.bytes <= 4 * 1024 * 1024) {
+      result.content.push({
+        type: "image",
+        mimeType: "image/png",
+        data: await readFile(data.path, "base64"),
+      });
+    }
+    return result;
+  } catch (error) {
+    const location = values.project ?? values.directory ?? values.plan ?? root;
+    return response(diagnostic(operation, error, location), true);
+  }
+}
+
+function server(root) {
+  const mcp = new McpServer(
+    { name: "zimotion", version: metadata.version },
+    {
+      instructions:
+        "Use paths inside the configured workspace. Relative paths resolve from its root. Frames start at 0.",
+    },
+  );
+  for (const [operation, description] of Object.entries(tools)) {
+    mcp.registerTool(
+      "zimotion_" + operation,
+      {
+        description,
+        inputSchema: inputSchema(operation),
+        annotations: {
+          readOnlyHint: operation === "inspect" || operation === "check",
+          destructiveHint: operation === "jobs",
+          openWorldHint: false,
+        },
+      },
+      (args) => call(root, operation, args),
+    );
+  }
+  return mcp;
+}
+
+try {
+  const [workspace, ...extra] = process.argv.slice(2);
+  if (
+    !workspace ||
+    extra.length ||
+    !statSync(workspace, { throwIfNoEntry: false })?.isDirectory()
+  )
+    throw new Error(
+      "Usage: node scripts/mcp.mjs <existing-workspace-directory>",
+    );
+  const root = realpathSync(workspace);
+  serveStdio(() => server(root), {
+    onerror: (error) => console.error(error.message),
+  });
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 2;
+}
