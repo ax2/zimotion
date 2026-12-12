@@ -39,6 +39,7 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
     [
       "build",
       "check",
+      "edit",
       "export",
       "init",
       "inspect",
@@ -115,6 +116,38 @@ test("MCP builds the same editable v2 sources and diagnoses failed handoffs", as
   assert.equal(invalid.structuredContent.code, "CREATIVE_JSON");
   assert.deepEqual(await readdir(root), [args.plan]);
   await writeFile(file, JSON.stringify(fixture));
+  const change = {
+    plan: args.plan,
+    output: "revision.json",
+    shot: "shot-2",
+    title: "折叠的光",
+    caption: "",
+  };
+  const report = await client.run("edit", change);
+  assert.deepEqual([report.startFrame, report.endFrame], [90, 180]);
+  assert.equal(report.changes.length, 2);
+  assert.equal(report.briefTitleChanged, false);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), fixture);
+  const revised = structuredClone(fixture);
+  revised.outline.storyboard[1].title = change.title;
+  revised.outline.storyboard[1].caption = "";
+  assert.deepEqual(JSON.parse(await readFile(report.path, "utf8")), revised);
+  for (const [patch, code] of [
+    [{ shot: "shot-9" }, "CREATIVE_SHOT"],
+    [{ title: "   " }, "CREATIVE_INPUT"],
+    [{ output: args.plan }, "OUTPUT_EXISTS"],
+    [{ output: "../outside.json" }, "WORKSPACE_PATH"],
+    [
+      {
+        title: fixture.outline.storyboard[1].title,
+        caption: fixture.outline.storyboard[1].caption,
+      },
+      "CREATIVE_UNCHANGED",
+    ],
+  ]) {
+    const error = await client.call("edit", { ...change, ...patch });
+    assert.equal(error.structuredContent.code, code);
+  }
   const built = await client.run("build", args);
   const reference = await buildCreativeProject(
     fixture,

@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
+  editCreativePlan,
+  readCreativeJson,
   buildCreativeProject,
   openProject,
 } from "../dist/packages/application/src/v1.js";
@@ -41,9 +43,12 @@ test(
     assert.deepEqual(detail, repeat);
     assert.notDeepEqual(detail, closing);
     assert.notDeepEqual(detail, opening);
-    const edit = structuredClone(fixture);
-    edit.outline.storyboard[1].title = "折叠的光";
-    edit.outline.storyboard[1].caption = "<script>VISIBLE, NOT CODE</script>";
+    const report = await editCreativePlan(fixture, join(root, "edit.json"), {
+      shot: "shot-2",
+      title: "折叠的光",
+      caption: "<script>VISIBLE, NOT CODE</script>",
+    });
+    const edit = await readCreativeJson(report.path);
     const [editOpening, editDetail, editClosing] = await capture(
       edit,
       "edit",

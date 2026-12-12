@@ -15,6 +15,7 @@ import { executeAuthoring } from "./authoring.mjs";
 // Opt in per operation. Provider calls and blocking job waits stay CLI-only.
 const tools = {
   init: "Create an editable project in a new or empty directory. Defaults to mixed TS/HTML.",
+  edit: "Write a revised plan to a new JSON file. Use shot-1, shot-2, etc. Supply a changed title or caption. Closing titles also update the brief.",
   build:
     "Build a new editable project from a local creative v1 plan JSON file.",
   check:

@@ -14,6 +14,7 @@ import {
   exportProject,
   createCover,
   renderImage,
+  editCreativePlan,
   buildCreativeProject,
   createOpenAIPlanningProvider,
   planToFile,
@@ -54,6 +55,12 @@ export async function executeAuthoring(operation, v) {
         process.removeListener("SIGINT", cancel);
       }
     }
+    case "edit":
+      return editCreativePlan(await readCreativeJson(v.plan), v.output, {
+        shot: v.shot,
+        title: v.title,
+        caption: v.caption,
+      });
     case "build":
       return buildCreativeProject(
         await readCreativeJson(v.plan),

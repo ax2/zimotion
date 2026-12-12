@@ -65,6 +65,8 @@ node $zi render afterlight.zim afterlight-jobs --workers 2 --wait
 
 调用 `zimotion_build` 构建工作目录中的方案。用 `zimotion_inspect` 复核镜头归属，调用 `zimotion_snapshot` 查看指定帧。提交 `zimotion_render` 后保存 `directory`，重连也可将它交给 `zimotion_jobs` 查询进度。只有确认 `phase` 为 `succeeded` 并核对预览和输出后，才交付成片。参数示例见快照 README 的“从本地 MCP 客户端创作”。
 
+单镜改稿可用 `node $zi edit afterlight-plan.json revised.json --shot shot-2 --title "折叠的光"` 或 zimotion_edit。先将原方案复制到测试工作目录。检查 changes 和半开帧区间，用新方案 build 新目录，再对照目标及前后镜头的预览。
+
 测试多图层短片时，可使用随本版本提供的《字有回声》。第 210 帧是第三个镜头的起点。检查命令给出当前镜头、可见图层的完整路径、源帧与裁剪范围。
 
 ```powershell

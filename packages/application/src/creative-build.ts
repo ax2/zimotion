@@ -6,7 +6,7 @@ import {
   createCreativePlan,
   parseCreativePlan,
 } from "./creative.js";
-import type { CreativeProvider } from "./creative.js";
+import type { CreativePlan, CreativeProvider } from "./creative.js";
 import { AuthoringError } from "./diagnostics.js";
 import { publishFile } from "./files.js";
 import { publishSources } from "./source-export.js";
@@ -49,6 +49,14 @@ export async function planToFile(
   }
   const plan = await createCreativePlan(value, provider, signal);
   assertPlanningActive(signal);
+  await publishPlan(path, plan);
+  return {
+    schemaVersion: 1 as const,
+    path,
+    shots: plan.outline.storyboard.length,
+  };
+}
+async function publishPlan(path: string, plan: CreativePlan) {
   try {
     await publishFile(path, json(plan));
   } catch (error) {
@@ -56,11 +64,6 @@ export async function planToFile(
       throw existing(path);
     throw error;
   }
-  return {
-    schemaVersion: 1 as const,
-    path,
-    shots: plan.outline.storyboard.length,
-  };
 }
 
 const fps = { numerator: 30, denominator: 1 };
@@ -72,12 +75,7 @@ const sizes = {
 
 const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
 
-export async function buildCreativeProject(
-  value: unknown,
-  destination: string,
-) {
-  const { request, outline } = parseCreativePlan(value);
-  const durationFrames = request.durationSeconds * fps.numerator;
+function shotTimeline(outline: CreativePlan["outline"]) {
   let cursor = 0;
   const shots = outline.storyboard.map((shot, index) => {
     const startFrame = cursor;
@@ -90,6 +88,78 @@ export async function buildCreativeProject(
       sourceStartFrame: startFrame,
     };
   });
+
+  return shots;
+}
+
+export interface ShotEdit {
+  shot: string;
+  title?: string;
+  caption?: string;
+}
+
+export async function editCreativePlan(
+  value: unknown,
+  destination: string,
+  edit: ShotEdit,
+) {
+  const original = parseCreativePlan(value);
+  const { outline } = original;
+  const timeline = shotTimeline(outline);
+  const index = timeline.findIndex((item) => item.id === edit.shot);
+  const timing = timeline[index];
+  const before = outline.storyboard[index];
+  if (!timing || !before)
+    throw new AuthoringError(
+      "CREATIVE_SHOT",
+      "shot",
+      "Unknown storyboard shot",
+      "Use a shot ID from this plan, such as shot-1.",
+    );
+  const title = edit.title === undefined ? before.title : edit.title;
+  const caption = edit.caption === undefined ? before.caption : edit.caption;
+  const plan = parseCreativePlan({
+    ...original,
+    outline: {
+      ...outline,
+      brief:
+        before.kind === "closing" ? { ...outline.brief, title } : outline.brief,
+      storyboard: outline.storyboard.map((item, i) =>
+        i === index ? { ...item, title, caption } : item,
+      ),
+    },
+  });
+  const after = plan.outline.storyboard[index]!;
+  const changes = (["title", "caption"] as const)
+    .filter((key) => before[key] !== after[key])
+    .map((field) => ({ field, before: before[field], after: after[field] }));
+  if (!changes.length)
+    throw new AuthoringError(
+      "CREATIVE_UNCHANGED",
+      edit.shot,
+      "No copy changed",
+      "Supply a different title or caption.",
+    );
+  const path = resolve(destination);
+  await publishPlan(path, plan);
+  return {
+    schemaVersion: 1 as const,
+    path,
+    shot: timing.id,
+    startFrame: timing.startFrame,
+    endFrame: timing.endFrame,
+    changes,
+    briefTitleChanged: outline.brief.title !== plan.outline.brief.title,
+  };
+}
+
+export async function buildCreativeProject(
+  value: unknown,
+  destination: string,
+) {
+  const { request, outline } = parseCreativePlan(value);
+  const durationFrames = request.durationSeconds * fps.numerator;
+  const shots = shotTimeline(outline);
   const project: ProjectV2 = {
     schemaVersion: 2,
     ...sizes[request.format],

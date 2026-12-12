@@ -78,6 +78,18 @@ pnpm zimotion render output/afterlight.zim output/afterlight-jobs --workers 2 --
 
 有 OpenAI API 凭证时，可以用 `pnpm zimotion plan examples/m2/afterlight-request.json afterlight-plan.json --model MODEL_ID` 从创作请求取得同格式方案。`MODEL_ID` 使用账户中支持 Structured Outputs 的模型，凭证从 `OPENAI_API_KEY` 读取。外部 Agent 可以直接起草相同的 JSON。审看方案后，将它交给 `build`。第一套画面支持三种程序化图形和三套色板，横、竖、方分别排版。[样片和局部改稿](examples/m2/README.md) · [分镜 Schema](packages/application/src/creative-v1.schema.json) · [契约](docs/adr/021-creative-planning.md)
 
+### 只改第二镜的标题
+
+`edit` 从创作方案生成新方案。镜头按当前分镜顺序从 shot-1 编号，可用 inspect 核对。标题和说明至少改一项，落版标题同时更新简报标题。用新目录构建并审看改稿，手工修改过的工程源码需要另行合并。
+
+```sh
+pnpm zimotion edit examples/m2/afterlight-plan.json output/revised.json --shot shot-2 --title "折叠的光"
+pnpm zimotion build output/revised.json output/revised.zim
+pnpm zimotion preview output/revised.zim output/revised-review --frame 47 --frame 132 --frame 250
+```
+
+返回的 changes 列出前后文案。本例影响第 90 至 179 帧，endFrame 为 180。[单镜改稿约定](docs/adr/023-shot-edit.md)
+
 ### 从本地 MCP 客户端创作
 
 安装依赖并执行 `pnpm build` 后，可以在支持 stdio 的客户端中添加以下服务。将两个示例路径换成本机的脚本绝对路径和已创建的工作目录。工作目录只放准备交给 Agent 的可信工程、方案和作业。不要指向整个用户目录。
@@ -99,6 +111,7 @@ pnpm zimotion render output/afterlight.zim output/afterlight-jobs --workers 2 --
 |---|---|---|
 | `zimotion_init` | `{"directory":"mixed.zim"}` | 可选的 48 帧入门工程 |
 | `zimotion_build` | `{"plan":"afterlight-plan.json","destination":"film.zim"}` | 从方案生成可编辑工程 |
+| `zimotion_edit` | `{"plan":"afterlight-plan.json","output":"revised.json","shot":"shot-2","title":"折叠的光"}` | 生成新方案，确认差异后再 build |
 | `zimotion_check` | `{"project":"film.zim","frames":[89,90]}` | 检查工程并采样切镜两侧 |
 | `zimotion_inspect` | `{"project":"film.zim","frame":90}` | 镜头、图层与源帧 |
 | `zimotion_preview` | `{"project":"film.zim","output":"review","frames":[47,132,250]}` | 离线预览页及 PNG |

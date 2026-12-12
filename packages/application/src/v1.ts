@@ -33,6 +33,8 @@ export type {
   CreativeShot,
 } from "./creative.js";
 export {
+  editCreativePlan,
+  type ShotEdit,
   buildCreativeProject,
   planToFile,
   readCreativeJson,
