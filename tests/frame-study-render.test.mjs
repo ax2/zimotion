@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { test } from "node:test";
+import { checkVisualQuality } from "../dist/packages/application/src/v1.js";
 import { openProject } from "../dist/packages/application/src/project.js";
 import { createBrowserRenderer } from "../dist/packages/browser/src/renderer.js";
 import { browserOptions } from "../scripts/fixtures.mjs";
@@ -107,6 +108,34 @@ test(
           await worker.close();
         }
       }
+    }
+  },
+);
+
+test(
+  "frame study keeps sampled text readable in both layouts",
+  { timeout: 120000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-layout-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const fixture = join(root, "portrait.zim");
+    await cp(base, fixture, { recursive: true });
+    const path = join(fixture, "zimotion.json");
+    const manifest = JSON.parse(await readFile(path, "utf8"));
+    [manifest.width, manifest.height] = [manifest.height, manifest.width];
+    await writeFile(path, JSON.stringify(manifest));
+    for (const project of [base, fixture]) {
+      const result = await checkVisualQuality(
+        project,
+        join(root, "review"),
+        [],
+        browserOptions(),
+      );
+      assert.equal(result.frames.length, 18);
+      assert.deepEqual(
+        result.warnings.filter((w) => w.code.startsWith("text_")),
+        [],
+      );
     }
   },
 );

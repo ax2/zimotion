@@ -17,6 +17,7 @@ function surface(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const portrait = w < h,
     W = portrait ? 720 : 1280,
     H = portrait ? 1280 : 720;
+  const margin = portrait ? 56 : 72;
   const scale = Math.min(w / W, h / H);
   ctx.setTransform(
     scale,
@@ -34,7 +35,7 @@ function surface(ctx: CanvasRenderingContext2D, w: number, h: number) {
     color = ink,
     weight = 500,
     align: CanvasTextAlign = "left",
-    width = W - 112,
+    width = W - 2 * margin,
   ) {
     ctx.font = weight + " " + size + "px Study";
     const measured = ctx.measureText(value).width;
@@ -74,7 +75,7 @@ function surface(ctx: CanvasRenderingContext2D, w: number, h: number) {
     ctx.fillStyle = color;
     ctx.fill();
   }
-  return { ctx, W, H, portrait, text, rect, line, dot };
+  return { ctx, W, H, margin, portrait, text, rect, line, dot };
 }
 export type Sheet = ReturnType<typeof surface>;
 
@@ -107,24 +108,26 @@ export function chapter(
     ctx.fillStyle = dark ? ink : paper;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const page = surface(ctx, canvas.width, canvas.height);
-    const { W, H, text, line } = page,
+    const { W, H, margin, portrait, text, line } = page,
+      header = portrait ? 86 : 60,
+      footer = H - (portrait ? 74 : 45),
       foreground = dark ? paper : ink,
       subtle = dark ? pale : muted,
       rule = dark ? "#46625a" : grid;
-    text("ZiMotion  /  渲染实验", 56, 57, 19, foreground, 650);
-    text(label, W - 56, 57, 19, subtle, 500, "right");
-    line(56, 80, W - 56, 80, rule);
+    text("ZiMotion  /  渲染实验", margin, header, 19, foreground, 650);
+    text(label, W - margin, header, 19, subtle, 500, "right");
+    line(margin, header + 20, W - margin, header + 20, rule);
     draw(page, frame);
-    line(56, H - 62, W - 56, H - 62, rule);
+    line(margin, footer - 28, W - margin, footer - 28, rule);
     text(
       "来源   " + study.input.source,
-      56,
-      H - 28,
-      16,
+      margin,
+      footer,
+      19,
       subtle,
       500,
       "left",
-      W - 112,
+      W - 2 * margin,
     );
   });
 }

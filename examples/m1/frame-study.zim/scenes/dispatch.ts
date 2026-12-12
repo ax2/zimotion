@@ -4,10 +4,10 @@ import { experiment as study } from "./data.js";
 export default chapter(
   "任务分配",
   true,
-  ({ portrait, W, text, line, dot, rect }, frame) => {
+  ({ portrait, margin, W, text, line, dot, rect }, frame) => {
     text(
       "把帧分成两段。",
-      56,
+      margin,
       portrait ? 190 : 170,
       portrait ? 60 : 70,
       paper,
@@ -15,7 +15,7 @@ export default chapter(
     );
     text(
       "两名 Worker 同时采集，再按原帧号合并。",
-      56,
+      margin,
       portrait ? 254 : 227,
       24,
       pale,
@@ -26,8 +26,8 @@ export default chapter(
       mid = portrait ? 678 : 420,
       gap = portrait ? 120 : 70;
     const split = Math.floor(study.frames / 2),
-      sourceX = 56,
-      endX = W - 56;
+      sourceX = margin,
+      endX = W - margin;
     line(sourceX, mid, left - 22, mid, pale, 3);
     line(left - 22, mid - gap, left - 22, mid + gap, pale, 3);
     line(right + 22, mid - gap, right + 22, mid + gap, pale, 3);
@@ -56,7 +56,7 @@ export default chapter(
     text("归序", endX, mid + 42, 19, pale, 500, "right");
     text(
       "基准程序按连续帧段分工，每帧保留原编号。",
-      56,
+      margin,
       portrait ? 1075 : 605,
       22,
       pale,

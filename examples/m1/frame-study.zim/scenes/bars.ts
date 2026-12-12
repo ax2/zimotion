@@ -4,10 +4,10 @@ import { experiment as study } from "./data.js";
 export default chapter(
   "采集耗时",
   false,
-  ({ portrait, W, text, line, rect }, frame) => {
+  ({ portrait, margin, W, text, line, rect }, frame) => {
     text(
       "双路采集节约了多少时间？",
-      56,
+      margin,
       portrait ? 186 : 170,
       portrait ? 47 : 58,
       ink,
@@ -15,7 +15,7 @@ export default chapter(
     );
     text(
       "同一配置 " + study.rounds + " 轮采集耗时的中位数，越短越快。",
-      56,
+      margin,
       portrait ? 243 : 220,
       22,
       muted,
@@ -38,7 +38,7 @@ export default chapter(
         String(Number(study.formatTime(step * i))),
         x,
         y0 + 3 * spacing + bar + 42,
-        16,
+        19,
         muted,
         500,
         "center",
@@ -47,10 +47,10 @@ export default chapter(
     for (const [i, row] of study.rows.entries()) {
       const y = y0 + i * spacing;
       if (portrait) {
-        text(row.height + "p", 56, y + 10, 23, ink, 700);
-        text(row.workers + " 路", 56, y + 38, 19, muted);
+        text(row.height + "p", margin, y + 10, 23, ink, 700);
+        text(row.workers + " 路", margin, y + 38, 19, muted);
       } else {
-        text(row.height + "p", 56, y + 22, 24, ink, 700);
+        text(row.height + "p", margin, y + 22, 24, ink, 700);
         text(row.workers + " 路", 155, y + 21, 19, muted);
       }
       const displayed = row.ms * ease(frame, 8 + i * 8, 83);
