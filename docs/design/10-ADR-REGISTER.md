@@ -103,3 +103,7 @@ M2 的本地 stdio 工具复用作者服务和作业目录，支持外部 Agent 
 ## ADR-026 · DOM 文本几何检查
 
 [文字复核](../adr/026-text-quality.md)结合实际行框、容器和镜头图层裁剪。
+
+## ADR-027 · Canvas 绘字复核
+
+[Canvas 检查](../adr/027-canvas-quality.md)在帧执行期间收集绘字几何，结合图层裁剪及显示缩放生成提示。

@@ -97,13 +97,20 @@ export async function checkVisualQuality(
     frame: number;
     layer: string;
     lines: number;
+    canvasLines: number;
     truncated: boolean;
   }[] = [];
   const observeText: TextObserver = (frame, layer, { lines, truncated }) => {
     const shot = model.shots.find(
       (item) => frame >= item.startFrame && frame < item.endFrame,
     )!.id;
-    textLayers.push({ frame, layer, lines: lines.length, truncated });
+    textLayers.push({
+      frame,
+      layer,
+      lines: lines.length,
+      canvasLines: lines.filter((line) => line.source === "canvas").length,
+      truncated,
+    });
     const { width, height } = model;
     const warn = (code: TextCode, example: TextBounds | undefined) => {
       if (example) warnings.push({ shot, frame, layer, code, example });

@@ -1,6 +1,7 @@
 import type { Clip } from "../../core/src/index.js";
 
 export interface TextBounds {
+  source: "dom" | "canvas";
   node: number;
   fontSize: number;
   left: number;
@@ -75,6 +76,7 @@ export function measureTextBounds(clip: Clip) {
       if (lines.length >= 512) return { lines, truncated: true };
       const { left, top, right, bottom } = rect;
       lines.push({
+        source: "dom",
         node,
         fontSize: parseFloat(style.fontSize),
         left,

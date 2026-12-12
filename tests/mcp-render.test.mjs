@@ -240,3 +240,70 @@ test(
     }
   },
 );
+
+test(
+  "quality maps Canvas ink through drawing transforms and CSS scaling without changing captured pixels",
+  { timeout: 90000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-canvas-"));
+    const client = await connect(root);
+    t.after(async () => {
+      await client.close();
+      await rm(root, { recursive: true, force: true });
+    });
+    const { directory } = await client.run("init", {
+      directory: "demo",
+      template: "html",
+    });
+    await writeFile(
+      join(directory, "scenes", "rings.html"),
+      `<!doctype html><body style="margin:0;background:#aaccee">
+ <canvas width="1280" height="720" style="width:640px;height:360px"></canvas>
+ <script>
+ const ctx=document.querySelector("canvas").getContext("2d");
+ const hidden=document.createElement("canvas").getContext("2d");
+ window.zimotion.onFrame(({frame})=>{
+ hidden.fillText("offscreen",-50,1);
+ ctx.setTransform(2,0,0,2,0,0);
+ ctx.clearRect(0,0,640,360);
+ ctx.font="24px sans-serif";
+ if(frame===0)ctx.fillText("Clipped",-20,80);
+ else if(frame===12){
+ ctx.translate(10,90);
+ ctx.rotate(Math.PI/2);
+ ctx.font="8px sans-serif";
+ ctx.strokeText("small",0,0);
+ }else{
+ ctx.textAlign="center";
+ ctx.fillText("A long centered label constrained to a narrow space",540,100,100);
+ }
+ });
+ </script></body>`,
+    );
+    const args = { project: "demo", output: "checks" };
+    const quality = await client.run("quality", args);
+    const refs = await client.run("preview", {
+      ...args,
+      frames: quality.frames,
+    });
+    const report = JSON.parse(await readFile(quality.report, "utf8"));
+    assert.deepEqual(
+      report.textLayers.map((item) => item.canvasLines),
+      [1, 1, 1],
+    );
+    assert.deepEqual(
+      quality.warnings.map((w) => [w.frame, w.code]),
+      [
+        [0, "text_clipped"],
+        [12, "text_unsafe"],
+        [12, "text_small"],
+      ],
+    );
+    assert.equal(quality.warnings[0].example.source, "canvas");
+    assert.equal(quality.warnings[2].example.fontSize, 8);
+    for (const sample of report.samples) {
+      const png = (page) => readFile(join(dirname(page), sample.image));
+      assert.deepEqual(await png(quality.page), await png(refs.page));
+    }
+  },
+);

@@ -98,7 +98,7 @@ pnpm zimotion quality output/afterlight.zim output/quality --frame 132
 
 每镜抽查首帧、中帧、末帧，可用多个 --frame 追加帧位，去重后最多 48 帧。打开 page 查看离线画面，report 指向 quality.json，列出各帧的 PNG 路径、像素指标和警告。warnings 中的 near_black、near_white、transparent、solid_color 分别提示近黑、近白、透明和纯色画面。repeated_sample 表示同镜头相邻两次抽样的像素完全一致，可用 previousFrame 定位上一次采样。结合分镜确认是否为有意的淡出或定格。抽样间隔内的运动仍需回看。[阈值与适用范围](docs/adr/025-quality.md)
 
-HTML 和 TypeScript 场景中的 DOM 文字还会检查裁剪（text_clipped）、四边 5% 安全区（text_unsafe）和小于画面短边 2.5% 的字号（text_small）。按 layer、frame 和 example 定位问题。text_scan_limit 表示该层测量不完整。Canvas 内绘制的文字需另行审看。[文本检查范围](docs/adr/026-text-quality.md)
+HTML 和 TypeScript 场景中的 DOM 文字和 Canvas 2D 绘字还会检查裁剪（text_clipped）、四边 5% 安全区（text_unsafe）和小于画面短边 2.5% 的字号（text_small）。按 layer、frame 和 example 定位问题。text_scan_limit 表示该层测量不完整。example.source 区分 dom 和 canvas，textLayers 中的 canvasLines 记录该层测得的 Canvas 绘字次数。本帧直接调用 fillText 和 strokeText 时按画布缩放和绘图变换估算边界。离屏转绘、后续擦除和复杂蒙版需另行核实。[DOM 检查](docs/adr/026-text-quality.md) · [Canvas 检查](docs/adr/027-canvas-quality.md)
 
 ### 复查改稿影响的镜头
 
