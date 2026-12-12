@@ -21,3 +21,14 @@ pnpm zimotion render output/afterlight.zim output/afterlight-jobs --workers 2 --
 复制 `afterlight-plan.json`，将 `request.format` 改为 `portrait` 或 `square` 并构建到新目录。方版可以用 `snapshot` 取第 250 帧。修改 `outline.storyboard[1].title` 后构建到新目录，分别导出第 47、132、250 帧。第二镜文字更新，同环境中的另外两张 PNG 应与原稿一致。修改 `outline.assetPlan` 中的 `motif` 和 `palette` 可以切换图形和色板。生成工程中的 `scenes/content.ts` 也可以直接改稿。
 
 程序化画面使用长边至多 1280 像素的 Canvas 再和全分辨率文字合成。字体由系统提供，中文建议使用 Noto CJK。样片为无声版。同一台机器、同一 Chromium 和字体环境可逐帧复现。项目代码与原创图形遵循 MIT。[方案](afterlight-plan.json) · [创作请求](afterlight-request.json)
+
+## 双入口交接回归
+
+在仓库根目录完成 Chromium、FFmpeg 配置后运行：
+
+```sh
+pnpm build
+node --test --test-name-pattern="provider and MCP" tests/mcp-render.test.mjs
+```
+
+测试用固定 Provider 返回样片分镜，由独立 stdio MCP 客户端接手修改第二镜。反向路径由 SDK 接手外部 JSON，做相同修改。两边交换改稿再构建，逐文件比较工程，检查三镜首、中、末帧和第 132 帧的变化范围。最后由 MCP 提交双 Worker 作业，核对视频流帧数，并比较编码前的 10 张 PNG 与审阅图。测试使用临时目录，退出后清理。无需 API Key，真实模型输出质量和外部 Agent 的自主操作另行验收。

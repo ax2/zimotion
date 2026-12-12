@@ -11,11 +11,19 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { cancelJob, waitForJob } from "../dist/packages/application/src/v1.js";
+import fixture from "../examples/m2/afterlight-plan.json" with { type: "json" };
+import {
+  buildCreativeProject,
+  editCreativePlan,
+  planToFile,
+  readCreativeJson,
+  cancelJob,
+  waitForJob,
+} from "../dist/packages/application/src/v1.js";
 import { connect } from "./mcp-client.mjs";
 
-async function terminal(client, directory) {
-  const deadline = Date.now() + 90000;
+async function terminal(client, directory, timeout = 90000) {
+  const deadline = Date.now() + timeout;
   do {
     const status = await client.run("jobs", { action: "status", directory });
     if (!["queued", "rendering", "encoding"].includes(status.phase))
@@ -304,6 +312,102 @@ test(
     for (const sample of report.samples) {
       const png = (page) => readFile(join(dirname(page), sample.image));
       assert.deepEqual(await png(quality.page), await png(refs.page));
+    }
+  },
+);
+
+test(
+  "provider and MCP exchange plans, edit the same shot and reproduce reviewed frames in the final video job",
+  { timeout: 660000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-parity-"));
+    const client = await connect(root);
+    let job;
+    t.after(async () => {
+      await client.close();
+      if (job) {
+        cancelJob(job.directory);
+        await waitForJob(job.directory, AbortSignal.timeout(15000));
+      }
+      await rm(root, { recursive: true, force: true });
+    });
+    const planned = join(root, "internal.json");
+    await planToFile(fixture.request, planned, {
+      async generateOutline(request) {
+        assert.deepEqual(request, fixture.request);
+        return fixture.outline;
+      },
+    });
+    const external = join(root, "external.json");
+    await writeFile(external, JSON.stringify(fixture));
+    const base = await client.run("build", {
+      plan: external,
+      destination: "base.zim",
+    });
+    const change = {
+      shot: "shot-2",
+      title: "折叠的光",
+      caption: "光在雾中留下折痕",
+    };
+    const agent = await client.run("edit", {
+      plan: planned,
+      output: "agent.json",
+      ...change,
+    });
+    const sdk = await editCreativePlan(
+      await readCreativeJson(external),
+      join(root, "sdk.json"),
+      change,
+    );
+    assert.deepEqual(
+      await readCreativeJson(agent.path),
+      await readCreativeJson(sdk.path),
+    );
+    const revised = await client.run("build", {
+      plan: sdk.path,
+      destination: "revised.zim",
+    });
+    const reference = await buildCreativeProject(
+      await readCreativeJson(agent.path),
+      join(root, "reference.zim"),
+    );
+    assert.deepEqual(revised.files, reference.files);
+    for (const file of reference.files)
+      assert.deepEqual(
+        await readFile(join(reference.directory, file)),
+        await readFile(join(revised.directory, file)),
+        file,
+      );
+    const diff = await client.run("review", {
+      project: base.directory,
+      revision: reference.directory,
+      output: "review",
+      shot: change.shot,
+      frames: [132],
+    });
+    assert.equal(diff.verdict, "target_only");
+    assert.ok(diff.targetFrames.includes(132));
+    const { samples } = JSON.parse(await readFile(diff.report, "utf8"));
+    assert.deepEqual(
+      samples.map((s) => s.frame),
+      [0, 45, 89, 90, 132, 135, 179, 180, 240, 299],
+    );
+    job = await client.run("render", {
+      project: revised.directory,
+      output: "jobs",
+      workers: 2,
+    });
+    const result = await terminal(client, job.directory, 600000);
+    assert.equal(result.phase, "succeeded", result.diagnostic);
+    assert.equal(result.output.stream.nb_read_frames, 300);
+    assert.ok((await stat(result.output.video)).size > 0);
+    for (const sample of samples) {
+      const file = String(sample.frame).padStart(6, "0") + ".png";
+      assert.deepEqual(
+        await readFile(join(result.output.frames, file)),
+        await readFile(join(dirname(diff.report), sample.after.image)),
+        file,
+      );
     }
   },
 );
