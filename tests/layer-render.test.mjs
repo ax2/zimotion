@@ -223,3 +223,48 @@ test(
     }
   },
 );
+
+test("text bounds include TypeScript DOM and nested layer clipping at the requested source time", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "zimotion-text-clip-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const project = {
+    schemaVersion: 2,
+    width: 640,
+    height: 360,
+    fps: { numerator: 30, denominator: 1 },
+    durationFrames: 2,
+    shots: [ref("intro", "sheet", 0, 2)],
+    scenes: [
+      {
+        id: "sheet",
+        kind: "group",
+        durationFrames: 2,
+        layers: [
+          {
+            ...ref("title", "words", 0, 2, 2),
+            clip: { left: 0.25, right: 1, top: 0, bottom: 1 },
+          },
+        ],
+      },
+      { id: "words", kind: "typescript", durationFrames: 4, entry: "title.js" },
+    ],
+  };
+  await writeFile(join(root, "zimotion.json"), JSON.stringify(project));
+  await writeFile(
+    join(root, "title.ts"),
+    'import {defineScene} from "/@zimotion/v1/scene.js";const mark=document.body.appendChild(document.createElement("div"));document.body.style.background="#bbccee";mark.textContent="Title";export default defineScene(({frame})=>{mark.style.cssText="position:absolute;top:100px;font-size:24px;left:"+(frame===2?120:200)+"px"});',
+  );
+  const { checkVisualQuality } = await import(
+    "../dist/packages/application/src/v1.js"
+  );
+  const output = await mkdtemp(join(tmpdir(), "zimotion-clip-review-"));
+  t.after(() => rm(output, { recursive: true, force: true }));
+  const result = await checkVisualQuality(root, output, [], browserOptions());
+
+  assert.equal(result.warnings.length, 1);
+  const warning = result.warnings[0];
+  assert.equal(warning.code, "text_clipped");
+  assert.equal(warning.layer, "intro/title");
+  assert.equal(warning.frame, 0);
+  assert.equal(warning.example.clip.left, 160);
+});

@@ -190,3 +190,53 @@ test(
     }
   },
 );
+
+test(
+  "HTML quality locates clipped, unsafe and small text without changing pixels",
+  { timeout: 90000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-text-"));
+    const client = await connect(root);
+    t.after(async () => {
+      await client.close();
+      await rm(root, { recursive: true, force: true });
+    });
+    const { directory } = await client.run("init", {
+      directory: "demo",
+      template: "html",
+    });
+    await writeFile(
+      join(directory, "scenes", "rings.html"),
+      `<!doctype html><meta charset="utf-8">
+ <style>body{margin:0;background:#bbccee}p{position:absolute;left:100px;top:80px;margin:0;font:24px sans-serif;white-space:nowrap}
+ .cut{width:32px;overflow:hidden}.edge{left:4px; font-size:8px}</style>
+ <p id="copy">一行中文长标题</p><p style="opacity:0;left:-80px;font-size:4px">隐藏</p>
+ <script>window.zimotion.onFrame(({frame})=>{
+ document.getElementById('copy').className=frame===0?'cut':frame===12?'edge':'';
+ });</script>`,
+    );
+    const args = { project: "demo", output: "quality" };
+    const result = await client.run("quality", args);
+    assert.deepEqual(
+      result.warnings.map((w) => [w.frame, w.code]),
+      [
+        [0, "text_clipped"],
+        [12, "text_unsafe"],
+        [12, "text_small"],
+      ],
+    );
+    assert.equal(result.warnings[0].layer, "rings");
+    assert.equal(result.warnings[0].example.clip.right, 132);
+    assert.equal(result.warnings[2].example.fontSize, 8);
+    const report = JSON.parse(await readFile(result.report, "utf8"));
+    assert.deepEqual(
+      report.textLayers.map((l) => l.lines),
+      [1, 1, 1],
+    );
+    const ref = await client.run("preview", { ...args, frames: result.frames });
+    for (const sample of report.samples) {
+      const read = (page) => readFile(join(dirname(page), sample.image));
+      assert.deepEqual(await read(result.page), await read(ref.page));
+    }
+  },
+);

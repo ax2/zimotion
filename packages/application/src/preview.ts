@@ -3,6 +3,7 @@ import { basename, join, resolve } from "node:path";
 import { createFrameClock } from "../../core/src/clock.js";
 import { createLayerTimeline } from "../../core/src/project.js";
 import type { Project } from "../../core/src/project.js";
+import type { TextObserver } from "../../browser/src/text-bounds.js";
 import { createBrowserRenderer } from "../../browser/src/renderer.js";
 import { assertVideoSize } from "../../browser/src/encoder.js";
 import { openProject } from "./project.js";
@@ -63,6 +64,7 @@ async function captureFrames(
   frames: readonly number[],
   browser: BrowserOptions,
   save?: (frame: number, png: Buffer) => Promise<void>,
+  observeText?: TextObserver,
 ) {
   const renderer = await createBrowserRenderer(
     snapshot.project,
@@ -73,7 +75,7 @@ async function captureFrames(
     for (const frame of frames) {
       let png: Buffer;
       try {
-        png = await renderer.capture(frame);
+        png = await renderer.capture(frame, observeText);
         validateImage(png, snapshot.project.width, snapshot.project.height);
       } catch (error) {
         const shot = inspectFrame(snapshot.project, frame).shot;
@@ -162,6 +164,7 @@ export async function previewSnapshot(
   output: string,
   options: PreviewOptions,
   onImage?: (frame: number, path: string, png: Buffer) => void,
+  observeText?: TextObserver,
 ) {
   const { project } = snapshot;
   const shots = project.schemaVersion === 1 ? project.scenes : project.shots;
@@ -193,6 +196,7 @@ export async function previewSnapshot(
         await writeFile(path, png);
         onImage?.(frame, path, png);
       },
+      observeText,
     );
     const model = {
       schemaVersion: 1 as const,

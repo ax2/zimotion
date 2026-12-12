@@ -8,6 +8,7 @@ import {
 } from "../../core/src/index.js";
 import type { Project, FrameContext, Clip } from "../../core/src/index.js";
 import type { SceneSource } from "../../core/src/project-fields.js";
+import { measureTextBounds, type TextObserver } from "./text-bounds.js";
 import { installBridge } from "./bridge.js";
 
 export interface Resource {
@@ -270,7 +271,7 @@ export async function createBrowserRenderer(
   return {
     chromiumVersion: browser.version(),
     isConnected: () => browser.isConnected(),
-    async capture(frame: number): Promise<Buffer> {
+    async capture(frame: number, observeText?: TextObserver): Promise<Buffer> {
       if (closed) throw new Error("Renderer is closed");
       if (busy)
         throw new Error(
@@ -303,6 +304,12 @@ export async function createBrowserRenderer(
               active.set(path, scenePage);
             }
             const png = await captureScene(scenePage, context, !direct);
+            if (observeText) {
+              const text = await withFrameTimeout(
+                scenePage.page.evaluate(measureTextBounds, clip),
+              );
+              observeText(frame, path, text);
+            }
             if (direct) return png;
             buffers.push({ png: png.toString("base64"), clip });
           } catch (error) {

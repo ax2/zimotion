@@ -1,13 +1,23 @@
 import { createHash } from "node:crypto";
 import { rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import type {
+  TextBounds,
+  TextObserver,
+} from "../../browser/src/text-bounds.js";
 import { PNG } from "pngjs";
 import { openProject } from "./project.js";
 import { previewSnapshot } from "./preview.js";
 import type { BrowserOptions } from "./preview.js";
 import { reviewFrames, reviewLayout } from "./review.js";
 
-const thresholds = { blackMax: 8, whiteMin: 247, coverage: 0.995 } as const;
+const thresholds = {
+  blackMax: 8,
+  whiteMin: 247,
+  coverage: 0.995,
+  safeInset: 0.05,
+  minFontFraction: 0.025,
+} as const;
 
 function measure(png: Buffer) {
   const { data, width, height } = PNG.sync.read(png);
@@ -46,6 +56,19 @@ function blankSignal(metrics: ReturnType<typeof measure>) {
   return undefined;
 }
 
+type TextCode =
+  | "text_clipped"
+  | "text_unsafe"
+  | "text_small"
+  | "text_scan_limit";
+interface TextWarning {
+  shot: string;
+  frame: number;
+  layer: string;
+  code: TextCode;
+  example?: TextBounds;
+}
+
 export async function checkVisualQuality(
   directory: string,
   output: string,
@@ -61,12 +84,58 @@ export async function checkVisualQuality(
     image: string;
     metrics: ReturnType<typeof measure>;
   }[] = [];
-  const warnings: {
-    shot: string;
+  const warnings: (
+    | TextWarning
+    | {
+        shot: string;
+        frame: number;
+        code: NonNullable<ReturnType<typeof blankSignal>> | "repeated_sample";
+        previousFrame?: number;
+      }
+  )[] = [];
+  const textLayers: {
     frame: number;
-    code: NonNullable<ReturnType<typeof blankSignal>> | "repeated_sample";
-    previousFrame?: number;
+    layer: string;
+    lines: number;
+    truncated: boolean;
   }[] = [];
+  const observeText: TextObserver = (frame, layer, { lines, truncated }) => {
+    const shot = model.shots.find(
+      (item) => frame >= item.startFrame && frame < item.endFrame,
+    )!.id;
+    textLayers.push({ frame, layer, lines: lines.length, truncated });
+    const { width, height } = model;
+    const warn = (code: TextCode, example: TextBounds | undefined) => {
+      if (example) warnings.push({ shot, frame, layer, code, example });
+    };
+    const clipped = (line: TextBounds) =>
+      line.left < line.clip.left - 0.5 ||
+      line.right > line.clip.right + 0.5 ||
+      line.top < line.clip.top - 0.5 ||
+      line.bottom > line.clip.bottom + 0.5;
+    const inset = thresholds.safeInset;
+    warn("text_clipped", lines.find(clipped));
+    warn(
+      "text_unsafe",
+      lines.find(
+        (line) =>
+          !clipped(line) &&
+          (line.left < width * inset ||
+            line.right > width * (1 - inset) ||
+            line.top < height * inset ||
+            line.bottom > height * (1 - inset)),
+      ),
+    );
+    warn(
+      "text_small",
+      lines.find(
+        (line) =>
+          line.fontSize < Math.min(width, height) * thresholds.minFontFraction,
+      ),
+    );
+    if (truncated)
+      warnings.push({ shot, frame, layer, code: "text_scan_limit" });
+  };
   const preview = await previewSnapshot(
     snapshot,
     directory,
@@ -98,6 +167,7 @@ export async function checkVisualQuality(
         metrics,
       });
     },
+    observeText,
   );
   const run = dirname(preview.page);
   const report = join(run, "quality.json");
@@ -110,8 +180,11 @@ export async function checkVisualQuality(
   try {
     await writeFile(
       report,
-      JSON.stringify({ ...summary, ...model, thresholds, samples }, null, 2) +
-        "\n",
+      JSON.stringify(
+        { ...summary, ...model, thresholds, samples, textLayers },
+        null,
+        2,
+      ) + "\n",
       { flag: "wx" },
     );
     return { ...summary, report, page: preview.page };

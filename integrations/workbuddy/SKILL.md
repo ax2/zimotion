@@ -67,7 +67,7 @@ node $zi render afterlight.zim afterlight-jobs --workers 2 --wait
 
 单镜改稿可用 `node $zi edit afterlight-plan.json revised.json --shot shot-2 --title "折叠的光"` 或 zimotion_edit。先将原方案复制到测试工作目录。检查 changes 和半开帧区间，用新方案 build 新目录，再对照目标及前后镜头的预览。
 
-单工程检查使用 `node $zi quality afterlight.zim quality --frame 132` 或 zimotion_quality。查看 warnings 的镜头和帧号，打开 page 核实黑场、纯色和定格意图。报告采样范围。
+单工程检查使用 `node $zi quality afterlight.zim quality --frame 132` 或 zimotion_quality。查看 warnings 的镜头和帧号，打开 page 核实黑场、纯色和定格意图。遇到 text_clipped、text_unsafe、text_small 时，结合 layer 和 example 核对文字行框、字号及入场动画。报告采样范围和 textLayers 覆盖情况。
 
 改稿复查使用 `node $zi review afterlight.zim revised.zim reviews --shot shot-2 --frame 132` 或 zimotion_review。读取 verdict、targetFrames、unexpectedFrames，并打开 before 和 after 比较画面。报告仅覆盖列出的采样帧。
 
