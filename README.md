@@ -90,6 +90,16 @@ pnpm zimotion preview output/revised.zim output/revised-review --frame 47 --fram
 
 返回的 changes 列出前后文案。本例影响第 90 至 179 帧，endFrame 为 180。[单镜改稿约定](docs/adr/023-shot-edit.md)
 
+### 复查改稿影响的镜头
+
+保留原版和改稿版工程，用同一 Chromium 采集每个镜头的首帧、中帧和末帧。可追加想仔细对照的帧，合计最多 48 个不同帧。
+
+```sh
+pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --shot shot-2 --frame 132
+```
+
+命令成功表示生成了报告。读取返回的 verdict 判断抽样结果。target_only 表示只有目标镜头出现差异，unexpected_changes 表示其他镜头也出现了差异，no_visible_change 表示样本一致。before 和 after 分别指向离线预览，report 指向含图片路径、帧号和 SHA-256 的 review.json。未采样帧仍需按需复核。[复查契约](docs/adr/024-shot-review.md)
+
 ### 从本地 MCP 客户端创作
 
 安装依赖并执行 `pnpm build` 后，可以在支持 stdio 的客户端中添加以下服务。将两个示例路径换成本机的脚本绝对路径和已创建的工作目录。工作目录只放准备交给 Agent 的可信工程、方案和作业。不要指向整个用户目录。
@@ -115,6 +125,7 @@ pnpm zimotion preview output/revised.zim output/revised-review --frame 47 --fram
 | `zimotion_check` | `{"project":"film.zim","frames":[89,90]}` | 检查工程并采样切镜两侧 |
 | `zimotion_inspect` | `{"project":"film.zim","frame":90}` | 镜头、图层与源帧 |
 | `zimotion_preview` | `{"project":"film.zim","output":"review","frames":[47,132,250]}` | 离线预览页及 PNG |
+| `zimotion_review` | `{"project":"film.zim","revision":"revised.zim","output":"reviews","shot":"shot-2","frames":[132]}` | 比较原版和改稿工程的抽样帧 |
 | `zimotion_snapshot` | `{"project":"film.zim","output":"cut.png","frame":132}` | PNG 路径，小于等于 4 MiB 时附图 |
 | `zimotion_export` | `{"project":"film.zim","destination":"delivery.zim"}` | 独立可编辑副本 |
 | `zimotion_render` | `{"project":"delivery.zim","output":"jobs","workers":2}` | 后台作业，保存返回的 `directory` |

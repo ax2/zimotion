@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rename, rm, stat } from "node:fs/promises";
+import {
+  mkdtemp,
+  readFile,
+  writeFile,
+  rename,
+  rm,
+  stat,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -80,5 +87,56 @@ test(
       await readFile(join(result.output.frames, "000024.png")),
       png,
     );
+  },
+);
+
+test(
+  "review distinguishes unchanged, targeted and unexpected sampled PNG changes",
+  { timeout: 150000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-review-"));
+    const client = await connect(root);
+    t.after(async () => {
+      await client.close();
+      await rm(root, { recursive: true, force: true });
+    });
+    const args = {
+      project: "a",
+      revision: "b",
+      output: "review",
+      shot: "rings",
+      frames: [25, 25, 24],
+    };
+    await client.run("init", { directory: "a" });
+    await client.run("init", { directory: "b" });
+    const review = (patch = {}) => client.run("review", { ...args, ...patch });
+    const unchanged = await review();
+    assert.equal(unchanged.verdict, "no_visible_change");
+    assert.deepEqual(unchanged.frames, [0, 12, 23, 24, 25, 36, 47]);
+    const html = join(root, "b", "scenes", "rings.html");
+    await writeFile(
+      html,
+      (await readFile(html, "utf8")) + "<style>body{opacity:0.4}</style>",
+    );
+    const result = await review();
+    assert.equal(result.verdict, "target_only");
+    assert.deepEqual(result.targetFrames, [24, 25, 36, 47]);
+    const report = JSON.parse(await readFile(result.report, "utf8"));
+    const change = report.samples.find((item) => item.frame === 25);
+    assert.equal(change.shot, "rings");
+    const image = (side) =>
+      readFile(join(dirname(result.report), change[side].image));
+    assert.notDeepEqual(await image("before"), await image("after"));
+    const outside = await review({ shot: "seek" });
+    assert.equal(outside.verdict, "unexpected_changes");
+    assert.deepEqual(outside.unexpectedFrames, result.targetFrames);
+    const invalid = await client.call("review", { ...args, shot: "missing" });
+    assert.equal(invalid.structuredContent.code, "REVIEW_SHOT");
+    await client.run("init", { directory: "other", template: "html" });
+    const mismatch = await client.call("review", {
+      ...args,
+      revision: "other",
+    });
+    assert.equal(mismatch.structuredContent.code, "REVIEW_LAYOUT");
   },
 );

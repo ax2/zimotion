@@ -153,7 +153,16 @@ export async function previewProject(
   output: string,
   options: PreviewOptions = {},
 ) {
-  const snapshot = openProject(directory);
+  return previewSnapshot(openProject(directory), directory, output, options);
+}
+
+export async function previewSnapshot(
+  snapshot: ProjectSnapshot,
+  directory: string,
+  output: string,
+  options: PreviewOptions,
+  onImage?: (frame: number, path: string, png: Buffer) => void,
+) {
   const { project } = snapshot;
   const shots = project.schemaVersion === 1 ? project.scenes : project.shots;
   if (options.all && options.frames?.length)
@@ -179,7 +188,11 @@ export async function previewProject(
       snapshot,
       frames,
       options.browser ?? {},
-      (frame, png) => writeFile(join(run, filename(frame)), png),
+      async (frame, png) => {
+        const path = join(run, filename(frame));
+        await writeFile(path, png);
+        onImage?.(frame, path, png);
+      },
     );
     const model = {
       schemaVersion: 1 as const,

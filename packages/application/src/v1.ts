@@ -11,6 +11,7 @@ export type {
   CheckOptions,
   PreviewOptions,
 } from "./preview.js";
+export { reviewProject } from "./review.js";
 export { openProject } from "./project.js";
 export type { ProjectSnapshot } from "./project.js";
 export { createCover } from "./cover.js";

@@ -348,6 +348,53 @@
         }
       },
       "required": ["schemaVersion", "operation", "plan", "output", "shot"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "revision", "output"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "review"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "minItems": 1,
+          "x-flag": "frame"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shot": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "project",
+        "output",
+        "revision",
+        "shot"
+      ]
     }
   ]
 }

@@ -46,6 +46,7 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
       "jobs",
       "preview",
       "render",
+      "review",
       "snapshot",
     ].map((name) => "zimotion_" + name),
   );
@@ -85,6 +86,15 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
     ["build", { plan: "link/plan.json", destination: "a.zim" }],
     ["build", { plan: "plan.json", destination: "../escape" }],
     ["snapshot", { project: ".", output: "../escape.png" }],
+    [
+      "review",
+      {
+        project: ".",
+        revision: "../outside",
+        output: "review",
+        shot: "shot-1",
+      },
+    ],
     ["check", { project: ".." }],
     ["jobs", { action: "cancel", directory: "link" }],
   ]) {

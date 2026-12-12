@@ -22,6 +22,8 @@ const tools = {
     "Validate a project and optionally capture selected zero-based frames.",
   inspect:
     "Locate a frame's shot, visible layers and source frames. Defaults to frame 0.",
+  review:
+    "Compare original and revised projects at shot starts, midpoints, ends and optional frames. Inspect verdict and report for unexpected changes.",
   preview:
     "Write an offline HTML preview of selected frames or shot boundaries.",
   snapshot:
@@ -104,6 +106,7 @@ async function call(root, operation, args) {
     for (const key of [
       "plan",
       "project",
+      "revision",
       "directory",
       "output",
       "destination",
