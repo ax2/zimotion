@@ -6,6 +6,7 @@ import {
   inspectFrame,
   previewProject,
   reviewProject,
+  checkVisualQuality,
   snapshotProject,
   startRenderJob,
   resumeRenderJob,
@@ -82,6 +83,8 @@ export async function executeAuthoring(operation, v) {
     }
     case "snapshot":
       return snapshotProject(v.project, v.output, v.frame, browser);
+    case "quality":
+      return checkVisualQuality(v.project, v.output, v.frames, browser);
     case "review":
       return reviewProject(
         v.project,

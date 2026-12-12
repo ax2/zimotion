@@ -140,3 +140,53 @@ test(
     assert.equal(mismatch.structuredContent.code, "REVIEW_LAYOUT");
   },
 );
+
+test(
+  "quality reports blank and repeated samples with real PNG evidence",
+  { timeout: 90000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-quality-"));
+    const client = await connect(root);
+    t.after(async () => {
+      await client.close();
+      await rm(root, { recursive: true, force: true });
+    });
+    const { directory } = await client.run("init", {
+      directory: "demo",
+      template: "html",
+    });
+    const args = { project: "demo", output: "quality", frames: [2, 1, 2] };
+    const normal = await client.run("quality", args);
+    assert.deepEqual(normal.warnings, []);
+    await writeFile(
+      join(directory, "scenes", "rings.html"),
+      `<!doctype html><body><script>
+ window.zimotion.onFrame(({frame})=>{
+ document.body.style.background=frame===0?"#080808":frame===1?"#f7f7f7":frame===2?"red":"linear-gradient(90deg,red,blue)";
+ });
+ </script></body>`,
+    );
+    const result = await client.run("quality", args);
+    assert.deepEqual(result.frames, [0, 1, 2, 12, 23]);
+    assert.deepEqual(
+      result.warnings.map((w) => [w.frame, w.code]),
+      [
+        [0, "near_black"],
+        [1, "near_white"],
+        [2, "solid_color"],
+        [23, "repeated_sample"],
+      ],
+    );
+    assert.equal(result.warnings[3].previousFrame, 12);
+    const report = JSON.parse(await readFile(result.report, "utf8"));
+    assert.deepEqual(report.warnings, result.warnings);
+    assert.equal(report.samples[0].metrics.darkRatio, 1);
+    assert.equal(report.samples[1].metrics.lightRatio, 1);
+    for (const sample of report.samples) {
+      assert.equal(sample.shot, "rings");
+      assert.ok(
+        (await stat(join(dirname(result.report), sample.image))).size > 0,
+      );
+    }
+  },
+);

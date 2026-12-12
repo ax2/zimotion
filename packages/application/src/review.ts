@@ -8,7 +8,7 @@ import type { ProjectSnapshot } from "./project.js";
 import { previewSnapshot } from "./preview.js";
 import type { BrowserOptions } from "./preview.js";
 
-function layout({ project }: ProjectSnapshot) {
+export function reviewLayout({ project }: ProjectSnapshot) {
   const { width, height, fps, durationFrames } = project;
   const shots = project.schemaVersion === 1 ? project.scenes : project.shots;
   return {
@@ -24,32 +24,11 @@ function layout({ project }: ProjectSnapshot) {
   };
 }
 
-export async function reviewProject(
-  directory: string,
-  revision: string,
-  output: string,
-  shot: string,
-  extraFrames: readonly number[] = [],
-  browser: BrowserOptions = {},
+export function reviewFrames(
+  shots: ReturnType<typeof reviewLayout>["shots"],
+  extraFrames: readonly number[],
 ) {
-  const original = openProject(directory);
-  const revised = openProject(revision);
-  const model = layout(original);
-  if (JSON.stringify(model) !== JSON.stringify(layout(revised)))
-    throw new AuthoringError(
-      "REVIEW_LAYOUT",
-      revision,
-      "Project layouts differ",
-      "Match dimensions, frame rate, shot IDs and frame ranges before reviewing.",
-    );
-  if (!model.shots.some((item) => item.id === shot))
-    throw new AuthoringError(
-      "REVIEW_SHOT",
-      shot,
-      "Unknown target shot",
-      "Use a shot ID from inspect.",
-    );
-  const defaults = model.shots.flatMap(({ startFrame, endFrame }) => [
+  const defaults = shots.flatMap(({ startFrame, endFrame }) => [
     startFrame,
     startFrame + Math.floor((endFrame - startFrame) / 2),
     endFrame - 1,
@@ -64,6 +43,35 @@ export async function reviewProject(
       "Review exceeds 48 unique frames",
       "Reduce additional frames or review a shorter project.",
     );
+
+  return frames;
+}
+export async function reviewProject(
+  directory: string,
+  revision: string,
+  output: string,
+  shot: string,
+  extraFrames: readonly number[] = [],
+  browser: BrowserOptions = {},
+) {
+  const original = openProject(directory);
+  const revised = openProject(revision);
+  const model = reviewLayout(original);
+  if (JSON.stringify(model) !== JSON.stringify(reviewLayout(revised)))
+    throw new AuthoringError(
+      "REVIEW_LAYOUT",
+      revision,
+      "Project layouts differ",
+      "Match dimensions, frame rate, shot IDs and frame ranges before reviewing.",
+    );
+  if (!model.shots.some((item) => item.id === shot))
+    throw new AuthoringError(
+      "REVIEW_SHOT",
+      shot,
+      "Unknown target shot",
+      "Use a shot ID from inspect.",
+    );
+  const frames = reviewFrames(model.shots, extraFrames);
   for (const source of [directory, revision])
     assertOutputOutsideProject(source, output);
   const parent = resolve(output);

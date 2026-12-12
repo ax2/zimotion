@@ -90,6 +90,14 @@ pnpm zimotion preview output/revised.zim output/revised-review --frame 47 --fram
 
 返回的 changes 列出前后文案。本例影响第 90 至 179 帧，endFrame 为 180。[单镜改稿约定](docs/adr/023-shot-edit.md)
 
+### 检查单个工程的画面
+
+```sh
+pnpm zimotion quality output/afterlight.zim output/quality --frame 132
+```
+
+每镜抽查首帧、中帧、末帧，可用多个 --frame 追加帧位，去重后最多 48 帧。打开 page 查看离线画面，report 指向 quality.json，列出各帧的 PNG 路径、像素指标和警告。warnings 中的 near_black、near_white、transparent、solid_color 分别提示近黑、近白、透明和纯色画面。repeated_sample 表示同镜头相邻两次抽样的像素完全一致，可用 previousFrame 定位上一次采样。结合分镜确认是否为有意的淡出或定格。抽样间隔内的运动仍需回看。[阈值与适用范围](docs/adr/025-quality.md)
+
 ### 复查改稿影响的镜头
 
 保留原版和改稿版工程，用同一 Chromium 采集每个镜头的首帧、中帧和末帧。可追加想仔细对照的帧，合计最多 48 个不同帧。
@@ -125,6 +133,7 @@ pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --s
 | `zimotion_check` | `{"project":"film.zim","frames":[89,90]}` | 检查工程并采样切镜两侧 |
 | `zimotion_inspect` | `{"project":"film.zim","frame":90}` | 镜头、图层与源帧 |
 | `zimotion_preview` | `{"project":"film.zim","output":"review","frames":[47,132,250]}` | 离线预览页及 PNG |
+| `zimotion_quality` | `{"project":"film.zim","output":"quality","frames":[132]}` | 采样空白、纯色和重复画面，返回报告和预览 |
 | `zimotion_review` | `{"project":"film.zim","revision":"revised.zim","output":"reviews","shot":"shot-2","frames":[132]}` | 比较原版和改稿工程的抽样帧 |
 | `zimotion_snapshot` | `{"project":"film.zim","output":"cut.png","frame":132}` | PNG 路径，小于等于 4 MiB 时附图 |
 | `zimotion_export` | `{"project":"film.zim","destination":"delivery.zim"}` | 独立可编辑副本 |

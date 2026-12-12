@@ -22,6 +22,8 @@ const tools = {
     "Validate a project and optionally capture selected zero-based frames.",
   inspect:
     "Locate a frame's shot, visible layers and source frames. Defaults to frame 0.",
+  quality:
+    "Sample one project for near-black, near-white, solid and repeated frames. Returns warnings for human review and an offline preview.",
   review:
     "Compare original and revised projects at shot starts, midpoints, ends and optional frames. Inspect verdict and report for unexpected changes.",
   preview:
