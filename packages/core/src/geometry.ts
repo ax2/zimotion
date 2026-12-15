@@ -1,3 +1,4 @@
+import type { MeasuredPath } from "./paths.js";
 import { assertFrameCount } from "./clock.js";
 import {
   along,
@@ -301,5 +302,109 @@ export function sphere(radius = 1, segments = 48) {
     wrapU: true,
     uSegments: segments,
     vSegments: Math.ceil(segments / 2),
+  });
+}
+type RibbonChannel = number | ((u: number) => number);
+export interface RibbonOptions {
+  /** Path coordinates are world-space x and y. */
+  readonly path: MeasuredPath;
+  readonly from?: number;
+  readonly to?: number;
+  /** Full width. All channel callbacks receive local progress in [0, 1]. */
+  readonly width?: RibbonChannel;
+  /** Z in world units. Controls which strand passes above another. */
+  readonly elevation?: RibbonChannel;
+  /** Bank about the local 3D tangent in radians. */
+  readonly roll?: RibbonChannel;
+  /** Signed height of the middle of the cross-section above its two edges. */
+  readonly camber?: RibbonChannel;
+  readonly segments?: number;
+  readonly across?: number;
+}
+
+/** A curved sheet, compatible with the same Stage depth and light passes as surface(). */
+export function ribbon({
+  path,
+  from = 0,
+  to = 1,
+  width = 0.2,
+  elevation = 0,
+  roll = 0,
+  camber = 0,
+  segments = 128,
+  across = 6,
+}: RibbonOptions): Geometry {
+  const span = Math.abs(to - from);
+  if (
+    !Number.isFinite(span) ||
+    span <= 0 ||
+    span > 1 + 1e-12 ||
+    (!path.closed && (Math.min(from, to) < 0 || Math.max(from, to) > 1))
+  )
+    throw new RangeError("Choose a nonempty ribbon interval of up to one lap");
+  const loop = path.closed && Math.abs(span - 1) <= 1e-12;
+  checkGrid(segments, across, loop, false);
+  const sign = from < to ? 1 : -1;
+  const sample = (v: RibbonChannel, t: number) =>
+    typeof v === "function" ? v(t) : v;
+  const sections = Array.from({ length: segments + 1 }, (_, i) => {
+    const u = i / segments;
+    const p = path.at(
+      from + (to - from) * u,
+      Math.min(path.length, (2 * span * path.length) / segments),
+    );
+    const w = sample(width, u),
+      z = sample(elevation, u),
+      tilt = sample(roll, u),
+      rise = sample(camber, u);
+    if (![w, z, tilt, rise].every(Number.isFinite) || w <= 0)
+      throw new RangeError("Use positive width and finite ribbon channels");
+    return { p, w, z, tilt, rise };
+  });
+  if (loop) {
+    const a = sections[0]!,
+      b = sections[segments]!;
+    if (
+      Math.abs(a.w - b.w) > 1e-6 ||
+      Math.abs(a.z - b.z) > 1e-6 ||
+      Math.abs(a.rise - b.rise) > 1e-6 ||
+      Math.abs(Math.sin((b.tilt - a.tilt) / 2)) > 1e-6
+    )
+      throw new RangeError("A closed ribbon needs matching end sections");
+  }
+  const step = (span * path.length) / segments;
+  const frames = sections.map(({ p, w, z, tilt, rise }, i) => {
+    const a = i ? i - 1 : loop ? segments - 1 : 0,
+      b = i < segments ? i + 1 : loop ? 1 : segments;
+    const dz =
+      (sections[b]!.z - sections[a]!.z) /
+      (step * (loop || (i > 0 && i < segments) ? 2 : 1));
+    const forward = unit([sign * p.tangent[0], sign * p.tangent[1], dz]);
+    const edge = turn(
+      [sign * p.normal[0], sign * p.normal[1], 0],
+      forward,
+      tilt,
+    );
+    return {
+      center: [p.x, p.y, z] as const,
+      edge,
+      normal: cross(forward, edge),
+      w,
+      rise,
+    };
+  });
+  return surface({
+    uSegments: segments,
+    vSegments: across,
+    wrapU: loop,
+    point(u, v) {
+      const { center, edge, normal, w, rise } =
+        frames[Math.round(u * segments)]!;
+      return along(
+        along(center, edge, w * (v - 0.5)),
+        normal,
+        4 * v * (1 - v) * rise,
+      );
+    },
   });
 }

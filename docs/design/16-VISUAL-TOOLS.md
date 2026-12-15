@@ -63,6 +63,8 @@ export default defineCanvas((ctx, frame) => {
 
 ## 动作与空间
 
+已有 SVG 或数据轨迹时，可以直接[沿线运动、排字和建模](23-PATHS.md)。支持弧长、方向、形变、带面、实际字形和主体避让。
+
 从 `/@zimotion/v1/dynamics.js` 导入。时间对象直接使用回调中的帧。每次求值只依赖目标帧和输入，切镜、反向定位、多个 Worker 渲染不会交换状态。
 
 | 问题 | 接口 | 约定 |

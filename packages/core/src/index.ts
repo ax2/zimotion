@@ -27,5 +27,6 @@ export * from "./video.js";
 export * from "./color.js";
 export * from "./dynamics.js";
 export * from "./light.js";
+export * from "./paths.js";
 export * from "./geometry.js";
 export * from "./stage.js";

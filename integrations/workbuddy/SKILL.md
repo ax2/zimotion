@@ -93,6 +93,8 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 查阅快照的 `docs/design/16-VISUAL-TOOLS.md`。先选主体轮廓、镜头和主要动作，按题材编写几何或画面程序。可从 `/@zimotion/v1/` 导入 `color.js`、`dynamics.js`、`geometry.js`、`stage.js` 和 `light.js`，在 TS 或 HTML 模块组合色彩、运动、投影、粒子、金属与虹彩、阴影、反射和辉光。把需要清晰阅读的文字放在后期处理之后。单独改一项参数，比较同帧，检查多个画幅与首尾帧。需要验收引擎时，在已构建的快照运行 `node examples/program/surfaces.mjs <新验收目录> --render`。使用者的程序可自由替换曲面和风格。
 
+遇到图标、轨迹、沿线排字、文字与主体重叠、画幅重排或立体交织时，读 `docs/design/23-PATHS.md`，用 `node $zi sdk --module paths --module canvas --module layout --module geometry` 取得签名。可导入 SVG 的 d 数据或纯函数轨迹，按长度采样，用测量得到的 ink 给主体留位。检查长文案、高曲率、尖角、转折、纵横幅和前后遮挡。
+
 ## 用户素材和声音
 
 用 `node $zi asset <工程> <本地文件> <新工程> --id <ID> --source <实际来源> --license <实际许可>` 导入已获授权的图片、字体、数据或录音。需要时用 `--license-file` 带上许可正文。MP3、FLAC 和其他采样率 WAV 可以显式使用 `--convert`。MCP 对应 `zimotion_asset`。从新工程再读一次 `source`，根据 `asset.path` 在程序中加载。不要猜测素材权属。

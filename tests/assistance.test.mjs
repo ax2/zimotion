@@ -60,6 +60,7 @@ test("SDK discovery uses the running version's public declarations, including tr
     ["toString"],
     ["validation"],
     ["stage-shaders"],
+    ["svg-path"],
     ["../files"],
     ["__proto__"],
   ])
@@ -77,6 +78,7 @@ test("SDK discovery uses the running version's public declarations, including tr
       "geometry",
       "layout",
       "math3",
+      "paths",
       "scene",
       "stage",
     ],

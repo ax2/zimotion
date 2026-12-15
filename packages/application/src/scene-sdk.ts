@@ -5,15 +5,26 @@ import { AuthoringError } from "./diagnostics.js";
 // assistant. Private runtime dependencies have no public reference entry.
 const catalog = new Map<string, string | null>([
   ["scene", "TypeScript scene entry, HTML frame bridge and resource cleanup"],
-  ["layout", "Responsive layout, safe margins and fitting rectangles"],
+  [
+    "layout",
+    "Responsive layout, safe margins and image placement with text and obstacle clearance",
+  ],
   [
     "canvas",
-    "Canvas scene entry, balanced multilingual text measurement, composition and timed captions",
+    "Canvas scene entry, balanced multilingual text measurement, path typography, composition and timed captions",
   ],
   ["color", "Perceptual ramps, color interpolation and contrast ratios"],
   ["math3", "Vector types and three-dimensional arithmetic"],
   ["dynamics", "Springs, seeded particles, perspective cameras and projection"],
-  ["geometry", "Parametric surfaces, swept paths and sphere meshes"],
+  [
+    "paths",
+    "SVG, polylines and parametric curves, measured positions, partial traces and morphing",
+  ],
+  ["svg-path", null],
+  [
+    "geometry",
+    "Parametric surfaces, measured ribbons, swept paths and sphere meshes",
+  ],
   ["stage", "WebGL2 materials, camera, lighting, reflection cards and shadows"],
   ["stage-shaders", null],
   ["light", "Linear-light glow, exposure, grain, saturation and vignetting"],

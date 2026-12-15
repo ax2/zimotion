@@ -15,6 +15,7 @@
 | 如何导入素材并让画面响应混音 | [素材与声音](15-MEDIA.md) · [全局时基](../adr/033-audio-timeline.md) |
 | 如何导入、导出和渲染字幕，按词驱动动画 | [字幕及排版](19-CAPTIONS.md) · [时序](../adr/040-caption-tracks.md) · [字形测量](../adr/041-text-layout.md) |
 | 如何控制形体、质感、灯光和动力学 | [视觉编程](16-VISUAL-TOOLS.md) · [运动与后期](../adr/035-visual-primitives.md) · [曲面与灯光](../adr/036-parametric-surfaces.md) |
+| 如何沿线运动、排字、展开立体带面并保持留白 | [路径和文字](23-PATHS.md) · [弧长](../adr/048-measured-paths.md) · [立体带面](../adr/049-path-typography-ribbons.md) · [主体留位](../adr/050-clearance-layout.md) |
 | 图片和视频怎样才算好 | [同题设计与评审卡](13-ART-DIRECTION.md) · [风格系统](04-VISUAL-SYSTEM.md) · [五类作品](05-SHOWCASE-BENCHMARKS.md) |
 | 如何实现与回归 | [技术设计](03-TDD.md) · [ADR](10-ADR-REGISTER.md) · [质量计划](11-QUALITY-TEST-PLAN.md) · [M0 实测](../M0.md) |
 | 怎么组织工作 | [路线图](07-ROADMAP.md) · [任务编号](08-TASKS.md) · [工程规范](../../AGENTS.md) · [创作提示](06-PROMPT-COOKBOOK.md) |

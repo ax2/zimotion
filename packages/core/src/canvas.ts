@@ -1,3 +1,4 @@
+import type { MeasuredPath } from "./paths.js";
 import { defineScene } from "./scene.js";
 import type { FrameContext } from "./clock.js";
 import { layout, validateRect } from "./layout.js";
@@ -265,9 +266,15 @@ export function measureTextBlock(
       throw new RangeError(
         "Text does not fit the specified bounds. Shorten it or enlarge the layout.",
       );
-    return style.wrap === "balanced"
-      ? (measure(best.size, true) ?? best)
-      : best;
+    const result =
+      style.wrap === "balanced" ? (measure(best.size, true) ?? best) : best;
+    c.font = font(result.size);
+    const ink = mergeInk(
+      result.lines.map((line) =>
+        inkBounds(line.x, line.y, 0, c.measureText(line.value)),
+      ),
+    );
+    return { ...result, ink };
   } finally {
     c.restore();
   }
@@ -396,4 +403,237 @@ export function paintCaptions(
   } finally {
     c.restore();
   }
+}
+
+export interface PathTextStyle
+  extends Pick<TextStyle, "min" | "max" | "family" | "weight" | "locale"> {
+  /** Arc fractions. Descending limits reverse both reading direction and the local normal. */
+  readonly from?: number;
+  readonly to?: number;
+  readonly align?: "start" | "center" | "end";
+  readonly orientation?: "tangent" | "upright";
+  /** Extra distance in pixels between adjacent groups. */
+  readonly tracking?: number;
+  /** Baseline offset along the reading direction's left normal, in canvas coordinates. */
+  readonly offset?: number;
+}
+export interface PathGlyph {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  readonly angle: number;
+  readonly advance: number;
+  /** Position in the original path's coordinate system. */
+  readonly fraction: number;
+  readonly ink: Rect;
+}
+export interface PathTextLayout {
+  readonly fits: boolean;
+  readonly size: number;
+  readonly font: string;
+  readonly width: number;
+  readonly available: number;
+  readonly glyphs: readonly PathGlyph[];
+  /** Axis-aligned envelope of the transformed ink, before the caller's canvas transform. */
+  readonly ink: Rect | null;
+}
+
+function pathFont(c: CanvasRenderingContext2D, font: string) {
+  c.textAlign = "center";
+  c.textBaseline = "alphabetic";
+  c.letterSpacing = "0px";
+  c.wordSpacing = "0px";
+  c.font = font;
+}
+
+function mergeInk(areas: readonly Rect[]): Rect | null {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const ink of areas) {
+    if (!ink.width || !ink.height) continue;
+    x0 = Math.min(x0, ink.x);
+    y0 = Math.min(y0, ink.y);
+    x1 = Math.max(x1, ink.x + ink.width);
+    y1 = Math.max(y1, ink.y + ink.height);
+  }
+  return Number.isFinite(x0)
+    ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+    : null;
+}
+
+function inkBounds(x: number, y: number, angle: number, m: TextMetrics): Rect {
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const dx of [-m.actualBoundingBoxLeft, m.actualBoundingBoxRight])
+    for (const dy of [-m.actualBoundingBoxAscent, m.actualBoundingBoxDescent]) {
+      const px = x + cos * dx - sin * dy,
+        py = y + sin * dx + cos * dy;
+      x0 = Math.min(x0, px);
+      x1 = Math.max(x1, px);
+      y0 = Math.min(y0, py);
+      y1 = Math.max(y1, py);
+    }
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/** Fit a single line by its advance. Pass an array to shape each group as a unit. */
+export function measurePathText(
+  c: CanvasRenderingContext2D,
+  text: string | readonly string[],
+  path: MeasuredPath,
+  style: PathTextStyle,
+): PathTextLayout {
+  const {
+    min,
+    max,
+    family,
+    weight = 500,
+    locale = "zh-Hans",
+    from = 0,
+    to = 1,
+    align = "center",
+    orientation = "tangent",
+    tracking = 0,
+    offset = 0,
+  } = style;
+  const span = Math.abs(to - from);
+  if (
+    ![from, to, tracking, offset].every(Number.isFinite) ||
+    span <= 0 ||
+    span > 1 + 1e-12 ||
+    (!path.closed && (Math.min(from, to) < 0 || Math.max(from, to) > 1)) ||
+    !Number.isSafeInteger(min) ||
+    !Number.isSafeInteger(max) ||
+    min < 1 ||
+    min > max ||
+    max > 8192 ||
+    typeof family !== "string" ||
+    !family.trim() ||
+    !["start", "center", "end"].includes(align) ||
+    !["tangent", "upright"].includes(orientation)
+  )
+    throw new RangeError("Invalid path text interval or typography");
+  if (
+    typeof text === "string"
+      ? text.length > 8192
+      : !Array.isArray(text) || text.length > 512
+  )
+    throw new RangeError(
+      "Expected a single line of up to 512 groups and 8192 characters",
+    );
+  const groups: string[] =
+    typeof text === "string"
+      ? Array.from(
+          new Intl.Segmenter(locale, { granularity: "grapheme" }).segment(text),
+          (s) => s.segment,
+        )
+      : [...text];
+  if (
+    !groups.length ||
+    groups.length > 512 ||
+    groups.some(
+      (g) => typeof g !== "string" || !g || /[\r\n\u2028\u2029]/u.test(g),
+    ) ||
+    groups.reduce((n, g) => n + g.length, 0) > 8192
+  )
+    throw new RangeError(
+      "Expected a single line of up to 512 nonempty groups and 8192 characters",
+    );
+  const available = path.length * span;
+  const sign = to > from ? 1 : -1;
+  const makeFont = (size: number) => weight + " " + size + "px " + family;
+  if (typeof CSS !== "undefined" && !CSS.supports("font", makeFont(min)))
+    throw new RangeError("Invalid path text font");
+  c.save();
+  try {
+    function measure(size: number) {
+      const font = makeFont(size);
+      pathFont(c, font);
+      const metrics = groups.map((g) => c.measureText(g));
+      const width =
+        metrics.reduce((w, m) => w + m.width, 0) +
+        (groups.length - 1) * tracking;
+      if (!Number.isFinite(width))
+        throw new RangeError("Path text advance is not finite");
+      return { font, size, width, metrics };
+    }
+    let selected = measure(min);
+    let lo = min + 1,
+      hi = max;
+    while (lo <= hi) {
+      const n = Math.floor((lo + hi) / 2);
+      const trial = measure(n);
+      if (trial.width <= available) {
+        selected = trial;
+        lo = n + 1;
+      } else hi = n - 1;
+    }
+    const { font, size, width, metrics } = selected;
+    if (metrics.some((m, i) => i + 1 < groups.length && m.width + tracking < 0))
+      throw new RangeError("Negative tracking moves a group backwards");
+    const base = { size, font, width, available };
+    if (width > available)
+      return { ...base, fits: false, glyphs: [], ink: null };
+    let cursor =
+      (available - width) * (align === "start" ? 0 : align === "end" ? 1 : 0.5);
+    const glyphs = groups.map((value, i) => {
+      const m = metrics[i]!;
+      const fraction = from + (sign * (cursor + m.width / 2)) / path.length;
+      const p = path.at(fraction, Math.min(m.width, path.length));
+      const x = p.x + sign * offset * p.normal[0],
+        y = p.y + sign * offset * p.normal[1];
+      const angle =
+        orientation === "upright"
+          ? 0
+          : Math.atan2(sign * p.tangent[1], sign * p.tangent[0]);
+      const ink = inkBounds(x, y, angle, m);
+      cursor += m.width + tracking;
+      return { text: value, x, y, angle, advance: m.width, fraction, ink };
+    });
+    return {
+      ...base,
+      fits: true,
+      glyphs,
+      ink: mergeInk(glyphs.map((g) => g.ink)),
+    };
+  } finally {
+    c.restore();
+  }
+}
+
+/** Draw with the current fill and transform. Reject overflow before painting. */
+export function paintPathText(
+  c: CanvasRenderingContext2D,
+  text: string | readonly string[],
+  path: MeasuredPath,
+  style: PathTextStyle,
+): PathTextLayout {
+  const layout = measurePathText(c, text, path, style);
+  if (!layout.fits)
+    throw new RangeError(
+      "Text does not fit the available path length at the minimum font size",
+    );
+  c.save();
+  try {
+    pathFont(c, layout.font);
+    for (const glyph of layout.glyphs) {
+      c.save();
+      try {
+        c.translate(glyph.x, glyph.y);
+        c.rotate(glyph.angle);
+        c.fillText(glyph.text, 0, 0);
+      } finally {
+        c.restore();
+      }
+    }
+  } finally {
+    c.restore();
+  }
+  return layout;
 }
