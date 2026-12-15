@@ -28,3 +28,7 @@
 ## 2026-12-15 接口合并
 
 保留已发布的 `scripts/mcp.mjs <工作目录>`、工作区内绝对路径和 `zimotion_jobs` 的目录参数。新增 `zimotion_cover`，与 snapshot 共用 4 MiB 内嵌 PNG 上限。build 的 plan 也可传入符合 [Creative v1](../../packages/application/src/creative-v1.schema.json) 的对象。读取 JSON 文件和直接传入对象均经应用层校验。edit 继续以落盘方案为输入。客户端可直接调用 edit、review 和 quality，见 ADR-023 至 027。新增测试覆盖两种协议下的跨进程交接，服务端保留官方 SDK 版本协商。
+
+### 2026-12-15 · 工作区根目录的两种路径
+
+macOS 常把用户临时目录 `/var/…` 解析为 `/private/var/…`。[字幕版本的 macOS 测试](https://github.com/ax2/zimotion/actions/runs/49463888693/job/152267433448) 发现客户端传回原始绝对路径时会误报越界。服务器启动时记录明确指定的绝对根和解析后的真实根，接收二者下的绝对路径与原有相对路径。将相对部分逐段接到已固定的真实根下检查，未创建的目标同样处理。工具参数不能借此指定额外别名，也不能跟随根内的链接或目录联接。保留不同平台都能运行的别名和嵌套联接回归测试。输入结构及错误码不变。

@@ -142,8 +142,15 @@ function inputSchema(operation) {
   });
 }
 
-function workspacePath(root, value) {
-  const local = relative(root, resolve(root, value));
+function outside(local) {
+  return isAbsolute(local) || local === ".." || local.startsWith(".." + sep);
+}
+function workspacePath({ root, configured }, value) {
+  // macOS may supply /var/... for a root pinned at /private/var/....
+  // Map only the spelling supplied at startup back to that same root. Never
+  // resolve arbitrary aliases from tool input or follow links below the root.
+  let local = relative(root, resolve(root, value));
+  if (outside(local) && isAbsolute(value)) local = relative(configured, value);
   const invalid = () =>
     new AuthoringError(
       "WORKSPACE_PATH",
@@ -151,13 +158,7 @@ function workspacePath(root, value) {
       "Path is outside the workspace or uses an unsupported link or filename.",
       "Choose a path inside the configured workspace without symlinks or junctions.",
     );
-  if (
-    isAbsolute(local) ||
-    local === ".." ||
-    local.startsWith(".." + sep) ||
-    value.includes("\0")
-  )
-    throw invalid();
+  if (outside(local) || value.includes("\0")) throw invalid();
   // Also check existing parents of outputs that have not been created yet.
   let path = root;
   for (const segment of local.split(sep)) {
@@ -182,7 +183,7 @@ function response(data, isError = false) {
   };
 }
 
-async function call(root, operation, args) {
+async function call(workspace, operation, args) {
   const values = { ...args };
   try {
     for (const key of [
@@ -210,7 +211,7 @@ async function call(root, operation, args) {
       )
         continue;
       if (Object.hasOwn(values, key))
-        values[key] = workspacePath(root, values[key]);
+        values[key] = workspacePath(workspace, values[key]);
     }
     const data = await executeAuthoring(operation, values, { mixSeconds: 60 });
     const result = response(data);
@@ -242,12 +243,12 @@ async function call(root, operation, args) {
     const location =
       values.project ??
       values.directory ??
-      (typeof values.plan === "string" ? values.plan : root);
+      (typeof values.plan === "string" ? values.plan : workspace.root);
     return response(diagnostic(operation, error, location), true);
   }
 }
 
-function server(root) {
+function server(workspace) {
   const mcp = new McpServer(
     { name: "zimotion", version: metadata.version },
     {
@@ -272,7 +273,7 @@ function server(root) {
           openWorldHint: false,
         },
       },
-      (args) => call(root, operation, args),
+      (args) => call(workspace, operation, args),
     );
   }
   return mcp;
@@ -288,8 +289,9 @@ try {
     throw new Error(
       "Usage: node scripts/mcp.mjs <existing-workspace-directory>",
     );
-  const root = realpathSync(workspace);
-  serveStdio(() => server(root), {
+  const configured = resolve(workspace);
+  const root = realpathSync(configured);
+  serveStdio(() => server({ root, configured }), {
     onerror: (error) => console.error(error.message),
   });
 } catch (error) {

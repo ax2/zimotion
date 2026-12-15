@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  realpath,
   rm,
   symlink,
   writeFile,
@@ -236,4 +237,53 @@ test("MCP builds the same editable v2 sources and diagnoses failed handoffs", as
     assert.deepEqual(await readFile(join(project, name)), bytes);
     assert.deepEqual(await readFile(join(copy.directory, name)), bytes);
   }
+});
+test("MCP accepts the configured and canonical workspace paths, while other aliases and nested junctions stay blocked", async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), "zimotion-alias-"));
+  const actual = join(temp, "physical"),
+    configured = join(temp, "configured"),
+    other = join(temp, "other");
+  await mkdir(actual);
+  await symlink(actual, configured, "junction");
+  await symlink(actual, other, "junction");
+  await symlink(temp, join(actual, "escape"), "junction");
+  const root = await realpath(actual);
+  const client = await connect(configured);
+  t.after(async () => {
+    await client.close();
+    await rm(temp, { recursive: true, force: true });
+  });
+  await client.run("init", {
+    directory: join(configured, "book.zim"),
+    template: "program",
+  });
+  const { baseSha256 } = await client.run("source", {
+    project: join(root, "book.zim"),
+  });
+  assert.equal(
+    (await client.run("source", { project: join(configured, "book.zim") }))
+      .baseSha256,
+    baseSha256,
+  );
+  assert.equal(
+    (await client.run("source", { project: "book.zim" })).baseSha256,
+    baseSha256,
+  );
+  for (const value of [
+    join(other, "book.zim"),
+    join(temp, "outside"),
+    join(root, "escape", "trap"),
+    join(configured, "escape", "trap"),
+    "../outside",
+    "escape/trap",
+  ]) {
+    const result = await client.call("init", { directory: value });
+    assert.ok(result.isError);
+    assert.equal(result.structuredContent.code, "WORKSPACE_PATH");
+  }
+  assert.deepEqual((await readdir(temp)).sort(), [
+    "configured",
+    "other",
+    "physical",
+  ]);
 });
