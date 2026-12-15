@@ -170,3 +170,8 @@ M2 的本地 stdio 工具复用作者服务和作业目录，支持外部 Agent 
 - [051 · 图层控制](../adr/051-layer-composition.md)定义局部时基、变换、揭示与清单声明。
 - [052 · 隔离合成](../adr/052-isolated-compositor.md)规定混合边界、缓冲预算与文字诊断。
 - [053 · 抽样覆盖](../adr/053-composite-coverage.md)规定过渡检查的预算与报告。
+
+## ADR-054–055 · 单镜头转场编辑
+
+- [054 · 入口转场](../adr/054-shot-transitions.md)规定可用余量、源定帧、临时层时基和恢复点。
+- [055 · 修改和回读](../adr/055-transition-edit.md)规定来源锁定、旧工程迁移、退回硬切与复查区间。

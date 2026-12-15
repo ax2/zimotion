@@ -1,4 +1,9 @@
 import {
+  parseShotTransition,
+  planShotTransitions,
+  type ShotTransition,
+} from "./shot-transition.js";
+import {
   compileComposite,
   type LayerComposite,
   type CompositeFrame,
@@ -26,10 +31,13 @@ import type { ProjectDimensions, SceneSource } from "./project-fields.js";
 import { createTimeline } from "./timeline.js";
 import type { FrameRange } from "./timeline.js";
 
-export interface Shot extends FrameRange {
+interface Placement extends FrameRange {
   readonly id: string;
   readonly scene: string;
   readonly sourceStartFrame: number;
+}
+export interface Shot extends Placement {
+  readonly transition?: ShotTransition;
 }
 export interface Clip {
   readonly left: number;
@@ -37,7 +45,8 @@ export interface Clip {
   readonly right: number;
   readonly bottom: number;
 }
-export interface Layer extends Shot {
+export interface Layer extends Placement {
+  readonly playback?: "hold";
   readonly clip?: Clip;
   readonly composite?: LayerComposite;
 }
@@ -108,12 +117,12 @@ function placement(
   path: string,
   duration: number,
   layer: boolean,
-): Layer {
+): Layer & Shot {
   const input = objectWithKeys(
     value,
     path,
     ["id", "scene", "startFrame", "endFrame", "sourceStartFrame"],
-    layer ? ["clip", "composite"] : [],
+    layer ? ["clip", "composite", "playback"] : ["transition"],
   );
   const id = identifier(input.id, path + ".id"),
     scene = identifier(input.scene, path + ".scene");
@@ -126,9 +135,20 @@ function placement(
   );
   if (startFrame >= endFrame || endFrame > duration)
     throw new RangeError(path + " " + id + " exceeds the parent frame range");
+  if (Object.hasOwn(input, "playback") && input.playback !== "hold")
+    throw new TypeError(path + ".playback must be hold");
   return Object.freeze({
     id,
     scene,
+    ...(input.playback === "hold" && { playback: "hold" as const }),
+    ...(Object.hasOwn(input, "transition")
+      ? {
+          transition: parseShotTransition(
+            input.transition,
+            path + ".transition",
+          ),
+        }
+      : {}),
     startFrame,
     endFrame,
     sourceStartFrame,
@@ -202,7 +222,7 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
     placement(item, path, dimensions.durationFrames, false),
   );
   const byId = new Map(scenes.map((scene) => [scene.id, scene]));
-  function target(ref: Shot, parent: string) {
+  function target(ref: Layer, parent: string) {
     const scene = byId.get(ref.scene);
     if (!scene)
       throw new TypeError(
@@ -210,7 +230,8 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
       );
     if (
       ref.sourceStartFrame >
-      scene.durationFrames - (ref.endFrame - ref.startFrame)
+      scene.durationFrames -
+        (ref.playback === "hold" ? 1 : ref.endFrame - ref.startFrame)
     )
       throw new RangeError(
         parent + "/" + ref.id + " exceeds source duration of " + scene.id,
@@ -252,6 +273,13 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
     return depth;
   }
   for (const scene of scenes) visit(scene);
+  for (const shot of shots)
+    if (shot.transition && visit(byId.get(shot.scene)!) >= 8)
+      throw new RangeError(
+        "At most 8 isolated composite layers including transition for " +
+          shot.id,
+      );
+  planShotTransitions({ scenes, shots });
   const captions = Object.hasOwn(input, "captions")
     ? parseCaptionTracks(input.captions, dimensions.durationFrames)
     : undefined;
@@ -331,7 +359,12 @@ export interface ActiveLayer {
 export function layeredTimeline(project: ProjectV2) {
   const timeline = createTimeline(project.shots, project.durationFrames);
   const output = selectedOutput(project);
+  const plans = planShotTransitions(project);
   const composites = new Map<Layer, ReturnType<typeof compileComposite>>();
+  for (const { layers } of plans.values())
+    for (const layer of layers)
+      if (layer.composite)
+        composites.set(layer, compileComposite(layer.composite));
   for (const scene of project.scenes)
     if (scene.kind === "group")
       for (const layer of scene.layers)
@@ -345,19 +378,22 @@ export function layeredTimeline(project: ProjectV2) {
     ]),
   );
   return {
+    hasComposites: composites.size > 0,
     seek(frame: number) {
       const shot = timeline.at(frame)[0]!;
       const layers: ActiveLayer[] = [];
       const captions = project.captions && captionsAt(project.captions, frame);
       function expand(
-        ref: Shot,
+        ref: Layer,
         parentFrame: number,
         path: string,
         clip: Clip,
         stack: readonly CompositeStep[] = [],
       ) {
         const scene = scenes.get(ref.scene)!;
-        const local = parentFrame - ref.startFrame + ref.sourceStartFrame;
+        const local =
+          ref.sourceStartFrame +
+          (ref.playback === "hold" ? 0 : parentFrame - ref.startFrame);
         if (scene.kind !== "group") {
           layers.push({
             scene,
@@ -373,7 +409,16 @@ export function layeredTimeline(project: ProjectV2) {
           });
           return;
         }
-        for (const layer of scene.layers) {
+        group(scene.layers, local, path, clip, stack);
+      }
+      function group(
+        children: readonly Layer[],
+        local: number,
+        path: string,
+        clip: Clip,
+        stack: readonly CompositeStep[],
+      ) {
+        for (const layer of children) {
           if (local < layer.startFrame || local >= layer.endFrame) continue;
           const crop = layer.clip;
           const bounds = crop
@@ -404,8 +449,16 @@ export function layeredTimeline(project: ProjectV2) {
           ]);
         }
       }
-      expand(shot, frame, shot.id, extent);
-      return { shot, layers, ...(captions && { captions }) };
+      const plan = plans.get(shot.id);
+      if (plan && frame < plan.summary.completeFrame)
+        group(plan.layers, frame - shot.startFrame, plan.path, extent, []);
+      else expand(shot, frame, shot.id, extent);
+      return {
+        shot,
+        layers,
+        ...(plan && { transition: plan.summary }),
+        ...(captions && { captions }),
+      };
     },
   };
 }

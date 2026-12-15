@@ -1,6 +1,7 @@
 export * from "./animation.js";
 export * from "./motion.js";
 export * from "./composite.js";
+export { planShotTransitions, type ShotTransition } from "./shot-transition.js";
 export * from "./assets.js";
 export * from "./clock.js";
 export { selectProgramOutput } from "./layered-project.js";

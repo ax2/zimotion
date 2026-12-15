@@ -1,3 +1,5 @@
+import { planShotTransitions } from "../../core/src/shot-transition.js";
+import type { Layer } from "../../core/src/layered-project.js";
 import type { Project } from "../../core/src/project.js";
 import type { LayerComposite } from "../../core/src/composite.js";
 import { compileMotion, type MotionClip } from "../../core/src/motion.js";
@@ -12,11 +14,13 @@ function landmarks(project: Project) {
   const result = () => ({ spans, centers, edges, truncated });
   if (
     project.schemaVersion !== 2 ||
-    !project.scenes.some(
-      (s) => s.kind === "group" && s.layers.some((l) => l.composite),
-    )
+    (!project.shots.some((shot) => shot.transition) &&
+      !project.scenes.some(
+        (s) => s.kind === "group" && s.layers.some((l) => l.composite),
+      ))
   )
     return result();
+  const plans = planShotTransitions(project);
   const scenes = new Map(project.scenes.map((s) => [s.id, s]));
   // Only the motion compiler defines clip duration. Never expand an entire
   // repeated track to discover its final frame.
@@ -124,19 +128,26 @@ function landmarks(project: Project) {
     }
   }
   function expand(
-    id: string,
+    source: string | readonly Layer[],
     offset: number,
     start: number,
     end: number,
     path: string,
+    fixed?: number,
   ) {
-    const scene = scenes.get(id)!;
-    if (scene.kind !== "group") return;
-    for (const layer of scene.layers) {
+    const scene = typeof source === "string" ? scenes.get(source)! : undefined;
+    if (scene && scene.kind !== "group") return;
+    const children = typeof source === "string" ? scene!.layers : source;
+    for (const layer of children) {
       if (!charge()) break;
+      if (
+        fixed !== undefined &&
+        (fixed < layer.startFrame || fixed >= layer.endFrame)
+      )
+        continue;
       const origin = offset + layer.startFrame;
-      const a = Math.max(origin, start),
-        b = Math.min(end, offset + layer.endFrame);
+      const a = fixed === undefined ? Math.max(origin, start) : start,
+        b = fixed === undefined ? Math.min(end, offset + layer.endFrame) : end;
       if (a >= b) continue;
       const child = path + "/" + layer.id;
       if (layer.composite) {
@@ -146,17 +157,39 @@ function landmarks(project: Project) {
         edges.add(b - 1);
         if (a > 0) edges.add(a - 1);
         if (b < project.durationFrames) edges.add(b);
-        scan(layer.composite, origin, a, b);
+        if (fixed === undefined) scan(layer.composite, origin, a, b);
       }
-      expand(layer.scene, origin - layer.sourceStartFrame, a, b, child);
+      const frozen =
+        layer.playback === "hold"
+          ? layer.sourceStartFrame
+          : fixed !== undefined
+            ? layer.sourceStartFrame + (fixed - layer.startFrame)
+            : undefined;
+      expand(
+        layer.scene,
+        frozen === undefined ? origin - layer.sourceStartFrame : 0,
+        a,
+        b,
+        child,
+        frozen,
+      );
     }
   }
   for (const shot of project.shots) {
     if (!charge()) break;
+    const plan = plans.get(shot.id);
+    if (plan)
+      expand(
+        plan.layers,
+        shot.startFrame,
+        shot.startFrame,
+        plan.summary.completeFrame,
+        plan.path,
+      );
     expand(
       shot.scene,
       shot.startFrame - shot.sourceStartFrame,
-      shot.startFrame,
+      plan?.summary.completeFrame ?? shot.startFrame,
       shot.endFrame,
       shot.id,
     );

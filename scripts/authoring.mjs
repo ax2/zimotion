@@ -17,6 +17,7 @@ import {
   openProgram,
   readProgramSource,
   reviseProgram,
+  setShotTransition,
   readSourceRevision,
   activeOutput,
   produceProject,
@@ -158,6 +159,10 @@ export async function executeAuthoring(operation, v, limits = {}) {
       return compareProgramSources(v.project, v.revision, v.output);
     case "source":
       return readProgramSource(v.project, v.file);
+    case "transition": {
+      const { project, destination, ...edit } = v;
+      return setShotTransition(project, destination, edit);
+    }
     case "revise":
       return reviseProgram(
         v.project,

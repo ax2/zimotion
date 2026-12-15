@@ -97,6 +97,8 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 给已有 TS、HTML 或组加转场时，读 `docs/design/24-COMPOSITING.md`。`node $zi sdk --module composite` 给出声明。图层效果按父场景内的局部时间运行。先 `inspect` 对齐图层、源入点和音频，再 `quality --verify-seek` 看中间帧、时间覆盖、转场中被遮住的字与边缘漏底。对比改稿时保留前后两版的抽样记录。
 
+改相邻镜头时先读 `docs/design/25-TRANSITIONS.md`，用 `source` 确认目标是后一个镜头。`node $zi transition original.zim revised.zim --shot rings --kind wipe --frames 13 --feather 0.16` 中请替换实际路径、镜头 ID 和帧数，附 `--base-sha256` 锁定原稿。查看 `transition.tail`、`changedRange` 和 `reviewFrames`。上一镜头素材不足，默认定住最后一个源帧。用 `review` 复查中间帧与两侧切点。退回硬切用 `--kind cut`，去掉所有动画参数。
+
 ## 用户素材和声音
 
 用 `node $zi asset <工程> <本地文件> <新工程> --id <ID> --source <实际来源> --license <实际许可>` 导入已获授权的图片、字体、数据或录音。需要时用 `--license-file` 带上许可正文。MP3、FLAC 和其他采样率 WAV 可以显式使用 `--convert`。MCP 对应 `zimotion_asset`。从新工程再读一次 `source`，根据 `asset.path` 在程序中加载。不要猜测素材权属。

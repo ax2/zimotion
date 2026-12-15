@@ -66,6 +66,7 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
       "sdk",
       "snapshot",
       "source",
+      "transition",
       "video_import",
       "video_info",
     ].map((name) => "zimotion_" + name),

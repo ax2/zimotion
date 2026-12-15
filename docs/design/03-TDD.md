@@ -239,6 +239,8 @@ CLI 支持非交互、JSON 输出、退出码、进度、取消和恢复。
 
 [v2 图层控制](../adr/051-layer-composition.md)沿用运动片段，用外层局部帧采样。对存在效果的组，[合成器](../adr/052-isolated-compositor.md)在透明缓冲内绘制子树，再对整组应用变换、局部遮罩和混合。图层文字边界经过同一变换栈。Review 和 Quality 按[关键帧与可见区间](../adr/053-composite-coverage.md)补充镜头抽样，同时记录没采到的时间段。
 
+[Shot 的可选转场](../adr/054-shot-transitions.md)会在当前镜头入口编译为临时图层，复用同一合成栈和采样机制。尾帧不足时可以定住前镜头的源时钟。全局声音和字幕继续按工程时间推进。CLI 和 MCP 通过 [setShotTransition](../adr/055-transition-edit.md) 写入同样的清单字节，返回受影响范围和复查帧号。
+
 MCP 长任务采用 job ID、状态查询、报告和产物获取。Skills 渐进式加载 API、Recipes、Style Guides、Examples 和 Troubleshooting。
 
 ## 13. 插件安全

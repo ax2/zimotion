@@ -49,6 +49,14 @@ function fieldValue(key, field, value) {
       throw argumentError(key + " requires a non-negative safe integer");
     value = Number(value);
   }
+  if (field.type === "number") {
+    if (
+      !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/u.test(value) ||
+      !Number.isFinite(Number(value))
+    )
+      throw argumentError(key + " requires a finite decimal number");
+    value = Number(value);
+  }
   if (field.enum && !field.enum.includes(value))
     throw argumentError(
       "Expected " + key + " to be one of " + field.enum.join(", "),

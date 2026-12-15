@@ -842,6 +842,109 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "x-positionals": ["project", "destination"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "transition"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shot": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$",
+          "description": "Incoming shot ID. The first shot cannot have a transition."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["cut", "fade", "zoom", "slide", "wipe", "iris", "clock"],
+          "description": "Use cut alone to remove an effect. All other kinds require frames."
+        },
+        "frames": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 9007199254740991,
+          "description": "Total length including first fully incoming frame, at most this shot's duration."
+        },
+        "easing": {
+          "type": "string",
+          "enum": ["linear", "ease-in", "ease-out", "ease-in-out"]
+        },
+        "angle": {
+          "type": "number",
+          "minimum": -1000000,
+          "maximum": 1000000,
+          "description": "Clockwise radians, only for wipe, slide and clock."
+        },
+        "feather": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Relative softness, only for wipe and iris."
+        },
+        "tail": {
+          "type": "string",
+          "enum": ["auto", "hold", "continue"],
+          "description": "Auto continues the outgoing source if there are enough spare frames. Otherwise hold its last local frame."
+        },
+        "baseSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "base-sha256"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "project",
+        "destination",
+        "shot",
+        "kind"
+      ],
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "cut"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": ["frames"]
+            },
+            {
+              "required": ["easing"]
+            },
+            {
+              "required": ["angle"]
+            },
+            {
+              "required": ["feather"]
+            },
+            {
+              "required": ["tail"]
+            }
+          ]
+        }
+      },
+      "else": {
+        "required": ["frames"]
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "x-positionals": ["project", "revision", "output"],
       "properties": {
         "schemaVersion": {

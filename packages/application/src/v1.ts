@@ -121,3 +121,7 @@ export {
   readCreativeJson,
 } from "./creative-build.js";
 export { createOpenAIPlanningProvider } from "./openai-planning.js";
+export {
+  setShotTransition,
+  type ShotTransitionEdit,
+} from "./transition-edit.js";

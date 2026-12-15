@@ -320,11 +320,7 @@ async function renderer(
   const overlays =
     project.schemaVersion === 2 &&
     Boolean(project.captions?.some((track) => track.mode === "overlay"));
-  const effects =
-    project.schemaVersion === 2 &&
-    project.scenes.some(
-      (s) => s.kind === "group" && s.layers.some((l) => l.composite),
-    );
+  const effects = timeline.hasComposites;
   const browser = shared ?? (await openBrowser(options));
   const active = new Map<string, ScenePage>();
   let compositor: Page | undefined;

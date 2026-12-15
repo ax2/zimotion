@@ -35,10 +35,11 @@ function describe(
   timeline: ReturnType<typeof createLayerTimeline>,
   frame: number,
 ) {
-  const { shot, layers, captions } = timeline.seek(frame);
+  const { shot, layers, captions, transition } = timeline.seek(frame);
   return {
     frame,
     shot: shot.id,
+    ...(transition && { transition }),
     ...(captions && { captions }),
     layers: layers.map(({ path, scene, context, clip, stack }) => ({
       path,

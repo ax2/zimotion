@@ -467,6 +467,9 @@
         },
         "sourceStartFrame": {
           "$ref": "#/$defs/frame"
+        },
+        "transition": {
+          "$ref": "#/$defs/shotTransition"
         }
       }
     },
@@ -511,6 +514,9 @@
         },
         "composite": {
           "$ref": "#/$defs/composite"
+        },
+        "playback": {
+          "const": "hold"
         }
       }
     },
@@ -821,6 +827,63 @@
           "$ref": "#/$defs/reveal"
         }
       }
+    },
+    "shotTransition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "frames"],
+      "properties": {
+        "kind": {
+          "enum": ["fade", "slide", "zoom", "wipe", "iris", "clock"]
+        },
+        "frames": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 9007199254740991
+        },
+        "easing": {
+          "enum": ["linear", "ease-in", "ease-out", "ease-in-out"]
+        },
+        "angle": {
+          "type": "number",
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        "feather": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "tail": {
+          "enum": ["auto", "hold", "continue"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["angle"]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "enum": ["wipe", "slide", "clock"]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["feather"]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "enum": ["wipe", "iris"]
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "dependentRequired": {

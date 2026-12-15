@@ -38,6 +38,8 @@ const tools = {
   diff: "Compare two projects' active source bytes and write an inert offline HTML code comparison. No scenes are executed. Review changed code and any digest-only entries before running the revision.",
   source:
     "Inspect a program and read one active authored file, without rendering. File is project-relative. Use the returned baseSha256 for revise.",
+  transition:
+    "Set or replace the incoming shot transition in a new project. Choose an effect plus frames, or cut alone to remove it. Duration, audio and captions stay in place. Review the returned frames before rendering.",
   revise:
     "Compile whole-file TS or HTML changes into a new project without running them. Pass changes as a v1 object or a workspace path. Inspect code before any render.",
   create:
@@ -143,7 +145,7 @@ function inputSchema(operation) {
         },
       ],
     };
-  if (properties.frames)
+  if (properties.frames?.type === "array")
     properties.frames = { ...properties.frames, maxItems: 24 };
   if (operation === "build") {
     const {
