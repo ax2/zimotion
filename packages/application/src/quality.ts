@@ -1,3 +1,5 @@
+import { compositeReviewFrames } from "./composite-review.js";
+import { outsideClip } from "../../browser/src/composite-text.js";
 import { captionCoverage, captionReviewFrames } from "./caption-review.js";
 import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
@@ -60,6 +62,7 @@ function blankSignal(metrics: ReturnType<typeof measure>) {
 
 type TextCode =
   | "text_clipped"
+  | "text_revealing"
   | "text_unsafe"
   | "text_small"
   | "text_scan_limit";
@@ -111,8 +114,13 @@ export async function checkVisualQuality(
 ) {
   const snapshot = openProgram(directory, options);
   const model = reviewLayout(snapshot);
-  const frames = captionReviewFrames(
+  const defaults = captionReviewFrames(
     reviewFrames(model.shots, extraFrames, model.selected),
+    model.selected?.kind === "image",
+    snapshot.project,
+  );
+  const { frames, coverage } = compositeReviewFrames(
+    defaults,
     model.selected?.kind === "image",
     snapshot.project,
   );
@@ -157,12 +165,13 @@ export async function checkVisualQuality(
       if (example) warnings.push({ shot, frame, layer, code, example });
     };
     const clipped = (line: TextBounds) =>
-      line.left < line.clip.left - 0.5 ||
-      line.right > line.clip.right + 0.5 ||
-      line.top < line.clip.top - 0.5 ||
-      line.bottom > line.clip.bottom + 0.5;
+      line.clipped || outsideClip(line, line.clip);
     const inset = thresholds.safeInset;
     warn("text_clipped", lines.find(clipped));
+    warn(
+      "text_revealing",
+      lines.find((line) => line.revealing),
+    );
     warn(
       "text_unsafe",
       lines.find(
@@ -263,6 +272,7 @@ export async function checkVisualQuality(
       schemaVersion: 1 as const,
       frames,
       chromium: preview.chromium,
+      ...(coverage && { composites: coverage[0]! }),
       ...(captions.length > 0 && { captions }),
       warnings,
       ...(reverseFrames && {

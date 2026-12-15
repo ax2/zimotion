@@ -1,4 +1,5 @@
-import { openCompositor, type CaptionWindow } from "./compositor.js";
+import { openCompositor, drawLayers, type LayerImage } from "./compositor.js";
+import { compositedText } from "./composite-text.js";
 import { mixerFor } from "./audio.js";
 import { chromium } from "playwright";
 import type { Browser, BrowserContext, Page } from "playwright";
@@ -226,46 +227,11 @@ async function composite(
   page: Page,
   width: number,
   height: number,
-  layers: { png: string; clip: Clip }[],
+  layers: LayerImage[],
   captions: { text: string }[],
 ) {
   const { png, lines } = await withFrameTimeout(
-    page.evaluate(
-      async ({ width, height, layers, captions }) => {
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d")!;
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, width, height);
-        for (const { png, clip } of layers) {
-          const image = new Image();
-          image.src = "data:image/png;base64," + png;
-          await image.decode();
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(
-            clip.left * width,
-            clip.top * height,
-            (clip.right - clip.left) * width,
-            (clip.bottom - clip.top) * height,
-          );
-          ctx.clip();
-          ctx.drawImage(image, 0, 0);
-          ctx.restore();
-        }
-        const lines = captions.length
-          ? (window as CaptionWindow).paintCaptions!(ctx, captions)
-          : [];
-        return {
-          png: canvas
-            .toDataURL("image/png")
-            .slice("data:image/png;base64,".length),
-          lines,
-        };
-      },
-      { width, height, layers, captions },
-    ),
+    page.evaluate(drawLayers, { width, height, layers, captions }),
   );
   return { png: Buffer.from(png, "base64"), lines };
 }
@@ -354,6 +320,11 @@ async function renderer(
   const overlays =
     project.schemaVersion === 2 &&
     Boolean(project.captions?.some((track) => track.mode === "overlay"));
+  const effects =
+    project.schemaVersion === 2 &&
+    project.scenes.some(
+      (s) => s.kind === "group" && s.layers.some((l) => l.composite),
+    );
   const browser = shared ?? (await openBrowser(options));
   const active = new Map<string, ScenePage>();
   let compositor: Page | undefined;
@@ -410,6 +381,7 @@ async function renderer(
         // background. This also preserves v1 PNG bytes after manifest migration.
         const clip = layers.length === 1 ? layers[0]?.clip : undefined;
         const direct =
+          !layers[0]?.stack &&
           clip?.left === 0 &&
           clip.top === 0 &&
           clip.right === 1 &&
@@ -421,8 +393,8 @@ async function renderer(
             await closeScene(scenePage);
           }
         }
-        const buffers: { png: string; clip: Clip }[] = [];
-        for (const { path, scene, context, clip } of layers) {
+        const buffers: LayerImage[] = [];
+        for (const { path, scene, context, clip, stack } of layers) {
           try {
             let scenePage = active.get(path);
             if (!scenePage) {
@@ -440,12 +412,16 @@ async function renderer(
                 scenePage.page.evaluate(measureTextBounds, clip),
               );
               observeText(frame, path, {
-                lines: [...text.lines, ...canvas.lines],
+                lines: compositedText([...text.lines, ...canvas.lines], stack),
                 truncated: text.truncated || canvas.truncated,
               });
             }
             if (direct && !titles.length) return png;
-            buffers.push({ png: png.toString("base64"), clip });
+            buffers.push({
+              png: png.toString("base64"),
+              clip,
+              ...(stack && { stack }),
+            });
           } catch (error) {
             throw new Error(
               "Layer " +
@@ -460,7 +436,7 @@ async function renderer(
             );
           }
         }
-        compositor ??= await openCompositor(browser, overlays);
+        compositor ??= await openCompositor(browser, overlays, effects);
         const result = await composite(
           compositor,
           project.width,

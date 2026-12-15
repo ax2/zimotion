@@ -34,6 +34,10 @@ const catalog = new Map<string, string | null>([
     "video",
     "Read verified local video frames by ordinal or timestamp, with rational playback, reverse, hold and looping",
   ],
+  [
+    "composite",
+    "Animated layer transforms, blend modes, fades, slides, zooms, feathered wipes, irises and clocks",
+  ],
   ["animation", "Keyframes with easing"],
   [
     "clock",

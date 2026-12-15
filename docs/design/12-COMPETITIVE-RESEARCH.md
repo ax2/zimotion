@@ -61,3 +61,9 @@ Remotion 现有[编程 Agent 入门](https://www.remotion.dev/docs/agents/)、[A
 ## 矢量形体与动态排版
 
 [Remotion Paths](https://www.remotion.dev/docs/paths)集中提供轮廓测量、截段、切线、插值等工具。浏览器的 [SVG textPath](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Element/textPath)能将文字沿现有路径放置。ZiMotion 以同一条路径服务纯函数、Canvas 和实体建模，方便作者将图形的变化和字、饰线、镜头的动作对齐。通用路径 API 并不会自动得到好的构图。多画幅需要在实际文字和可用面积间做取舍。把字形外包框交给主体留位求解器，比仅检查是否越出屏幕更贴近有标题和主图的交付。复杂连写、自交、非矩形避让和空间精度仍须复核。[使用与证据](23-PATHS.md)
+
+## 转场与审片
+
+[Remotion TransitionSeries](https://www.remotion.dev/docs/transitions/transitionseries) 的 Transition 让相邻片段重叠，缩短总体时间。Overlay 可以叠在切点上，保持时间线。对照带配音和字幕的编辑任务，我们优先让作者直接指定哪个时间窗允许重叠，保留全局时间，减少逐条校正字幕的工作量。代价是作者需明确提供两侧的来源和可用帧。工作流还应能提示上一镜头可供延长的帧数不足。
+
+[W3C Compositing and Blending](https://www.w3.org/TR/compositing-1/) 区分隔离组与背景参与合成的情形，[Canvas 混合操作](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/globalCompositeOperation)提供可复用的底层运算。验收时使用重叠物体检查整组透明度，只看一层无法发现组内重叠变暗的问题。对运动设计还要看中间帧。平移与线性揭示叠加时，边缘可能露出旧场景，两组文字也可能发生碰撞。[实现、例子和限制](24-COMPOSITING.md)

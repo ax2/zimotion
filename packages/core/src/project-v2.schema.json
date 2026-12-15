@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ZiMotion layered project v2",
-  "description": "Frame ranges, ID uniqueness, reference resolution, cycle checks and clip edge ordering are additionally validated by parseProject.",
+  "description": "Frame ranges, ID uniqueness, reference resolution, cycle checks and clip edge ordering are additionally validated by parseProject. Each control accepts a constant or a clip from the sibling motion-v1 schema. All animated values must obey the constant range. At most eight isolated layers may be nested.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -508,6 +508,9 @@
               "$ref": "#/$defs/edge"
             }
           }
+        },
+        "composite": {
+          "$ref": "#/$defs/composite"
         }
       }
     },
@@ -636,6 +639,188 @@
       "minLength": 1,
       "maxLength": 64,
       "pattern": "\\S"
+    },
+    "control": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "$ref": "motion-v1.schema.json#/$defs/clip"
+        }
+      ]
+    },
+    "radians": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        {
+          "$ref": "motion-v1.schema.json#/$defs/clip"
+        }
+      ]
+    },
+    "reveal": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "progress"],
+          "properties": {
+            "kind": {
+              "const": "wipe"
+            },
+            "progress": {
+              "$ref": "#/$defs/control"
+            },
+            "angle": {
+              "$ref": "#/$defs/radians"
+            },
+            "feather": {
+              "$ref": "#/$defs/control"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "progress"],
+          "properties": {
+            "kind": {
+              "const": "iris"
+            },
+            "progress": {
+              "$ref": "#/$defs/control"
+            },
+            "feather": {
+              "$ref": "#/$defs/control"
+            },
+            "centerX": {
+              "$ref": "#/$defs/control"
+            },
+            "centerY": {
+              "$ref": "#/$defs/control"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "progress"],
+          "properties": {
+            "kind": {
+              "const": "clock"
+            },
+            "progress": {
+              "$ref": "#/$defs/control"
+            },
+            "angle": {
+              "$ref": "#/$defs/radians"
+            },
+            "centerX": {
+              "$ref": "#/$defs/control"
+            },
+            "centerY": {
+              "$ref": "#/$defs/control"
+            }
+          }
+        }
+      ]
+    },
+    "composite": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "opacity": {
+          "$ref": "#/$defs/control"
+        },
+        "blend": {
+          "enum": [
+            "source-over",
+            "multiply",
+            "screen",
+            "overlay",
+            "darken",
+            "lighten",
+            "color-dodge",
+            "color-burn",
+            "hard-light",
+            "soft-light",
+            "difference",
+            "exclusion",
+            "hue",
+            "saturation",
+            "color",
+            "luminosity",
+            "lighter"
+          ]
+        },
+        "x": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": -16,
+              "maximum": 16
+            },
+            {
+              "$ref": "motion-v1.schema.json#/$defs/clip"
+            }
+          ]
+        },
+        "y": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": -16,
+              "maximum": 16
+            },
+            {
+              "$ref": "motion-v1.schema.json#/$defs/clip"
+            }
+          ]
+        },
+        "scaleX": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 64
+            },
+            {
+              "$ref": "motion-v1.schema.json#/$defs/clip"
+            }
+          ]
+        },
+        "scaleY": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 64
+            },
+            {
+              "$ref": "motion-v1.schema.json#/$defs/clip"
+            }
+          ]
+        },
+        "rotation": {
+          "$ref": "#/$defs/radians"
+        },
+        "originX": {
+          "$ref": "#/$defs/control"
+        },
+        "originY": {
+          "$ref": "#/$defs/control"
+        },
+        "reveal": {
+          "$ref": "#/$defs/reveal"
+        }
+      }
     }
   },
   "dependentRequired": {

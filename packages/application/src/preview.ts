@@ -40,13 +40,14 @@ function describe(
     frame,
     shot: shot.id,
     ...(captions && { captions }),
-    layers: layers.map(({ path, scene, context, clip }) => ({
+    layers: layers.map(({ path, scene, context, clip, stack }) => ({
       path,
       scene: scene.id,
       entry: scene.entry,
       frame: context.frame,
       durationFrames: context.durationFrames,
       clip,
+      ...(stack && { stack }),
     })),
   };
 }

@@ -1,3 +1,4 @@
+import { compositeReviewFrames } from "./composite-review.js";
 import { captionCoverage, captionReviewFrames } from "./caption-review.js";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -80,8 +81,14 @@ export async function reviewProject(
       "Unknown target shot",
       "Use a shot ID from inspect.",
     );
-  const frames = captionReviewFrames(
+  const defaults = captionReviewFrames(
     reviewFrames(model.shots, extraFrames, model.selected),
+    model.selected?.kind === "image",
+    original.project,
+    revised.project,
+  );
+  const { frames, coverage } = compositeReviewFrames(
+    defaults,
     model.selected?.kind === "image",
     original.project,
     revised.project,
@@ -149,6 +156,9 @@ export async function reviewProject(
       unexpectedFrames,
       frames,
       chromium: before.chromium,
+      ...(coverage && {
+        composites: { before: coverage[0]!, after: coverage[1]! },
+      }),
       ...((captions.before.length || captions.after.length) && { captions }),
     };
     const report = join(run, "review.json");

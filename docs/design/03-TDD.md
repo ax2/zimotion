@@ -237,6 +237,8 @@ CLI 支持非交互、JSON 输出、退出码、进度、取消和恢复。
 
 [二维路径](../adr/048-measured-paths.md)在 Core 中转为独立弧长表。TS 与 HTML 从同一 SDK 读位置、切向、截段和形变，在画布上沿线排字，或向 [Stage 提交带面](../adr/049-path-typography-ribbons.md)。图形移动按帧求位置。文本布局提供真实墨迹范围，[主体留位](../adr/050-clearance-layout.md)按矩形几何求解。各过程只使用声明输入和已有绘制上下文。
 
+[v2 图层控制](../adr/051-layer-composition.md)沿用运动片段，用外层局部帧采样。对存在效果的组，[合成器](../adr/052-isolated-compositor.md)在透明缓冲内绘制子树，再对整组应用变换、局部遮罩和混合。图层文字边界经过同一变换栈。Review 和 Quality 按[关键帧与可见区间](../adr/053-composite-coverage.md)补充镜头抽样，同时记录没采到的时间段。
+
 MCP 长任务采用 job ID、状态查询、报告和产物获取。Skills 渐进式加载 API、Recipes、Style Guides、Examples 和 Troubleshooting。
 
 ## 13. 插件安全

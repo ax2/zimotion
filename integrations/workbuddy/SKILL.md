@@ -95,6 +95,8 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 遇到图标、轨迹、沿线排字、文字与主体重叠、画幅重排或立体交织时，读 `docs/design/23-PATHS.md`，用 `node $zi sdk --module paths --module canvas --module layout --module geometry` 取得签名。可导入 SVG 的 d 数据或纯函数轨迹，按长度采样，用测量得到的 ink 给主体留位。检查长文案、高曲率、尖角、转折、纵横幅和前后遮挡。
 
+给已有 TS、HTML 或组加转场时，读 `docs/design/24-COMPOSITING.md`。`node $zi sdk --module composite` 给出声明。图层效果按父场景内的局部时间运行。先 `inspect` 对齐图层、源入点和音频，再 `quality --verify-seek` 看中间帧、时间覆盖、转场中被遮住的字与边缘漏底。对比改稿时保留前后两版的抽样记录。
+
 ## 用户素材和声音
 
 用 `node $zi asset <工程> <本地文件> <新工程> --id <ID> --source <实际来源> --license <实际许可>` 导入已获授权的图片、字体、数据或录音。需要时用 `--license-file` 带上许可正文。MP3、FLAC 和其他采样率 WAV 可以显式使用 `--convert`。MCP 对应 `zimotion_asset`。从新工程再读一次 `source`，根据 `asset.path` 在程序中加载。不要猜测素材权属。

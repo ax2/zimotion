@@ -1,4 +1,9 @@
 import {
+  compileComposite,
+  type LayerComposite,
+  type CompositeFrame,
+} from "./composite.js";
+import {
   captionsAt,
   parseCaptionTracks,
   type CaptionTrack,
@@ -34,6 +39,7 @@ export interface Clip {
 }
 export interface Layer extends Shot {
   readonly clip?: Clip;
+  readonly composite?: LayerComposite;
 }
 interface SceneDefinition {
   readonly id: string;
@@ -107,7 +113,7 @@ function placement(
     value,
     path,
     ["id", "scene", "startFrame", "endFrame", "sourceStartFrame"],
-    layer ? ["clip"] : [],
+    layer ? ["clip", "composite"] : [],
   );
   const id = identifier(input.id, path + ".id"),
     scene = identifier(input.scene, path + ".scene");
@@ -126,6 +132,12 @@ function placement(
     startFrame,
     endFrame,
     sourceStartFrame,
+    ...(Object.hasOwn(input, "composite")
+      ? {
+          composite: compileComposite(input.composite, path + ".composite")
+            .definition,
+        }
+      : {}),
     ...(Object.hasOwn(input, "clip")
       ? { clip: readClip(input.clip, path + ".clip") }
       : {}),
@@ -214,18 +226,30 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
   }
   if (next !== dimensions.durationFrames)
     throw new RangeError("shots must cover the entire project");
-  const checked = new Set<string>(),
+  const checked = new Map<string, number>(),
     visiting = new Set<string>();
-  function visit(scene: SourceScene | SceneGroup) {
-    if (scene.kind !== "group" || checked.has(scene.id)) return;
+  function visit(scene: SourceScene | SceneGroup): number {
+    if (scene.kind !== "group") return 0;
+    const done = checked.get(scene.id);
+    if (done !== undefined) return done;
     if (visiting.has(scene.id))
       throw new TypeError(
         "Scene cycle: " + [...visiting, scene.id].join(" -> "),
       );
     visiting.add(scene.id);
-    for (const layer of scene.layers) visit(target(layer, scene.id));
+    let depth = 0;
+    for (const layer of scene.layers)
+      depth = Math.max(
+        depth,
+        Number(!!layer.composite) + visit(target(layer, scene.id)),
+      );
+    if (depth > 8)
+      throw new RangeError(
+        "At most 8 isolated composite layers may be nested under " + scene.id,
+      );
     visiting.delete(scene.id);
-    checked.add(scene.id);
+    checked.set(scene.id, depth);
+    return depth;
   }
   for (const scene of scenes) visit(scene);
   const captions = Object.hasOwn(input, "captions")
@@ -290,7 +314,14 @@ export function selectProgramOutput(
   });
 }
 
+/** Outer to inner, one entry for each isolated layer. Clip is in parent space. */
+export interface CompositeStep {
+  readonly path: string;
+  readonly clip: Clip;
+  readonly effect: CompositeFrame;
+}
 export interface ActiveLayer {
+  readonly stack?: readonly CompositeStep[];
   readonly path: string;
   readonly scene: SourceScene;
   readonly context: FrameContext;
@@ -300,6 +331,12 @@ export interface ActiveLayer {
 export function layeredTimeline(project: ProjectV2) {
   const timeline = createTimeline(project.shots, project.durationFrames);
   const output = selectedOutput(project);
+  const composites = new Map<Layer, ReturnType<typeof compileComposite>>();
+  for (const scene of project.scenes)
+    if (scene.kind === "group")
+      for (const layer of scene.layers)
+        if (layer.composite)
+          composites.set(layer, compileComposite(layer.composite));
   const scenes = new Map(project.scenes.map((scene) => [scene.id, scene]));
   const clocks = new Map(
     project.scenes.map((scene) => [
@@ -317,6 +354,7 @@ export function layeredTimeline(project: ProjectV2) {
         parentFrame: number,
         path: string,
         clip: Clip,
+        stack: readonly CompositeStep[] = [],
       ) {
         const scene = scenes.get(ref.scene)!;
         const local = parentFrame - ref.startFrame + ref.sourceStartFrame;
@@ -325,6 +363,7 @@ export function layeredTimeline(project: ProjectV2) {
             scene,
             path,
             clip,
+            ...(stack.length && { stack }),
             context: {
               ...clocks.get(scene.id)!.seek(local),
               ...(captions && { captions }),
@@ -345,8 +384,24 @@ export function layeredTimeline(project: ProjectV2) {
                 bottom: Math.min(clip.bottom, crop.bottom),
               }
             : clip;
-          if (bounds.left < bounds.right && bounds.top < bounds.bottom)
-            expand(layer, local, path + "/" + layer.id, bounds);
+          if (bounds.left >= bounds.right || bounds.top >= bounds.bottom)
+            continue;
+          const child = path + "/" + layer.id;
+          const composite = composites.get(layer);
+          if (!composite) {
+            expand(layer, local, child, bounds, stack);
+            continue;
+          }
+          const effect = composite.sample(
+            local - layer.startFrame,
+            project.width,
+            project.height,
+          );
+          if (!effect.opacity || effect.reveal?.progress === 0) continue;
+          expand(layer, local, child, extent, [
+            ...stack,
+            { path: child, clip: bounds, effect },
+          ]);
         }
       }
       expand(shot, frame, shot.id, extent);

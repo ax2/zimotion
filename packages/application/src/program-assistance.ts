@@ -1,3 +1,4 @@
+import motionSchema from "../../core/src/motion-v1.schema.json" with { type: "json" };
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 import projectV1 from "../../core/src/project-v1.schema.json" with { type: "json" };
@@ -28,7 +29,7 @@ const instructions = [
   "In TypeScript default export defineCanvas or defineScene. For HTML use inline modules and window.zimotion.onFrame. Browser DOM, SVG, Canvas and WebGL2 are available. There is no Node runtime or network.",
   "Drive every frame from the passed frame context, named seeds and declared assets. No wall clock, mutable playback state, timer, uncontrolled animation, Math.random, remote code, new dependencies or hidden access.",
   "Only defineCanvas gives view and progress. Use actual output dimensions, recompose for narrow layouts, keep text legible, plan a focal point and preserve negative space. Give movement intention and a clear rest. A still may be a single frame.",
-  "When the project manifest is selected, follow projectSchema. Preserve its schema version and active references. Use integer frames and exclusive end points. Retain unrequested outputs. An image can have odd dimensions. Video width and height must be even. TS scene entries name compiled .js paths.",
+  "When the project manifest is selected, follow projectSchema. Its layer controls can reference clips in motionSchema (motion-v1.schema.json). Layer controls start at the placement's frame zero. Preserve its schema version and active references. Use integer frames and exclusive end points. Retain unrequested outputs. An image can have odd dimensions. Video width and height must be even. TS scene entries name compiled .js paths.",
 ].join(" ");
 
 function invalid(message: string): never {
@@ -119,6 +120,10 @@ export async function prepareProgramDraft(
         files: selection,
         sdk,
         ...(projectSchema && { projectSchema }),
+        ...(projectSchema &&
+          base.project.schemaVersion === 2 && {
+            motionSchema: structuredClone(motionSchema),
+          }),
       },
       responseSchema,
     },

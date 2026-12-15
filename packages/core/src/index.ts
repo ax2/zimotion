@@ -1,5 +1,6 @@
 export * from "./animation.js";
 export * from "./motion.js";
+export * from "./composite.js";
 export * from "./assets.js";
 export * from "./clock.js";
 export { selectProgramOutput } from "./layered-project.js";
@@ -14,6 +15,7 @@ export type {
   SourceScene,
   SceneGroup,
   ActiveLayer,
+  CompositeStep,
 } from "./layered-project.js";
 export * from "./scene.js";
 export * from "./timeline.js";

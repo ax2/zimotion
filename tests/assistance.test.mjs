@@ -181,6 +181,11 @@ test("offline CLI, stdio MCP and SDK expose identical scoped context without pai
   });
   assert.ok(JSON.stringify(full.request).includes(secret));
   assert.equal(ctx.request.input.projectSchema, undefined);
+  assert.equal(ctx.request.input.motionSchema, undefined);
+  assert.deepEqual(
+    full.request.input.motionSchema,
+    JSON.parse(await readFile("packages/core/src/motion-v1.schema.json")),
+  );
   assert.deepEqual(
     full.request.input.projectSchema,
     JSON.parse(await readFile("packages/core/src/project-v2.schema.json")),

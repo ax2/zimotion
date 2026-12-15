@@ -9,6 +9,8 @@ export interface TextBounds {
   right: number;
   bottom: number;
   clip: Clip;
+  clipped?: boolean;
+  revealing?: boolean;
 }
 export type TextObserver = (
   frame: number,

@@ -164,3 +164,9 @@ M2 的本地 stdio 工具复用作者服务和作业目录，支持外部 Agent 
 - [048 · 弧长与形变](../adr/048-measured-paths.md)定义二维路径的构建、截取和方向。
 - [049 · 路径排字和带面](../adr/049-path-typography-ribbons.md)记录两种空间的定位、字组和截面规则。
 - [050 · 留位](../adr/050-clearance-layout.md)约定墨迹坐标和等比避让。
+
+## ADR-051–053 · 图层合成与审片
+
+- [051 · 图层控制](../adr/051-layer-composition.md)定义局部时基、变换、揭示与清单声明。
+- [052 · 隔离合成](../adr/052-isolated-compositor.md)规定混合边界、缓冲预算与文字诊断。
+- [053 · 抽样覆盖](../adr/053-composite-coverage.md)规定过渡检查的预算与报告。
