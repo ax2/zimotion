@@ -1,5 +1,10 @@
 import {
   AuthoringError,
+  prepareProgramDraft,
+  compareProgramSources,
+  draftProgram,
+  getSceneSdk,
+  createOpenAIProgramProvider,
   initProject,
   importAsset,
   checkProject,
@@ -47,6 +52,17 @@ async function completed(directory) {
     );
   return result;
 }
+async function withCancellation(run) {
+  const cancellation = new AbortController();
+  const cancel = () => cancellation.abort();
+  process.once("SIGINT", cancel);
+  try {
+    return await run(cancellation.signal);
+  } finally {
+    process.removeListener("SIGINT", cancel);
+  }
+}
+
 export async function executeAuthoring(operation, v, limits = {}) {
   const options = {
     ...(v.data !== undefined && { inputs: await readProgramInputs(v.data) }),
@@ -69,6 +85,22 @@ export async function executeAuthoring(operation, v, limits = {}) {
         end: v.end,
         maxSeconds: limits.mixSeconds,
       });
+    case "sdk":
+      return getSceneSdk(v.modules);
+    case "context":
+      return prepareProgramDraft(v.project, v);
+    case "draft":
+      return withCancellation((signal) =>
+        draftProgram(
+          v.project,
+          v.destination,
+          v,
+          createOpenAIProgramProvider(v.model),
+          signal,
+        ),
+      );
+    case "diff":
+      return compareProgramSources(v.project, v.revision, v.output);
     case "source":
       return readProgramSource(v.project, v.file);
     case "revise":
@@ -94,21 +126,15 @@ export async function executeAuthoring(operation, v, limits = {}) {
     }
     case "init":
       return initProject(v.directory, v.template);
-    case "plan": {
-      const cancellation = new AbortController();
-      const cancel = () => cancellation.abort();
-      process.once("SIGINT", cancel);
-      try {
-        return await planToFile(
+    case "plan":
+      return withCancellation(async (signal) =>
+        planToFile(
           await readCreativeJson(v.request),
           v.output,
           createOpenAIPlanningProvider(v.model),
-          cancellation.signal,
-        );
-      } finally {
-        process.removeListener("SIGINT", cancel);
-      }
-    }
+          signal,
+        ),
+      );
     case "edit":
       return editCreativePlan(await readCreativeJson(v.plan), v.output, {
         shot: v.shot,

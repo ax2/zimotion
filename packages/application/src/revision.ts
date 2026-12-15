@@ -5,7 +5,7 @@ import {
   parseAssetManifest,
 } from "../../core/src/assets.js";
 import { objectWithKeys } from "../../core/src/validation.js";
-import { AuthoringError } from "./diagnostics.js";
+import { AuthoringError, assertAuthoringActive } from "./diagnostics.js";
 import { assertOutputOutsideProject, parseJson } from "./files.js";
 import schema from "./revision-v1.schema.json" with { type: "json" };
 import { collectSources, publishSources } from "./source-export.js";
@@ -20,8 +20,9 @@ const pathPattern = new RegExp(
   schema.properties.files.items.properties.path.pattern,
   "u",
 );
-const limit = schema.properties.files.items.properties.text.maxLength;
-function editable(path: string) {
+export const sourceLimitBytes =
+  schema.properties.files.items.properties.text.maxLength;
+export function editable(path: string) {
   return (
     pathPattern.test(path) &&
     isProjectFilePath(path) &&
@@ -38,7 +39,7 @@ function invalid(path: string, reason: string): never {
   );
 }
 
-function parseRevision(input: unknown): SourceRevision {
+export function parseRevision(input: unknown): SourceRevision {
   const record = objectWithKeys(input, "revision", schema.required);
   const { files, baseSha256 } = record;
   if (
@@ -62,7 +63,7 @@ function parseRevision(input: unknown): SourceRevision {
     if (
       typeof text !== "string" ||
       !text.trim() ||
-      Buffer.byteLength(text) > limit ||
+      Buffer.byteLength(text) > sourceLimitBytes ||
       text.includes("\0")
     )
       invalid(path, "Expected nonempty UTF-8 text, at most 128 KiB");
@@ -107,6 +108,23 @@ export async function authoredProject(directory: string, expected?: string) {
   };
 }
 
+export function selectedSourceText(
+  source: Pick<Awaited<ReturnType<typeof authoredProject>>, "files" | "assets">,
+  path: string,
+) {
+  const bytes = source.files.get(path);
+  if (
+    typeof path !== "string" ||
+    !bytes ||
+    !editable(path) ||
+    source.assets.has(path.toLowerCase())
+  )
+    invalid("file", "Unknown or non-editable source");
+  if (bytes.length > sourceLimitBytes)
+    invalid(path, "Use a local editor for files above 128 KiB");
+  return bytes.toString("utf8");
+}
+
 // No ad hoc path reads. Only return active authored text from the compiled
 // dependency graph, excluding asset bytes and the host SDK.
 export async function readProgramSource(directory: string, file?: string) {
@@ -133,19 +151,16 @@ export async function readProgramSource(directory: string, file?: string) {
     ...(declared.length && { assets: declared }),
   };
   if (file === undefined) return result;
-  if (!available.includes(file))
-    invalid("file", "Unknown or non-editable source");
-  const bytes = files.get(file)!;
-  if (bytes.length > limit)
-    invalid(file, "Use a local editor for files above 128 KiB");
-  return { ...result, file, text: bytes.toString("utf8") };
+  return { ...result, file, text: selectedSourceText({ files, assets }, file) };
 }
 
 export async function reviseProgram(
   directory: string,
   changes: SourceRevision,
   destination: string,
+  signal?: AbortSignal,
 ) {
+  assertAuthoringActive(signal);
   assertOutputOutsideProject(directory, destination);
   const request = parseRevision(changes);
   const { files, names, assets, baseSha256 } = await authoredProject(
@@ -172,6 +187,7 @@ export async function reviseProgram(
     false,
     undefined,
     changed,
+    signal,
   );
   return { ...result, baseSha256, changed };
 }

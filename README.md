@@ -2,7 +2,7 @@
 
 ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编写 TypeScript、HTML/CSS 和着色器，在同一份工程里定义输入数据、时间、构图与输出。换题材可以直接重写场景，换文案或尺寸只需调整已公开的参数。支持本地无 Key 渲染、源文件改稿、素材导入、批量 PNG、帧序列、WAV 混音和有声 MP4。
 
-[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
+[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
 
 ## 快速开始
 
@@ -28,13 +28,22 @@ pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
 
 默认 `produce` 只做静态图和视频样张，`--render` 会启动正式视频作业。CLI 加 `--wait` 后依次完成视频，预览页可直接播放已校验的成片。用多次 `--variant ID` 选一部分输出。将参数保存到 JSON，使用 `--data inputs.json` 生成另一版，原件保持不变。输入名、类型和自定义 ID 都从 `check` 返回的工程信息读取。[完整示例和参数](docs/design/14-PROGRAM-AUTHORING.md)
 
-### 使用自己的素材和声轨
+### 视觉编程、素材与声轨
 
 用[视觉编程接口](docs/design/16-VISUAL-TOOLS.md)自定义颜色、镜头、弹簧、粒子、缠绕路径、曲面、金属质感、反射板、投影和辉光。TS 和 HTML 共用同一套模块。几何函数、摄影机和光照可独立替换。运行 `node examples/program/surfaces.mjs output/check-geometry --render` 验证独立程序改稿、文档代码、不同画幅、静帧和成片一致性。
 
 通过 `asset` 把已获许可的图片、字体、JSON 或录音导入新工程，自动生成内容摘要。已声明的 v2 声轨支持跨镜头混音。逐帧读取 `audio.rms`、`audio.peak` 和 `audio.cues` 即可用实际声音驱动画面。用 `mix` 导出局部或完整的 WAV，`render` 和 `produce --render` 自动检查声画输出。无声旧项目继续只输出视频流。[完整步骤和无素材试音](docs/design/15-MEDIA.md)
 
-### 从 AI 助手交接代码
+### 让助手直接写程序
+
+不限制主题。用 `sdk` 查询当前版本的函数签名，用 `context` 离线准备工作范围和所需类型说明。WorkBuddy、其他 Agent 和开发者可从相同工程开始。[完整离线流程与内置模型](docs/design/17-ASSISTED-AUTHORING.md)
+
+```sh
+pnpm zimotion sdk --module canvas --module dynamics
+pnpm zimotion context idea.zim --file scenes/main.ts --file zimotion.json --instruction "把输入数值变成有重量感的形体，竖屏重新构图"
+```
+
+需要内置模型时，CLI 的 `draft` 可将上述选定文件和创作说明发送到显式指定的 OpenAI 模型，可能产生费用。默认分开生成与执行。用 `diff` 生成离线源码报告，确认改稿可信后执行常规渲染。该流程适用于任何场景代码。原有 `plan` 保留结构化分镜入口。
 
 本地编程助手可在独立副本中编辑。只具备 MCP 的客户端可以从 `source` 读取当前基准摘要和实际场景代码，通过 `revise` 提交改稿，静态检查后写入新目录。审阅新代码后再执行 `produce`、`quality` 和 `review`。CLI 对应操作为 `pnpm zimotion revise idea.zim changes.json revised.zim`。[改稿格式](packages/application/src/revision-v1.schema.json) · [运行边界](docs/adr/031-agent-source-revision.md)
 
@@ -167,6 +176,9 @@ pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --s
 
 | 工具 | 示例参数 | 结果 |
 |---|---|---|
+| `zimotion_sdk` | `{"modules":["canvas","stage"]}` | 从当前安装读取公开接口与类型依赖，传空对象列出模块 |
+| `zimotion_context` | `{"project":"idea.zim","files":["scenes/main.ts"],"instruction":"为竖屏重新构图"}` | 只准备所选源码、SDK 说明和本地基线，不调用付费模型 |
+| `zimotion_diff` | `{"project":"idea.zim","revision":"revised.zim","output":"changes.html"}` | 静态比较源码、资源摘要和随附许可，不执行场景 |
 | `zimotion_source` | `{"project":"idea.zim","file":"scenes/main.ts"}` | 读取基准 SHA、工程、活动源文件和指定模块文本 |
 | `zimotion_asset` | `{"project":"idea.zim","input":"photo.png","destination":"media.zim","id":"photo","source":"自摄","license":"本项目可用"}` | 录入实际来源和许可，返回新工程与项目内路径 |
 | `zimotion_mix` | `{"project":"scored.zim","output":"clip.wav","start":0,"end":60}` | 按全局帧取声轨选段，4 MiB 内附 WAV |

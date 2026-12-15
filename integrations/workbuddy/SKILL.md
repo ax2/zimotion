@@ -35,6 +35,7 @@ Set-Location -LiteralPath $run.FullName
 ```powershell
 $zi = Join-Path $engine "scripts/zimotion.mjs"
 node $zi init idea.zim --template program
+node $zi sdk --module canvas --module dynamics
 node $zi source idea.zim --file scenes/main.ts
 node $zi check idea.zim
 node $zi produce idea.zim proofs
@@ -51,6 +52,12 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 返回 `page`、`sheet` 和 `report`。橙色帧号需复核。遇到 `seek_mismatch` 对照正反向 PNG，修正依赖上一帧的状态或构图后重试。没有编码时说明视频为样帧。成片交付按每项 `job.output.video` 定位。回复用户时把程序、使用方式和实测范围放在首位。
 
 通过 MCP 可用 `zimotion_source` 取得 baseSha256，`zimotion_revise` 提交完整的新场景文件到新目录。通过 `zimotion_produce` 传 variants 和 data 取样，或传 render 为 true 在后台渲染。遇到 SOURCE_STALE 重新读取源码，保留用户已做的改动。只在用户希望先选风格或验收内置模板时，使用 `node $zi create concepts --title "万物有声"` 或 `zimotion_create`。每个方向从 `project.zim` 继续。
+
+## 查 SDK 和审阅改稿
+
+按 `docs/design/17-ASSISTED-AUTHORING.md` 操作。直接用 `node $zi sdk` 或 `zimotion_sdk` 列出当前版本的真实接口。用 `context` 或 `zimotion_context` 取得所选活动文件、当前声明与基准摘要，只请求任务所需内容。WorkBuddy 本身可以改写程序，不需要另调模型。请勿自动调用可能付费且将源码发往外部的 `draft`。用户明确需要时，先核实所选内容与模型。
+
+新稿先用 `node $zi diff idea.zim revised.zim changes.html` 或 `zimotion_diff` 读源码改动，检查 `digestOnly` 指出的未展开文件。该命令不执行场景。待审工程和旧版本分开保存。浏览器渲染前复核所有变动，确认可信后再用 `quality`、`produce` 和 `review` 核对画面。不要从静态编译推断程序安全、图像质量或交付完成。
 
 ## 编写视觉效果
 

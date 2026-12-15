@@ -1,3 +1,13 @@
+export { compareProgramSources, type SourceChange } from "./source-diff.js";
+export { getSceneSdk } from "./scene-sdk.js";
+export {
+  prepareProgramDraft,
+  draftProgram,
+  type ProgramBrief,
+  type ProgramProvider,
+  type ProgramRequest,
+} from "./program-assistance.js";
+export { createOpenAIProgramProvider } from "./openai-program.js";
 export { importAsset, type ImportAssetOptions } from "./import-asset.js";
 export { mixProject, type MixOptions } from "./mix.js";
 export {

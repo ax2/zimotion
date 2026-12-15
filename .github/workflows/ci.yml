@@ -148,6 +148,9 @@ jobs:
           mkdir -p output
           node examples/program/acceptance.mjs output/program
           node examples/program/surfaces.mjs output/surfaces --render
+          node scripts/zimotion.mjs sdk --module canvas --module stage > output/surfaces/sdk.json
+          node scripts/zimotion.mjs context output/surfaces/base.zim --instruction "Review the composition and its output sizes" --file zimotion.json --file scenes/main.ts > output/surfaces/context.json
+          node scripts/zimotion.mjs diff output/surfaces/base.zim output/surfaces/source.zim output/surfaces/changes.html
           node scripts/zimotion.mjs create output/concepts --title "万物有声" --subtitle "夜间音乐会"
       - uses: actions/upload-artifact@v4
         with:
@@ -166,6 +169,7 @@ jobs:
             output/surfaces/source.zim/**
             output/surfaces/guide.zim/**
             output/surfaces/guide.png
+            output/surfaces/changes.html
             output/surfaces/production-*/*.png
             output/surfaces/production-*/index.html
             output/surfaces/production-*/production.json

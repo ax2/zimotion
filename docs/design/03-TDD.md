@@ -219,6 +219,8 @@ Asset Manifest v1 记录 ID、路径、MIME、内容摘要、来源和授权。�
 
 Provider 必须声明能力。模型凭证只能在受控 Provider 层读取，不得传入场景代码或插件。
 
+[程序编写](../adr/037-program-assistance.md)复用场景模块清单与源码变更集。调用方选择活跃文件和 SDK 范围。SDK 声明按实际构建提取，提供所选类型的依赖。内置 Provider 只填写完整文件文本，主机保留基线并重新检查权限和摘要。网络与本地 MCP 分离。待审结果与普通改稿都可用[静态对比](../adr/038-source-comparison.md)复核。浏览器实际执行与像素检查是后续独立动作。
+
 ## 12. CLI / MCP / Skills
 
 CLI 支持非交互、JSON 输出、退出码、进度、取消和恢复。

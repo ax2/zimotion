@@ -573,6 +573,156 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "x-positionals": [],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "sdk"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 14,
+          "uniqueItems": true,
+          "x-flag": "module"
+        }
+      },
+      "required": ["schemaVersion", "operation"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "context"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instruction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "\\S"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "x-flag": "file"
+        },
+        "baseSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "base-sha256"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 14,
+          "uniqueItems": true,
+          "x-flag": "module"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "project",
+        "instruction",
+        "files"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "destination"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "draft"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "instruction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "\\S"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "x-flag": "file"
+        },
+        "baseSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "base-sha256"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 14,
+          "uniqueItems": true,
+          "x-flag": "module"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "project",
+        "destination",
+        "instruction",
+        "files",
+        "model"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "x-positionals": ["project"],
       "properties": {
         "schemaVersion": {
@@ -622,6 +772,38 @@
         "project",
         "changes",
         "destination"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "revision", "output"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "diff"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "project",
+        "revision",
+        "output"
       ]
     },
     {

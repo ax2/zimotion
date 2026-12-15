@@ -18,6 +18,10 @@ import { executeAuthoring } from "./authoring.mjs";
 const tools = {
   asset:
     "Add a permitted local still, font, JSON or PCM16 WAV and its source and license to a NEW project. Pass licenseFile for a required attribution text. Never guess permission. Pass the current baseSha256 when available. convert explicitly runs local FFmpeg on MP3, FLAC or WAV.",
+  sdk: "List public scene modules, or pass modules to read the installed TypeScript signatures and their dependencies. No project, model or network needed.",
+  context:
+    "Prepare an offline program editing request. Only selected active source files are returned, along with SDK types and a local baseSha256. Inspect source first. Use revise to submit your work; never execute unreviewed code.",
+  diff: "Compare two projects' active source bytes and write an inert offline HTML code comparison. No scenes are executed. Review changed code and any digest-only entries before running the revision.",
   source:
     "Inspect a program and read one active authored file, without rendering. File is project-relative. Use the returned baseSha256 for revise.",
   revise:
@@ -224,7 +228,7 @@ function server(root) {
     { name: "zimotion", version: metadata.version },
     {
       instructions:
-        "Use paths inside the configured workspace. Relative paths resolve from its root. Frames start at 0.",
+        "Use paths inside the configured workspace. Relative paths resolve from its root. Frames start at 0. For custom visuals, start with init (program or page), source, sdk or context, and revise. Review source before rendering.",
     },
   );
   for (const [operation, description] of Object.entries(tools)) {
@@ -235,6 +239,8 @@ function server(root) {
         inputSchema: inputSchema(operation),
         annotations: {
           readOnlyHint:
+            operation === "sdk" ||
+            operation === "context" ||
             operation === "source" ||
             operation === "inspect" ||
             operation === "check",

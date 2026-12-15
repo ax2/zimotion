@@ -30,6 +30,7 @@ ZiMotion 作为 Zicode 下的独立 MIT 项目发布。优先解决“生成后�
 |---|---|---|
 | 工程与时间 | v1 顺切和 v2 独立 Shot、Group、Layer、源入点与嵌套裁剪。FrameClock 使用有理数 FPS。轨道支持错峰、串并行、重复与倒放 | 变速映射仍待定义。[模型实现](../packages/core/src/project.ts) |
 | 双创作接口 | TS 与 HTML 共用场景局部帧；可导出独立 Mixed 源工程，按清单验证素材并在内存编译 TS | 可信本地工程使用相对导入或版本化的 SDK 模块。两种入口均可作为 v2 叶图层进行透明合成。[目录加载器](../packages/application/src/project.ts) |
+| AI 编程 | 外部 Agent 读取当前接口与限定文件，内置 Provider 接收同一上下文并返回源码。可将修改留在新目录，离线比较代码 | 真实模型首轮编译率、成片质量、修订成本需经授权单独测试。本地 MCP 只提供离线入口。[编程与审阅](design/17-ASSISTED-AUTHORING.md) |
 | 静态图像 | 通过正式渲染路径提取任意有效帧，或生成编辑、蓝图、水墨、绽放、涌浪五种封面；效果可独立组合 | 首版输出 PNG。固定环境复现中文排版时，需要一致的字体。[静态图像设计](adr/016-static-images.md) |
 | 视觉编程 | TS 和 HTML 都能组合感知色彩、解析运动、粒子、投影、参数曲面、扫掠网格、物体、光源、材质和辉光 | 现有曲面为不透明材质。模型导入、透明折射、多体约束和跨设备精度需另行验证。[视觉工具](design/16-VISUAL-TOOLS.md) |
 | 浏览器与编码 | 软件 2D 光栅、逐帧截图、字体及 HTML 图片就绪屏障、H.264 与可选 AAC、离线混音、时间戳校验和完整解码 | 原生 HTML audio/video 保持禁用。录音从声明的 WAV 读取，其他格式见[导入说明](design/15-MEDIA.md)。视频素材精确定位、非可信代码执行隔离需继续验收。[帧桥](../packages/browser/src/bridge.ts) · [编码器](../packages/browser/src/encoder.ts) |

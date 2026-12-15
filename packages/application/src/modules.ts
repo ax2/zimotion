@@ -7,29 +7,10 @@ import { resourceUrl } from "./files.js";
 import type { projectReader } from "./files.js";
 import { AuthoringError } from "./diagnostics.js";
 
+import { sdkPrefix, sdkModules, sdkFile } from "./scene-sdk.js";
+
 const virtualRoot = "/__zimotion_project__/";
-const sdkPrefix = "/@zimotion/v1/";
 const jsMime = "text/javascript; charset=utf-8";
-const sdkModules = [
-  "scene",
-  "layout",
-  "canvas",
-  "color",
-  "math3",
-  "dynamics",
-  "geometry",
-  "stage",
-  "stage-shaders",
-  "light",
-  "assets",
-  "media",
-  "animation",
-  "clock",
-  "motion",
-  "validation",
-] as const;
-const sdkFile = (stem: string, ext: string) =>
-  new URL("../../core/src/" + stem + ext, import.meta.url);
 
 function addSdkRuntime(resources: Map<string, Resource>) {
   for (const stem of sdkModules) {

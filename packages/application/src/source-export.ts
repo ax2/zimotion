@@ -12,7 +12,7 @@ import {
 import { dirname, join, posix, resolve } from "node:path";
 import { isProjectFilePath } from "../../core/src/assets.js";
 import { parseProject } from "../../core/src/project.js";
-import { AuthoringError } from "./diagnostics.js";
+import { AuthoringError, assertAuthoringActive } from "./diagnostics.js";
 import {
   assertOutputOutsideProject,
   projectReader,
@@ -38,7 +38,9 @@ export async function publishSources(
   allowEmpty: boolean,
   reference?: ProjectSnapshot,
   changed?: readonly string[],
+  signal?: AbortSignal,
 ) {
+  assertAuthoringActive(signal);
   const root = resolve(directory);
   await mkdir(dirname(root), { recursive: true });
   let created = false;
@@ -66,6 +68,7 @@ export async function publishSources(
     const paths = [...files.keys()].filter((p) => p !== "zimotion.json").sort();
     paths.push("zimotion.json");
     for (const path of paths) {
+      assertAuthoringActive(signal);
       if (
         !isProjectFilePath(path) ||
         path.split("/")[0]?.toLowerCase() === ".zimotion-write"
@@ -101,6 +104,7 @@ export async function publishSources(
     )
       throw new Error("Exported project differs from its source snapshot");
     for (const path of paths) {
+      assertAuthoringActive(signal);
       let parent = root;
       for (const part of path.split("/").slice(0, -1)) {
         parent = join(parent, part);
@@ -113,6 +117,7 @@ export async function publishSources(
       await copyFile(join(stage, path), target, constants.COPYFILE_EXCL);
       published.push(target);
     }
+    assertAuthoringActive(signal);
     done = true;
     return {
       schemaVersion: 1 as const,

@@ -37,3 +37,13 @@ export function diagnostic(
     hint: "Check the reported path, inputs and permissions. Use help for command syntax.",
   };
 }
+
+export function assertAuthoringActive(signal?: AbortSignal) {
+  if (signal?.aborted)
+    throw new AuthoringError(
+      "CREATIVE_CANCELLED",
+      "authoring",
+      "The authoring request was cancelled",
+      "Start a new request when ready.",
+    );
+}

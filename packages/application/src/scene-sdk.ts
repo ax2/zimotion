@@ -1,0 +1,78 @@
+import { readFileSync } from "node:fs";
+import { AuthoringError } from "./diagnostics.js";
+
+// One allowlist for the in-browser loader, the TypeScript compiler and the
+// assistant. Private runtime dependencies have no public reference entry.
+const catalog = new Map<string, string | null>([
+  ["scene", "TypeScript scene entry, HTML frame bridge and resource cleanup"],
+  ["layout", "Responsive layout, safe margins and fitting rectangles"],
+  [
+    "canvas",
+    "Canvas scene entry, actual output viewport and fitting multilingual text",
+  ],
+  ["color", "Perceptual ramps, color interpolation and contrast ratios"],
+  ["math3", "Vector types and three-dimensional arithmetic"],
+  ["dynamics", "Springs, seeded particles, perspective cameras and projection"],
+  ["geometry", "Parametric surfaces, swept paths and sphere meshes"],
+  ["stage", "WebGL2 materials, camera, lighting, reflection cards and shadows"],
+  ["stage-shaders", null],
+  ["light", "Linear-light glow, exposure, grain, saturation and vignetting"],
+  ["assets", "Portable asset identifiers, manifest and URL validation"],
+  ["media", "Declared image and font loading, image placement"],
+  ["animation", "Keyframes with easing"],
+  ["clock", "Rational frame rates, inputs, outputs, sound cues and frame data"],
+  ["motion", "Composable tracks, sequences, reverse, stagger and repetition"],
+  ["validation", null],
+]);
+export const sdkModules = [...catalog.keys()];
+export const sdkPrefix = "/@zimotion/v1/";
+export const sdkFile = (stem: string, ext: ".d.ts" | ".js") =>
+  new URL("../../core/src/" + stem + ext, import.meta.url);
+
+export function getSceneSdk(modules?: readonly string[]) {
+  const publicModules = Array.from(catalog).flatMap(([name, purpose]) =>
+    purpose ? [{ name, importPath: sdkPrefix + name + ".js", purpose }] : [],
+  );
+  if (
+    modules !== undefined &&
+    (!Array.isArray(modules) ||
+      modules.length < 1 ||
+      modules.length > publicModules.length ||
+      new Set(modules).size !== modules.length)
+  )
+    throw new AuthoringError(
+      "SDK_MODULES",
+      "modules",
+      "Expected a nonempty list of unique public module names",
+      "Run sdk without options to list the available modules.",
+    );
+  const declarations = new Map<string, string>();
+  function add(name: string) {
+    if (declarations.has(name)) return;
+    if (typeof name !== "string" || !catalog.get(name))
+      throw new AuthoringError(
+        "SDK_MODULE",
+        "modules",
+        "Unknown or internal scene SDK module",
+        "Run sdk and request a public name such as canvas or stage.",
+      );
+    const text = readFileSync(sdkFile(name, ".d.ts"), "utf8").replaceAll(
+      "\r\n",
+      "\n",
+    );
+    declarations.set(name, text);
+    // TypeScript also emits import("./scene.js").TypeScriptScene in return types.
+    for (const match of text.matchAll(/["']\.\/([a-z0-9-]+)\.js["']/gu))
+      add(match[1]!);
+  }
+  for (const name of modules ?? []) add(name);
+  return {
+    schemaVersion: 1 as const,
+    modules: publicModules.map((item) => ({
+      ...item,
+      ...(declarations.has(item.name) && {
+        declaration: declarations.get(item.name)!,
+      }),
+    })),
+  };
+}
