@@ -6,6 +6,8 @@ import {
   getSceneSdk,
   createOpenAIProgramProvider,
   initProject,
+  inspectInputs,
+  startTuningSession,
   importAsset,
   importVideo,
   inspectVideo,
@@ -184,7 +186,33 @@ export async function executeAuthoring(operation, v, limits = {}) {
       return createArtwork(directory, options, browser);
     }
     case "init":
-      return initProject(v.directory, v.template);
+      return initProject(v.directory, v.template, { controls: v.controls });
+    case "inputs":
+      return inspectInputs(v.project, { ...options, baseSha256: v.baseSha256 });
+    case "tune": {
+      const session = await startTuningSession(v.project, {
+        ...options,
+        baseSha256: v.baseSha256,
+        frame: v.frame,
+        browser,
+      });
+      const stop = () => {
+        void session.close();
+      };
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+      session.closed
+        .catch((error) => {
+          console.error(JSON.stringify(diagnostic("tune", error, v.project)));
+          process.exitCode = 1;
+        })
+        .finally(() => {
+          process.removeListener("SIGINT", stop);
+          process.removeListener("SIGTERM", stop);
+        });
+      const { schemaVersion, url, baseSha256 } = session;
+      return { schemaVersion, url, baseSha256 };
+    }
     case "plan":
       return withCancellation(async (signal) =>
         planToFile(

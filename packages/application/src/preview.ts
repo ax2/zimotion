@@ -152,6 +152,7 @@ export async function checkProject(
         audio: audioTimeline({ ...project, audio: project.audio }),
       }),
       ...(project.inputs && { inputs: project.inputs }),
+      ...(project.controls && { controls: project.controls }),
       ...(project.outputs && { outputs: project.outputs }),
       ...(project.selectedOutput && { selectedOutput: project.selectedOutput }),
     }),

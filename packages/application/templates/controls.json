@@ -1,0 +1,29 @@
+{
+  "title": {
+    "type": "text",
+    "group": "文字",
+    "label": "标题",
+    "minLength": 1,
+    "maxLength": 100
+  },
+  "subtitle": {
+    "type": "text",
+    "group": "文字",
+    "label": "副标题",
+    "maxLength": 160
+  },
+  "accent": {
+    "type": "color",
+    "group": "画面",
+    "label": "强调色"
+  },
+  "energy": {
+    "type": "range",
+    "group": "画面",
+    "label": "运动速度",
+    "min": -3,
+    "max": 3,
+    "step": 0.05,
+    "hint": "负值使轨迹反向，0 保留入场动效。"
+  }
+}

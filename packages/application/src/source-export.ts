@@ -150,19 +150,33 @@ async function removeEmpty(path: string) {
 export async function initProject(
   directory: string,
   template: Template = "mixed",
+  options: { readonly controls?: boolean } = {},
 ) {
   if (!["html", "typescript", "mixed", "program", "page"].includes(template))
     throw new RangeError("Unknown project template: " + template);
   const starter = template === "program" || template === "page";
+  if (options.controls !== undefined && typeof options.controls !== "boolean")
+    throw new TypeError("Expected boolean controls");
+  if (options.controls && !starter)
+    throw new RangeError("Use --controls with --template program or page");
   const examples = new URL(
     starter
       ? "../../../../packages/application/templates/"
       : "../../../../examples/m0/",
     import.meta.url,
   );
-  const manifest = await readFile(
+  let manifest = await readFile(
     new URL(template + ".zim/zimotion.json", examples),
   );
+  if (options.controls) {
+    const controls: unknown = JSON.parse(
+      await readFile(new URL("controls.json", examples), "utf8"),
+    );
+    const base = parseProject(JSON.parse(manifest.toString("utf8")));
+    manifest = Buffer.from(
+      JSON.stringify({ ...base, controls }, null, 2) + "\n",
+    );
+  }
   const input: unknown = JSON.parse(manifest.toString("utf8"));
   const project = parseProject(input);
   const files = new Map([["zimotion.json", manifest]]);

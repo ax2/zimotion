@@ -4,6 +4,7 @@ export * from "./assets.js";
 export * from "./clock.js";
 export { selectProgramOutput } from "./layered-project.js";
 export * from "./outputs.js";
+export * from "./controls.js";
 export * from "./project.js";
 export type {
   ProjectV2,

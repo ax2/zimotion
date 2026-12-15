@@ -22,6 +22,9 @@ for (const name of [
   "preview.html",
   "choices-v1.schema.json",
   "explore.html",
+  "tune.html",
+  "tune.css",
+  "tuning-frame-v1.schema.json",
 ]) {
   await copyFile(
     new URL("../packages/application/src/" + name, import.meta.url),

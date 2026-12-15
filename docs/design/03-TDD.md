@@ -231,6 +231,8 @@ CLI 支持非交互、JSON 输出、退出码、进度、取消和恢复。
 
 现有 CLI 操作见[应用 Schema](../../packages/application/src/authoring-v1.schema.json)，本地 MCP 见 [ADR-022](../adr/022-local-mcp.md)。自动审阅、插件管理和素材生成将在单独契约评审后开放。
 
+[控件约束](../adr/044-program-controls.md)由 Core 校验默认和最终输入。`inputs` 经 Application Service 返回输入与规格，CLI、MCP 共享。前台 [tune](../adr/045-local-tuning.md) 仅显式绑定回环地址并持有不可变工程，同源请求通过同一 Project Model 选择规格和输入。预览在同一个浏览器内串行渲染，参数改变时释放上一个上下文。控制面与场景分开，场景不能决定服务的读写路径。
+
 MCP 长任务采用 job ID、状态查询、报告和产物获取。Skills 渐进式加载 API、Recipes、Style Guides、Examples 和 Troubleshooting。
 
 ## 13. 插件安全

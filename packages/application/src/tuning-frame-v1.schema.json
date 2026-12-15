@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion local tuning frame request v1",
+  "description": "A session is pinned to a specific authored source. Use its output ID when it has outputs. Validate frame and controls against the project before capture.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "frame", "inputs"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "frame": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "inputs": {
+      "$ref": "../../core/src/project-v2.schema.json#/$defs/inputs"
+    },
+    "variant": {
+      "$ref": "../../core/src/project-v2.schema.json#/$defs/outputName"
+    }
+  }
+}

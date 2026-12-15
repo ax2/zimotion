@@ -270,19 +270,11 @@ async function composite(
   return { png: Buffer.from(png, "base64"), lines };
 }
 
-export async function createBrowserRenderer(
-  input: Project,
-  declaredResources: Resources,
-  options: { readonly executablePath?: string } = {},
-) {
-  const project = parseProject(input);
-  const timeline = createLayerTimeline(project);
-  const resources = new Map(declaredResources);
-  const mixer = mixerFor(project, resources);
-  const overlays =
-    project.schemaVersion === 2 &&
-    Boolean(project.captions?.some((track) => track.mode === "overlay"));
-  const browser = await chromium.launch({
+interface BrowserOptions {
+  readonly executablePath?: string;
+}
+function openBrowser(options: BrowserOptions) {
+  return chromium.launch({
     env: chromiumEnvironment(),
     // Keep the M0 2D raster path consistent between browser workers.
     args: ["--disable-gpu", "--disable-lcd-text"],
@@ -291,6 +283,77 @@ export async function createBrowserRenderer(
       ? { executablePath: options.executablePath }
       : { channel: "chromium" }),
   });
+}
+
+export async function createBrowserRenderer(
+  input: Project,
+  resources: Resources,
+  options: BrowserOptions = {},
+) {
+  return renderer(input, resources, options);
+}
+
+// Interactive captures can share a browser process without carrying JS module
+// state over an input or size change. The caller owns one immutable snapshot.
+export async function createPreviewRenderer(
+  resources: Resources,
+  options: BrowserOptions = {},
+) {
+  const browser = await openBrowser(options);
+  let active: Awaited<ReturnType<typeof renderer>> | undefined;
+  let current: Project | undefined;
+  let closed = false,
+    busy = false;
+  async function release() {
+    const previous = active;
+    active = undefined;
+    current = undefined;
+    await previous?.close();
+  }
+  return {
+    isConnected: () => browser.isConnected(),
+    async capture(project: Project, frame: number) {
+      if (closed) throw new Error("Preview renderer is closed");
+      if (busy) throw new Error("Preview renderer is busy");
+      busy = true;
+      try {
+        if (current !== project || !active) {
+          await release();
+          if (closed) throw new Error("Preview renderer is closed");
+          active = await renderer(project, resources, options, browser);
+          current = project;
+        }
+        return await active.capture(frame);
+      } finally {
+        busy = false;
+      }
+    },
+    async close() {
+      if (closed) return;
+      closed = true;
+      try {
+        await release();
+      } finally {
+        await browser.close();
+      }
+    },
+  };
+}
+
+async function renderer(
+  input: Project,
+  declaredResources: Resources,
+  options: BrowserOptions,
+  shared?: Browser,
+) {
+  const project = parseProject(input);
+  const timeline = createLayerTimeline(project);
+  const resources = new Map(declaredResources);
+  const mixer = mixerFor(project, resources);
+  const overlays =
+    project.schemaVersion === 2 &&
+    Boolean(project.captions?.some((track) => track.mode === "overlay"));
+  const browser = shared ?? (await openBrowser(options));
   const active = new Map<string, ScenePage>();
   let compositor: Page | undefined;
   let busy = false;
@@ -449,7 +512,7 @@ export async function createBrowserRenderer(
       try {
         await releaseScenes();
       } finally {
-        await browser.close();
+        if (!shared) await browser.close();
       }
     },
   };

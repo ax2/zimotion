@@ -51,6 +51,7 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
       "explore",
       "export",
       "init",
+      "inputs",
       "inspect",
       "jobs",
       "mix",

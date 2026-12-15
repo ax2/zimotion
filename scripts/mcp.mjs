@@ -41,7 +41,9 @@ const tools = {
     "Render 2–12 labelled input sets against one project snapshot, up to 24 full-size samples across variants and frames. Accept a local comparison JSON path or an inline v1 object. Compare registered pixels offline and pass a selected data file and baseSha256 to produce.",
   produce:
     "Produce named image outputs and video proof frames from one v2 program. Pass input overrides with data and optionally baseSha256 from explore. Set render to start background video jobs and use zimotion_jobs to check them.",
-  init: "Create an editable project in a new or empty directory. Defaults to mixed TS/HTML.",
+  init: "Create an editable project in a new or empty directory. Defaults to mixed TS/HTML. Choose program or page and set controls to true for editable parameter labels and limits.",
+  inputs:
+    "Check default inputs, declared control constraints and output sizes without executing the program. Optionally supply a JSON data object or file and a reviewed baseSha256. Returns merged inputs.",
   edit: "Write a revised plan to a new JSON file. Use shot-1, shot-2, etc. Supply a changed title or caption. Closing titles also update the brief.",
   build:
     "Build a new editable project from an inline creative v1 plan or a local plan JSON file.",
@@ -272,6 +274,7 @@ function server(workspace) {
             operation === "sdk" ||
             operation === "context" ||
             operation === "source" ||
+            operation === "inputs" ||
             operation === "inspect" ||
             operation === "check",
           destructiveHint: operation === "jobs",

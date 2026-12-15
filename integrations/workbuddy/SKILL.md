@@ -53,6 +53,12 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 通过 MCP 可用 `zimotion_source` 取得 baseSha256，`zimotion_revise` 提交完整的新场景文件到新目录。通过 `zimotion_produce` 传 variants 和 data 取样，或传 render 为 true 在后台渲染。遇到 SOURCE_STALE 重新读取源码，保留用户已做的改动。只在用户希望先选风格或验收内置模板时，使用 `node $zi create concepts --title "万物有声"` 或 `zimotion_create`。每个方向从 `project.zim` 继续。
 
+## 修改已有参数或让用户自己调整
+
+先读 `docs/design/21-INPUT-CONTROLS.md`。用 `node $zi inputs idea.zim` 或 `zimotion_inputs` 取得输入名、默认值、限制、输出和摘要。首个程序可带 `--template program --controls` 或 `--template page --controls`，按实际创意修改 `inputs`、`controls` 和场景代码。不要把样例中的键名当成引擎规定。只在用户想交互调参时运行前台 `node $zi tune idea.zim`，临时地址仅在本机私下使用。不会自动打开浏览器，按 Ctrl+C 或闲置 15 分钟后结束。只取样帧时优先 snapshot。
+
+收到导出的 JSON 时，先以 `node $zi inputs idea.zim --data chosen.json --base-sha256 $sha` 校验，$sha 是选择该版时取得的完整源摘要。用相同参数、规格和指定帧执行 snapshot 复核，交付多规格时给 produce 传相同的 data 和摘要。下载的参数文件只含值，须另行记录源摘要、规格和帧号。对比当前帧时注意 produce 生成的样帧来自各输出声明。
+
 ## 从同一份程序选稿
 
 用户需要比较多组参数时，按 `docs/design/18-COMPARE-INPUTS.md` 准备 choices.json，基于工程实际输入和可用画幅执行 `node $zi explore idea.zim choices.json selection --variant wide --variant portrait` 或 `zimotion_explore`。2–12 组，总计不超过 24 张。建议先看总览，再用离线页或指定 PNG 检查关键帧。说明哪项输入影响哪一处，按目标判断，不能把变化像素数量当作审美评分。

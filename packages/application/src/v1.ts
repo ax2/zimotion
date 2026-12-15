@@ -1,4 +1,16 @@
 export {
+  startTuningSession,
+  type TuningFrame,
+  type TuningSession,
+  type TuningModel,
+  type TuningOptions,
+} from "./tune.js";
+export {
+  inspectInputs,
+  type InspectInputsOptions,
+  type ProgramParameters,
+} from "./parameters.js";
+export {
   importVideo,
   type ImportVideoOptions,
   inspectVideo,

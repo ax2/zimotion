@@ -245,6 +245,187 @@
           }
         }
       }
+    },
+    "controls": {
+      "type": "object",
+      "description": "Each control refers to an existing input. parseInputControls checks types, current values, unique option values, limits and step alignment.",
+      "maxProperties": 64,
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+        "not": {
+          "enum": ["constructor", "prototype"]
+        }
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "const": "text"
+              },
+              "label": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "group": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "hint": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "\\S"
+              },
+              "minLength": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4096
+              },
+              "maxLength": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4096
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["color", "toggle"]
+              },
+              "label": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "group": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "hint": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "\\S"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "options"],
+            "properties": {
+              "type": {
+                "const": "select"
+              },
+              "label": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "group": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "hint": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "\\S"
+              },
+              "options": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 64,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["label", "value"],
+                  "properties": {
+                    "label": {
+                      "$ref": "#/$defs/controlLabel"
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string",
+                          "maxLength": 4096
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "const": "number"
+              },
+              "label": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "group": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "hint": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "\\S"
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "step": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "min", "max"],
+            "properties": {
+              "type": {
+                "const": "range"
+              },
+              "label": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "group": {
+                "$ref": "#/$defs/controlLabel"
+              },
+              "hint": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "\\S"
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "step": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        ]
+      }
     }
   },
   "$defs": {
@@ -449,6 +630,12 @@
           ]
         }
       }
+    },
+    "controlLabel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "\\S"
     }
   },
   "dependentRequired": {

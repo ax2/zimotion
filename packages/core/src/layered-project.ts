@@ -7,6 +7,7 @@ import { parseAudio } from "./audio.js";
 import type { AudioClip } from "./audio.js";
 import { createFrameClock } from "./clock.js";
 import type { FrameContext, ProgramInputs, ProjectOutput } from "./clock.js";
+import { parseInputControls, type InputControls } from "./controls.js";
 import { parseInputs, parseOutputs, selectedOutput } from "./outputs.js";
 import type { ProgramOptions } from "./outputs.js";
 import {
@@ -48,6 +49,7 @@ export interface ProjectV2 extends ProjectDimensions {
   readonly audio?: readonly AudioClip[];
   readonly captions?: readonly CaptionTrack[];
   readonly inputs?: ProgramInputs;
+  readonly controls?: InputControls;
   readonly outputs?: readonly ProjectOutput[];
   readonly selectedOutput?: string;
   readonly scenes: readonly (SourceScene | SceneGroup)[];
@@ -143,7 +145,7 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
       "scenes",
       "shots",
     ],
-    ["inputs", "outputs", "selectedOutput", "audio", "captions"],
+    ["inputs", "controls", "outputs", "selectedOutput", "audio", "captions"],
   );
   if (input.schemaVersion !== 2)
     throw new TypeError("Expected schemaVersion 2");
@@ -235,6 +237,9 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
   const inputs = Object.hasOwn(input, "inputs")
     ? parseInputs(input.inputs)
     : undefined;
+  const controls = Object.hasOwn(input, "controls")
+    ? parseInputControls(input.controls, inputs ?? {})
+    : undefined;
   const outputs = Object.hasOwn(input, "outputs")
     ? parseOutputs(input.outputs, dimensions.durationFrames)
     : undefined;
@@ -256,6 +261,7 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
     ...(captions && { captions }),
     ...(audio && { audio }),
     ...(inputs && { inputs }),
+    ...(controls && { controls }),
     ...(outputs && { outputs }),
     ...(selected && { selectedOutput: selected.id }),
   });

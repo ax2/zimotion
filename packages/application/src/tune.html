@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ZiMotion</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="tune.css" />
+    <script type="module" src="tune-client.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 2v13m-5-5 5 5 5-5M2 16v5h20v-5" />
+      </symbol>
+      <symbol id="reset-icon" viewBox="0 0 24 24">
+        <path d="M5.5 6A9 9 0 1 1 3 13M5 3v4h4" />
+      </symbol>
+    </svg>
+    <header>
+      <strong>ZiMotion</strong>
+      <span id="name"></span>
+      <div class="actions">
+        <button class="download" id="data" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <use href="#download" />
+          </svg>
+          导出参数
+        </button>
+        <button class="download primary" id="png" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <use href="#download" />
+          </svg>
+          保存 PNG
+        </button>
+      </div>
+    </header>
+    <main class="viewer" aria-label="画面预览">
+      <div class="toolbar">
+        <nav id="variants" aria-label="切换输出规格"></nav>
+        <span id="size"></span>
+        <button
+          class="plain"
+          id="expand"
+          aria-label="展开画面"
+          title="展开画面"
+          aria-pressed="false"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path class="out" d="M14 2h8v8m0-8-8 8M2 14v8h8m-8 0 8-8" />
+            <path class="in" d="M22 10h-8V2m0 8 8-8M10 22v-8H2m8 0-8 8" />
+          </svg>
+        </button>
+      </div>
+      <div id="screen" aria-busy="true">
+        <img id="picture" alt="渲染预览" hidden />
+        <p id="problem" hidden aria-hidden="true"></p>
+        <div id="pending" aria-hidden="true"></div>
+      </div>
+      <div class="timeline">
+        <div class="transport">
+          <button id="prev" aria-label="上一帧" title="上一帧" disabled>
+            <svg aria-hidden="true" viewBox="0 0 20 20" class="step">
+              <path d="M2 2h2v16H2zm4 8L17 2v16z" />
+            </svg>
+          </button>
+          <input
+            id="frame"
+            aria-label="当前帧"
+            type="number"
+            min="0"
+            step="1"
+            autocomplete="off"
+            disabled
+          />
+          <span id="end"></span>
+          <button id="next" aria-label="下一帧" title="下一帧" disabled>
+            <svg aria-hidden="true" viewBox="0 0 20 20" class="step">
+              <path d="M18 2h-2v16h2zm-4 8L3 2v16z" />
+            </svg>
+          </button>
+          <span id="fps"></span>
+        </div>
+        <input
+          id="scrub"
+          type="range"
+          aria-label="定位帧"
+          min="0"
+          max="1"
+          step="1"
+          value="0"
+          disabled
+        />
+        <div id="ticks" aria-hidden="true"></div>
+      </div>
+    </main>
+    <aside aria-label="调节项目参数">
+      <div class="heading">
+        <h1>参数</h1>
+        <button id="reset" class="plain" disabled title="恢复工程默认值">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <use href="#reset-icon" /></svg
+          >重置
+        </button>
+      </div>
+      <div id="controls"></div>
+    </aside>
+    <footer role="status" aria-live="polite">
+      <span id="status">正在加载</span>
+      <button id="retry" class="plain" hidden>重试</button>
+    </footer>
+  </body>
+</html>

@@ -52,6 +52,8 @@ Engine First；先验证再扩展；双创作接口；内置 AI 与外部 Agent 
 
 外部 Agent：Skills、MCP、CLI JSON、SDK、Async Job、Project/Scene/Asset/Render/Review 工具。
 
+- [输入声明和调参](21-INPUT-CONTROLS.md)让人能在 AI 编写的工程里调整构图、材质或文案并取回参数。将快速连续编辑、改稿回放、导出一致性和本地会话关闭列入回归。
+
 退出条件：两种入口生成兼容工程，共享组件、检查和渲染服务。
 
 ## M3 — Professional Visuals
