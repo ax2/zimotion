@@ -53,6 +53,8 @@ function fieldValue(key, field, value) {
     throw argumentError(
       "Expected " + key + " to be one of " + field.enum.join(", "),
     );
+  if (field.maxLength && [...value].length > field.maxLength)
+    throw argumentError(key + " exceeds " + field.maxLength + " characters");
   if (field.minLength && value.length < field.minLength)
     throw argumentError(key + " requires a value");
   return value;

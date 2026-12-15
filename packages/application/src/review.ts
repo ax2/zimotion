@@ -3,15 +3,18 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { AuthoringError } from "./diagnostics.js";
 import { assertOutputOutsideProject } from "./files.js";
-import { openProject } from "./project.js";
+import { activeOutput, openProgram } from "./project.js";
+import type { ProgramOptions } from "../../core/src/outputs.js";
 import type { ProjectSnapshot } from "./project.js";
 import { previewSnapshot } from "./preview.js";
 import type { BrowserOptions } from "./preview.js";
 
 export function reviewLayout({ project }: ProjectSnapshot) {
   const { width, height, fps, durationFrames } = project;
+  const selected = activeOutput(project);
   const shots = project.schemaVersion === 1 ? project.scenes : project.shots;
   return {
+    ...(selected && { selected }),
     width,
     height,
     fps: { numerator: fps.numerator, denominator: fps.denominator },
@@ -27,12 +30,16 @@ export function reviewLayout({ project }: ProjectSnapshot) {
 export function reviewFrames(
   shots: ReturnType<typeof reviewLayout>["shots"],
   extraFrames: readonly number[],
+  selected?: ReturnType<typeof activeOutput>,
 ) {
-  const defaults = shots.flatMap(({ startFrame, endFrame }) => [
-    startFrame,
-    startFrame + Math.floor((endFrame - startFrame) / 2),
-    endFrame - 1,
-  ]);
+  const defaults =
+    selected?.kind === "image"
+      ? [selected.frame]
+      : shots.flatMap(({ startFrame, endFrame }) => [
+          startFrame,
+          startFrame + Math.floor((endFrame - startFrame) / 2),
+          endFrame - 1,
+        ]);
   const frames = [...new Set([...defaults, ...extraFrames])].sort(
     (a, b) => a - b,
   );
@@ -53,9 +60,10 @@ export async function reviewProject(
   shot: string,
   extraFrames: readonly number[] = [],
   browser: BrowserOptions = {},
+  options: ProgramOptions = {},
 ) {
-  const original = openProject(directory);
-  const revised = openProject(revision);
+  const original = openProgram(directory, options);
+  const revised = openProgram(revision, options);
   const model = reviewLayout(original);
   if (JSON.stringify(model) !== JSON.stringify(reviewLayout(revised)))
     throw new AuthoringError(
@@ -71,7 +79,7 @@ export async function reviewProject(
       "Unknown target shot",
       "Use a shot ID from inspect.",
     );
-  const frames = reviewFrames(model.shots, extraFrames);
+  const frames = reviewFrames(model.shots, extraFrames, model.selected);
   for (const source of [directory, revision])
     assertOutputOutsideProject(source, output);
   const parent = resolve(output);

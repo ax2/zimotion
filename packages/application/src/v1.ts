@@ -1,3 +1,15 @@
+export {
+  readProgramSource,
+  reviseProgram,
+  readSourceRevision,
+  type SourceRevision,
+} from "./revision.js";
+export {
+  produceProject,
+  readProgramInputs,
+  type ProductionOptions,
+} from "./production.js";
+export { createArtwork, type ArtworkOptions } from "./artwork.js";
 export { initProject, exportProject } from "./source-export.js";
 export type { Template } from "./source-export.js";
 export {
@@ -11,9 +23,11 @@ export type {
   CheckOptions,
   PreviewOptions,
 } from "./preview.js";
-export { checkVisualQuality } from "./quality.js";
+export { checkVisualQuality, type QualityOptions } from "./quality.js";
 export { reviewProject } from "./review.js";
-export { openProject } from "./project.js";
+export type { ProgramOptions } from "../../core/src/outputs.js";
+export type { ProgramInputs, ProjectOutput } from "../../core/src/clock.js";
+export { openProject, openProgram, activeOutput } from "./project.js";
 export type { ProjectSnapshot } from "./project.js";
 export { createCover } from "./cover.js";
 export type { CoverOptions } from "./cover.js";

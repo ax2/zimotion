@@ -10,11 +10,20 @@ import {
 } from "../dist/packages/application/src/v1.js";
 import commands from "../dist/packages/application/src/authoring-v1.schema.json" with { type: "json" };
 import creative from "../dist/packages/application/src/creative-v1.schema.json" with { type: "json" };
+import revision from "../dist/packages/application/src/revision-v1.schema.json" with { type: "json" };
 import metadata from "../package.json" with { type: "json" };
 import { executeAuthoring } from "./authoring.mjs";
 
 // Opt in per operation. Provider calls and blocking job waits stay CLI-only.
 const tools = {
+  source:
+    "Inspect a program and read one active authored file, without rendering. File is project-relative. Use the returned baseSha256 for revise.",
+  revise:
+    "Compile whole-file TS or HTML changes into a new project without running them. Pass changes as a v1 object or a workspace path. Inspect code before any render.",
+  create:
+    "Start with a title. Return inline wide/square proofs, editable cover and film projects, a plan and an offline selection page in a new directory. Choose both, bloom or tide. Render full films separately.",
+  produce:
+    "Produce named image outputs and video proof frames from one v2 program. Pass input overrides with data. Set render to start background video jobs and use zimotion_jobs to check them.",
   init: "Create an editable project in a new or empty directory. Defaults to mixed TS/HTML.",
   edit: "Write a revised plan to a new JSON file. Use shot-1, shot-2, etc. Supply a changed title or caption. Closing titles also update the brief.",
   build:
@@ -26,7 +35,7 @@ const tools = {
   inspect:
     "Locate a frame's shot, visible layers and source frames. Defaults to frame 0.",
   quality:
-    "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Returns warnings for human review and an offline preview.",
+    "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Use verifySeek to compare reverse access. Returns warnings, an offline preview, and a contact sheet labelled by global frame (inline up to 4 MiB).",
   review:
     "Compare original and revised projects at shot starts, midpoints, ends and optional frames. Inspect verdict and report for unexpected changes.",
   preview:
@@ -56,6 +65,31 @@ function inputSchema(operation) {
       enum: properties.action.enum.filter((action) => action !== "wait"),
     };
   }
+  if (properties.changes) {
+    const {
+      type,
+      properties: fields,
+      required,
+      additionalProperties,
+    } = revision;
+    properties.changes = {
+      anyOf: [
+        properties.changes,
+        { type, properties: fields, required, additionalProperties },
+      ],
+    };
+  }
+  if (properties.data)
+    properties.data = {
+      anyOf: [
+        properties.data,
+        {
+          type: "object",
+          maxProperties: 64,
+          additionalProperties: { type: ["string", "number", "boolean"] },
+        },
+      ],
+    };
   if (properties.frames)
     properties.frames = { ...properties.frames, maxItems: 24 };
   if (operation === "build") {
@@ -125,12 +159,19 @@ async function call(root, operation, args) {
   try {
     for (const key of [
       "plan",
+      "data",
+      "changes",
       "project",
       "revision",
       "directory",
       "output",
       "destination",
     ]) {
+      if (
+        (key === "data" || key === "changes") &&
+        typeof values[key] !== "string"
+      )
+        continue;
       if (
         key === "plan" &&
         operation === "build" &&
@@ -142,16 +183,21 @@ async function call(root, operation, args) {
     }
     const data = await executeAuthoring(operation, values);
     const result = response(data);
-    if (
-      (operation === "snapshot" || operation === "cover") &&
-      data.bytes <= 4 * 1024 * 1024
-    ) {
-      result.content.push({
-        type: "image",
-        mimeType: "image/png",
-        data: await readFile(data.path, "base64"),
-      });
-    }
+    const images =
+      operation === "create"
+        ? data.looks.map((item) => item.preview)
+        : operation === "quality" || operation === "produce"
+          ? [data.sheet]
+          : operation === "snapshot" || operation === "cover"
+            ? [data.path]
+            : [];
+    for (const path of images)
+      if (statSync(path).size <= 4 * 1024 * 1024)
+        result.content.push({
+          type: "image",
+          mimeType: "image/png",
+          data: await readFile(path, "base64"),
+        });
     return result;
   } catch (error) {
     const location =
@@ -177,7 +223,10 @@ function server(root) {
         description,
         inputSchema: inputSchema(operation),
         annotations: {
-          readOnlyHint: operation === "inspect" || operation === "check",
+          readOnlyHint:
+            operation === "source" ||
+            operation === "inspect" ||
+            operation === "check",
           destructiveHint: operation === "jobs",
           openWorldHint: false,
         },

@@ -194,6 +194,8 @@ async function captureScene(
     fpsDenominator,
     timeSeconds,
     durationFrames,
+    ...(context.inputs && { inputs: context.inputs }),
+    ...(context.output && { output: context.output }),
   };
   let canvas: Awaited<ReturnType<typeof captureCanvasText>> | undefined;
   if (textClip) {

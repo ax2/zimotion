@@ -1,8 +1,8 @@
 # ZiMotion
 
-ZiMotion 是 Zicode 的开源程序化图像与视频引擎。TypeScript 和 HTML/CSS 场景共用同一套工程格式和帧时钟，可导出单张 PNG、图像序列和 MP4。**当前推进 M2 AI 与 Agent**，从创作简报和分镜生成可编辑工程，沿用 M1 的目录工程、无 Key 渲染和公众号封面。
+ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编写 TypeScript、HTML/CSS 和着色器，在同一份工程里定义输入数据、时间、构图与输出。换题材可以直接重写场景，换文案或尺寸只需调整已公开的参数。支持本地无 Key 渲染、源文件改稿、批量 PNG、帧序列和 MP4。
 
-[当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
+[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
 
 ## 快速开始
 
@@ -12,6 +12,36 @@ ZiMotion 是 Zicode 的开源程序化图像与视频引擎。TypeScript 和 HTM
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
 pnpm build
+pnpm zimotion init idea.zim --template program
+pnpm zimotion check idea.zim
+pnpm zimotion produce idea.zim output/proofs
+```
+
+打开结果中的 `page` 查看四种输出。修改 `idea.zim/scenes/main.ts` 可换成任何绘制程序，`idea.zim/zimotion.json` 决定输入、时长和输出规格。HTML/CSS 作者可用 `--template page`。在工程里声明自己的画幅和入口即可扩展题材。
+
+```sh
+pnpm zimotion source idea.zim --file scenes/main.ts
+pnpm zimotion snapshot idea.zim output/panel.png --variant wide
+pnpm zimotion quality idea.zim output/check --variant portrait --frame 132 --verify-seek
+pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
+```
+
+默认 `produce` 只做静态图和视频样张，`--render` 会启动正式视频作业。CLI 加 `--wait` 后依次完成视频，预览页可直接播放已校验的成片。用多次 `--variant ID` 选一部分输出。将参数保存到 JSON，使用 `--data inputs.json` 生成另一版，原件保持不变。输入名、类型和自定义 ID 都从 `check` 返回的工程信息读取。[完整示例和参数](docs/design/14-PROGRAM-AUTHORING.md)
+
+### 从 AI 助手交接代码
+
+本地编程助手可在独立副本中编辑。只具备 MCP 的客户端可以从 `source` 读取当前基准摘要和实际场景代码，通过 `revise` 提交改稿，静态检查后写入新目录。审阅新代码后再执行 `produce`、`quality` 和 `review`。CLI 对应操作为 `pnpm zimotion revise idea.zim changes.json revised.zim`。[改稿格式](packages/application/src/revision-v1.schema.json) · [运行边界](docs/adr/031-agent-source-revision.md)
+
+需要先选画面风格时可用内置模板。以下调用输出两个方向的宽图、方图与选稿页，每个方向持有一份可独立修改的程序，支持继续制作横屏与竖屏视频。
+
+```sh
+pnpm zimotion create output/concepts --title "万物有声" --subtitle "夜间音乐会"
+pnpm zimotion produce output/concepts/tide/project.zim output/selected --variant portrait --render --wait
+```
+
+### 混合场景兼容性检查
+
+```sh
 pnpm zimotion init my-film.zim
 pnpm zimotion check my-film.zim --frame 23 --frame 24
 pnpm zimotion preview my-film.zim output/review
@@ -78,7 +108,7 @@ pnpm zimotion snapshot output/afterlight.zim output/afterlight-cover.png --frame
 pnpm zimotion render output/afterlight.zim output/afterlight-jobs --workers 2 --wait
 ```
 
-有 OpenAI API 凭证时，可以用 `pnpm zimotion plan examples/m2/afterlight-request.json afterlight-plan.json --model MODEL_ID` 从创作请求取得同格式方案。`MODEL_ID` 使用账户中支持 Structured Outputs 的模型，凭证从 `OPENAI_API_KEY` 读取。外部 Agent 可以直接起草相同的 JSON。审看方案后，将它交给 `build`。第一套画面支持三种程序化图形和三套色板，横、竖、方分别排版。[样片和局部改稿](examples/m2/README.md) · [分镜 Schema](packages/application/src/creative-v1.schema.json) · [契约](docs/adr/021-creative-planning.md)
+有 OpenAI API 凭证时，可以用 `pnpm zimotion plan examples/m2/afterlight-request.json afterlight-plan.json --model MODEL_ID` 从创作请求取得同格式方案。`MODEL_ID` 使用账户中支持 Structured Outputs 的模型，凭证从 `OPENAI_API_KEY` 读取。外部 Agent 可以直接起草相同的 JSON。审看方案后，将它交给 `build`。可选择 aura、weave、orbit、bloom、tide 五种分镜起点，创作代码路径不受此列表限制。bloom 和 tide 支持 request.seed，非落款镜头允许同时留空标题与副题。[样片和局部改稿](examples/m2/README.md) · [分镜 Schema](packages/application/src/creative-v1.schema.json) · [契约](docs/adr/021-creative-planning.md)
 
 ### 只改第二镜的标题
 
@@ -98,7 +128,7 @@ pnpm zimotion preview output/revised.zim output/revised-review --frame 47 --fram
 pnpm zimotion quality output/afterlight.zim output/quality --frame 132
 ```
 
-每镜抽查首帧、中帧、末帧，可用多个 --frame 追加帧位，去重后最多 48 帧。打开 page 查看离线画面，report 指向 quality.json，列出各帧的 PNG 路径、像素指标和警告。warnings 中的 near_black、near_white、transparent、solid_color 分别提示近黑、近白、透明和纯色画面。repeated_sample 表示同镜头相邻两次抽样的像素完全一致，可用 previousFrame 定位上一次采样。结合分镜确认是否为有意的淡出或定格。抽样间隔内的运动仍需回看。[阈值与适用范围](docs/adr/025-quality.md)
+每镜抽查首帧、中帧、末帧，可用多个 --frame 追加帧位，去重后最多 48 帧。打开 `sheet` 查看带全局帧号的总览图，橙色帧号提示同帧有警告。用 `--verify-seek` 对照新渲染器逆序取样。若出现 `seek_mismatch`，检查 `forward` 和 `reverse` 两张图片。打开 page 查看离线画面，report 指向 quality.json，列出各帧的 PNG 路径、像素指标和警告。warnings 中的 near_black、near_white、transparent、solid_color 分别提示近黑、近白、透明和纯色画面。repeated_sample 表示同镜头相邻两次抽样的像素完全一致，可用 previousFrame 定位上一次采样。结合分镜确认是否为有意的淡出或定格。抽样间隔内的运动仍需回看。[阈值与适用范围](docs/adr/025-quality.md)
 
 HTML 和 TypeScript 场景中的 DOM 文字和 Canvas 2D 绘字还会检查裁剪（text_clipped）、四边 5% 安全区（text_unsafe）和小于画面短边 2.5% 的字号（text_small）。按 layer、frame 和 example 定位问题。text_scan_limit 表示该层测量不完整。example.source 区分 dom 和 canvas，textLayers 中的 canvasLines 记录该层测得的 Canvas 绘字次数。本帧直接调用 fillText 和 strokeText 时按画布缩放和绘图变换估算边界。离屏转绘、后续擦除和复杂蒙版需另行核实。[DOM 检查](docs/adr/026-text-quality.md) · [Canvas 检查](docs/adr/027-canvas-quality.md)
 
@@ -131,7 +161,11 @@ pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --s
 
 | 工具 | 示例参数 | 结果 |
 |---|---|---|
-| `zimotion_init` | `{"directory":"mixed.zim"}` | 可选的 48 帧入门工程 |
+| `zimotion_source` | `{"project":"idea.zim","file":"scenes/main.ts"}` | 读取基准 SHA、工程、活动源文件和指定模块文本 |
+| `zimotion_revise` | `{"project":"idea.zim","changes":"changes.json","destination":"revised.zim"}` | 也可传变更集对象，验证后写入新工程 |
+| `zimotion_produce` | `{"project":"idea.zim","output":"proofs","variants":["wide","portrait"],"data":{"title":"新标题"}}` | 从同一程序批量出图，传 render 为 true 可启动视频作业 |
+| `zimotion_create` | `{"directory":"concepts","title":"万物有声"}` | 可选模板提案与横方对照图 |
+| `zimotion_init` | `{"directory":"idea.zim","template":"program"}` | 可重写的 TS 起点，HTML 使用 page |
 | `zimotion_build` | `{"plan":"afterlight-plan.json","destination":"film.zim"}` | 从方案文件或内嵌方案对象生成可编辑工程 |
 | `zimotion_edit` | `{"plan":"afterlight-plan.json","output":"revised.json","shot":"shot-2","title":"折叠的光"}` | 生成新方案，确认差异后再 build |
 | `zimotion_check` | `{"project":"film.zim","frames":[89,90]}` | 检查工程并采样切镜两侧 |
@@ -159,7 +193,7 @@ pnpm cover output/ink.png --title "山水之间" --style ink --format square --e
 
 | 选项 | 可选值与输出 |
 |---|---|
-| `--style` | `editorial` 折纸海报、`blueprint` 工程线框、`ink` 水墨山色 |
+| `--style` | `editorial` 折纸海报、`blueprint` 工程线框、`ink` 水墨山色、`bloom` 三维花冠、`tide` 金线海潮 |
 | `--effect` | `none` 原色、`grain` 颗粒、`halftone` 印刷网点、`glow` 柔光 |
 | `--format` | `wide` 横版 1880×800；`square` 方版 1080×1080，单独安排标题与插图 |
 | `--seed` | 指定相同字符串，在固定字体和浏览器环境中复现随机纹理 |

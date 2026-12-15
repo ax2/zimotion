@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { parseAssetManifest } from "../../core/src/assets.js";
+import { selectProgramOutput } from "../../core/src/layered-project.js";
+import { selectedOutput } from "../../core/src/outputs.js";
+import type { ProgramOptions } from "../../core/src/outputs.js";
 import { parseProject } from "../../core/src/project.js";
 import type { Project } from "../../core/src/project.js";
 import type { Resource, Resources } from "../../browser/src/renderer.js";
@@ -94,4 +97,38 @@ export function openProject(
   }
   compileModules(read, [...modules], resources, declaredScripts);
   return { project, resources };
+}
+
+export function selectSnapshot(
+  source: ProjectSnapshot,
+  options: ProgramOptions,
+): ProjectSnapshot {
+  if (options.variant === undefined && options.inputs === undefined)
+    return source;
+  try {
+    if (source.project.schemaVersion !== 2)
+      throw new TypeError(
+        "Use a v2 project to select declared outputs or change inputs",
+      );
+    return {
+      project: selectProgramOutput(source.project, options),
+      resources: source.resources,
+    };
+  } catch (error) {
+    throw new AuthoringError(
+      "PROGRAM_INPUT",
+      "zimotion.json",
+      String(error),
+      "Use check to list outputs and default input types. Supply an existing output id and a JSON object with matching names and types.",
+      { cause: error },
+    );
+  }
+}
+
+export function openProgram(directory: string, options: ProgramOptions = {}) {
+  return selectSnapshot(openProject(directory), options);
+}
+
+export function activeOutput(project: Project) {
+  return project.schemaVersion === 2 ? selectedOutput(project) : undefined;
 }

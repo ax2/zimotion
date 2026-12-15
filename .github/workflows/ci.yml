@@ -130,3 +130,34 @@ jobs:
             output/afterlight-review/**
             output/afterlight-jobs/**/result/render.mp4
             output/afterlight-render.json
+
+  program:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-cjk
+      - name: Compile the documented program and verify custom outputs
+        run: |
+          mkdir -p output
+          node examples/program/acceptance.mjs output/program
+          node scripts/zimotion.mjs create output/concepts --title "万物有声" --subtitle "夜间音乐会"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program-acceptance
+          if-no-files-found: error
+          path: |
+            output/program/custom.zim/**
+            output/program/production-*/*.png
+            output/program/production-*/index.html
+            output/program/production-*/production.json
+            output/program/production-*/mobile/job-*/attempt-*/result/render.mp4
+            output/program/quality/**/quality.json
+            output/program/quality/**/contact-sheet.png
+            output/concepts/**

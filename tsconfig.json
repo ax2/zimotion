@@ -17,5 +17,10 @@
     "types": ["node"],
     "paths": { "/@zimotion/v1/*.js": ["./packages/core/src/*.ts"] }
   },
-  "include": ["packages/*/src/**/*.ts", "examples/**/*.ts"]
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/application/templates/art/*.ts",
+    "packages/application/templates/program.zim/**/*.ts",
+    "examples/**/*.ts"
+  ]
 }

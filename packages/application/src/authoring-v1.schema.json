@@ -5,6 +5,88 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "x-positionals": ["project", "output"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "produce"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "x-flag": "variant"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1
+        },
+        "render": {
+          "type": "boolean"
+        },
+        "workers": {
+          "type": "integer",
+          "enum": [1, 2]
+        },
+        "wait": {
+          "type": "boolean"
+        }
+      },
+      "required": ["schemaVersion", "operation", "project", "output"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["directory"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "create"
+        },
+        "directory": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "style": {
+          "enum": ["both", "bloom", "tide"]
+        },
+        "seed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["schemaVersion", "operation", "directory", "title"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "x-positionals": ["request", "output"],
       "properties": {
         "schemaVersion": {
@@ -66,7 +148,7 @@
           "minLength": 1
         },
         "template": {
-          "enum": ["mixed", "typescript", "html"]
+          "enum": ["mixed", "typescript", "html", "program", "page"]
         }
       },
       "required": ["schemaVersion", "operation", "directory"]
@@ -98,6 +180,14 @@
           },
           "minItems": 1,
           "x-flag": "frame"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": ["schemaVersion", "operation", "project"]
@@ -121,6 +211,14 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": ["schemaVersion", "operation", "project"]
@@ -156,6 +254,14 @@
         },
         "all": {
           "type": "boolean"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": ["schemaVersion", "operation", "project", "output"],
@@ -191,6 +297,14 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": ["schemaVersion", "operation", "project", "output"]
@@ -224,6 +338,14 @@
         },
         "wait": {
           "type": "boolean"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": ["schemaVersion", "operation", "project", "output"]
@@ -302,7 +424,7 @@
           "type": "string"
         },
         "style": {
-          "enum": ["editorial", "blueprint", "ink"]
+          "enum": ["editorial", "blueprint", "ink", "bloom", "tide"]
         },
         "effect": {
           "enum": ["none", "grain", "halftone", "glow"]
@@ -385,6 +507,14 @@
         "shot": {
           "type": "string",
           "minLength": 1
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -424,9 +554,75 @@
           },
           "minItems": 1,
           "x-flag": "frame"
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verifySeek": {
+          "type": "boolean",
+          "x-flag": "verify-seek"
         }
       },
       "required": ["schemaVersion", "operation", "project", "output"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "source"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["schemaVersion", "operation", "project"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "changes", "destination"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "revise"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "changes": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "project",
+        "changes",
+        "destination"
+      ]
     }
   ]
 }

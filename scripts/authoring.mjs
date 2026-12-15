@@ -2,7 +2,13 @@ import {
   AuthoringError,
   initProject,
   checkProject,
-  openProject,
+  openProgram,
+  readProgramSource,
+  reviseProgram,
+  readSourceRevision,
+  activeOutput,
+  produceProject,
+  readProgramInputs,
   inspectFrame,
   previewProject,
   reviewProject,
@@ -15,6 +21,7 @@ import {
   jobStatus,
   exportProject,
   createCover,
+  createArtwork,
   renderImage,
   editCreativePlan,
   buildCreativeProject,
@@ -39,7 +46,34 @@ async function completed(directory) {
   return result;
 }
 export async function executeAuthoring(operation, v) {
+  const options = {
+    ...(v.data !== undefined && { inputs: await readProgramInputs(v.data) }),
+    ...(v.variant !== undefined && { variant: v.variant }),
+  };
   switch (operation) {
+    case "source":
+      return readProgramSource(v.project, v.file);
+    case "revise":
+      return reviseProgram(
+        v.project,
+        typeof v.changes === "string"
+          ? await readSourceRevision(v.changes)
+          : v.changes,
+        v.destination,
+      );
+    case "produce":
+      return produceProject(v.project, v.output, {
+        ...options,
+        variants: v.variants,
+        render: v.render,
+        wait: v.wait,
+        workers: v.workers,
+        browser,
+      });
+    case "create": {
+      const { directory, ...options } = v;
+      return createArtwork(directory, options, browser);
+    }
     case "init":
       return initProject(v.directory, v.template);
     case "plan": {
@@ -70,21 +104,26 @@ export async function executeAuthoring(operation, v) {
       );
     case "check":
       return checkProject(v.project, {
+        ...options,
         target: v.target,
         frames: v.frames,
         browser,
       });
     case "inspect": {
+      const { project } = openProgram(v.project, options);
       const { schemaVersion: projectVersion, ...info } = inspectFrame(
-        openProject(v.project).project,
-        v.frame ?? 0,
+        project,
+        v.frame ?? activeOutput(project)?.frame ?? 0,
       );
       return { schemaVersion: 1, projectVersion, ...info };
     }
     case "snapshot":
-      return snapshotProject(v.project, v.output, v.frame, browser);
+      return snapshotProject(v.project, v.output, v.frame, browser, options);
     case "quality":
-      return checkVisualQuality(v.project, v.output, v.frames, browser);
+      return checkVisualQuality(v.project, v.output, v.frames, browser, {
+        ...options,
+        verifySeek: v.verifySeek,
+      });
     case "review":
       return reviewProject(
         v.project,
@@ -93,10 +132,12 @@ export async function executeAuthoring(operation, v) {
         v.shot,
         v.frames,
         browser,
+        options,
       );
     case "preview":
       return previewProject(v.project, v.output, {
         frames: v.frames,
+        ...options,
         all: v.all,
         browser,
       });
@@ -108,6 +149,7 @@ export async function executeAuthoring(operation, v) {
         v.output,
         v.workers,
         v.framesOnly,
+        options,
       );
       return v.wait ? completed(result.directory) : result;
     }

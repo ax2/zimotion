@@ -4,6 +4,7 @@ import { AuthoringError } from "./diagnostics.js";
 export interface CreativeRequest {
   readonly schemaVersion: 1;
   readonly prompt: string;
+  readonly seed?: string;
   readonly format: "landscape" | "portrait" | "square";
   readonly durationSeconds: number;
 }
@@ -23,7 +24,7 @@ export interface CreativeOutline {
     readonly intent: string;
   };
   readonly assetPlan: {
-    readonly motif: "aura" | "weave" | "orbit";
+    readonly motif: "aura" | "weave" | "orbit" | "bloom" | "tide";
     readonly palette: "amber" | "ultraviolet" | "jade";
     readonly direction: string;
   };
@@ -52,9 +53,14 @@ function invalid(location: string, reason: string): never {
   );
 }
 
-function record(value: unknown, location: string, keys: readonly string[]) {
+function record(
+  value: unknown,
+  location: string,
+  keys: readonly string[],
+  optional: readonly string[] = [],
+) {
   try {
-    return objectWithKeys(value, location, keys);
+    return objectWithKeys(value, location, keys, optional);
   } catch (error) {
     return invalid(location, (error as Error).message);
   }
@@ -97,15 +103,18 @@ function seconds(value: unknown, location: string, min: number, max: number) {
 }
 
 export function parseCreativeRequest(value: unknown): CreativeRequest {
-  const request = record(value, "request", [
-    "schemaVersion",
-    "prompt",
-    "format",
-    "durationSeconds",
-  ]);
+  const request = record(
+    value,
+    "request",
+    ["schemaVersion", "prompt", "format", "durationSeconds"],
+    ["seed"],
+  );
   return Object.freeze({
     schemaVersion: version(request.schemaVersion, "request.schemaVersion"),
     prompt: text(request.prompt, "request.prompt", 4000),
+    ...(Object.hasOwn(request, "seed")
+      ? { seed: text(request.seed, "request.seed", 128) }
+      : {}),
     format: choice(request.format, "request.format", [
       "landscape",
       "portrait",
@@ -159,7 +168,12 @@ function parseOutline(
           ? "closing"
           : "detail";
     if (shot.kind !== kind) invalid(path + ".kind", "Expected " + kind);
-    const headline = text(shot.title, path + ".title", 32);
+    const silent =
+      (asset.motif === "bloom" || asset.motif === "tide") &&
+      kind !== "closing" &&
+      shot.title === "" &&
+      shot.caption === "";
+    const headline = text(shot.title, path + ".title", 32, silent);
     if (kind === "closing" && headline !== title)
       invalid(
         path + ".title",
@@ -197,6 +211,8 @@ function parseOutline(
         "aura",
         "weave",
         "orbit",
+        "bloom",
+        "tide",
       ]),
       palette: choice(asset.palette, "outline.assetPlan.palette", [
         "amber",

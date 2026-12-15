@@ -21,7 +21,7 @@ import {
 import { openProject } from "./project.js";
 import type { ProjectSnapshot } from "./project.js";
 
-export type Template = "html" | "typescript" | "mixed";
+export type Template = "html" | "typescript" | "mixed" | "program" | "page";
 
 function existing(root: string) {
   return new AuthoringError(
@@ -37,6 +37,7 @@ export async function publishSources(
   files: ReadonlyMap<string, Buffer>,
   allowEmpty: boolean,
   reference?: ProjectSnapshot,
+  changed?: readonly string[],
 ) {
   const root = resolve(directory);
   await mkdir(dirname(root), { recursive: true });
@@ -74,7 +75,17 @@ export async function publishSources(
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, files.get(path)!, { flag: "wx" });
     }
-    const rebuilt = openProject(stage);
+    const used = changed ? new Map<string, Buffer>() : undefined;
+    const rebuilt = openProject(stage, used);
+    if (changed && used)
+      for (const name of changed)
+        if (!used.has(name))
+          throw new AuthoringError(
+            "SOURCE_UNREFERENCED",
+            name,
+            "Changed file is not an active project dependency",
+            "Reference the module in the project or another scene file before submitting the change.",
+          );
     if (
       reference &&
       (JSON.stringify(reference.project) !== JSON.stringify(rebuilt.project) ||
@@ -135,9 +146,15 @@ export async function initProject(
   directory: string,
   template: Template = "mixed",
 ) {
-  if (!["html", "typescript", "mixed"].includes(template))
+  if (!["html", "typescript", "mixed", "program", "page"].includes(template))
     throw new RangeError("Unknown project template: " + template);
-  const examples = new URL("../../../../examples/m0/", import.meta.url);
+  const starter = template === "program" || template === "page";
+  const examples = new URL(
+    starter
+      ? "../../../../packages/application/templates/"
+      : "../../../../examples/m0/",
+    import.meta.url,
+  );
   const manifest = await readFile(
     new URL(template + ".zim/zimotion.json", examples),
   );
@@ -152,7 +169,9 @@ export async function initProject(
         : scene.entry.replace(/\.js$/u, ".ts");
     files.set(
       path,
-      await readFile(new URL(scene.kind + ".zim/" + path, examples)),
+      await readFile(
+        new URL((starter ? template : scene.kind) + ".zim/" + path, examples),
+      ),
     );
   }
   return publishSources(directory, files, true);
@@ -164,6 +183,13 @@ export async function exportProject(
   include: readonly string[] = [],
 ) {
   assertOutputOutsideProject(directory, destination);
+  const { files, snapshot } = await collectSources(directory, include);
+  return publishSources(destination, files, false, snapshot);
+}
+export async function collectSources(
+  directory: string,
+  include: readonly string[] = [],
+) {
   const root = realpathSync(directory);
   const files = new Map<string, Buffer>();
   const snapshot = openProject(root, files);
@@ -184,5 +210,5 @@ export async function exportProject(
         read(posix.join(dir, name));
     }
   }
-  return publishSources(destination, files, false, snapshot);
+  return { files, snapshot };
 }

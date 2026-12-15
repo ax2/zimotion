@@ -1,5 +1,7 @@
 import { createFrameClock } from "./clock.js";
-import type { FrameContext } from "./clock.js";
+import type { FrameContext, ProgramInputs, ProjectOutput } from "./clock.js";
+import { parseInputs, parseOutputs, selectedOutput } from "./outputs.js";
+import type { ProgramOptions } from "./outputs.js";
 import {
   identifier,
   integer,
@@ -36,6 +38,9 @@ export interface SceneGroup extends SceneDefinition {
 }
 export interface ProjectV2 extends ProjectDimensions {
   readonly schemaVersion: 2;
+  readonly inputs?: ProgramInputs;
+  readonly outputs?: readonly ProjectOutput[];
+  readonly selectedOutput?: string;
   readonly scenes: readonly (SourceScene | SceneGroup)[];
   readonly shots: readonly Shot[];
 }
@@ -117,15 +122,20 @@ function placement(
 }
 
 export function parseLayeredProject(value: unknown): ProjectV2 {
-  const input = objectWithKeys(value, "project v2", [
-    "schemaVersion",
-    "width",
-    "height",
-    "fps",
-    "durationFrames",
-    "scenes",
-    "shots",
-  ]);
+  const input = objectWithKeys(
+    value,
+    "project v2",
+    [
+      "schemaVersion",
+      "width",
+      "height",
+      "fps",
+      "durationFrames",
+      "scenes",
+      "shots",
+    ],
+    ["inputs", "outputs", "selectedOutput"],
+  );
   if (input.schemaVersion !== 2)
     throw new TypeError("Expected schemaVersion 2");
   const dimensions = projectDimensions(input);
@@ -207,7 +217,54 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
     checked.add(scene.id);
   }
   for (const scene of scenes) visit(scene);
-  return Object.freeze({ schemaVersion: 2, ...dimensions, scenes, shots });
+  const inputs = Object.hasOwn(input, "inputs")
+    ? parseInputs(input.inputs)
+    : undefined;
+  const outputs = Object.hasOwn(input, "outputs")
+    ? parseOutputs(input.outputs, dimensions.durationFrames)
+    : undefined;
+  const selected = outputs?.find((o) => o.id === input.selectedOutput);
+  if (
+    Object.hasOwn(input, "selectedOutput") &&
+    (!selected ||
+      selected.width !== dimensions.width ||
+      selected.height !== dimensions.height)
+  )
+    throw new TypeError(
+      "selectedOutput must name a declared output with matching dimensions",
+    );
+  return Object.freeze({
+    schemaVersion: 2,
+    ...dimensions,
+    scenes,
+    shots,
+    ...(inputs && { inputs }),
+    ...(outputs && { outputs }),
+    ...(selected && { selectedOutput: selected.id }),
+  });
+}
+
+export function selectProgramOutput(
+  source: ProjectV2,
+  options: ProgramOptions,
+): ProjectV2 {
+  const target =
+    options.variant === undefined
+      ? undefined
+      : source.outputs?.find((o) => o.id === options.variant);
+  if (!target && options.variant !== undefined)
+    throw new RangeError("Unknown output: " + options.variant);
+  return parseLayeredProject({
+    ...source,
+    ...(target && {
+      selectedOutput: target.id,
+      width: target.width,
+      height: target.height,
+    }),
+    ...(options.inputs !== undefined && {
+      inputs: parseInputs(options.inputs, source.inputs ?? {}),
+    }),
+  });
 }
 
 export interface ActiveLayer {
@@ -219,6 +276,7 @@ export interface ActiveLayer {
 
 export function layeredTimeline(project: ProjectV2) {
   const timeline = createTimeline(project.shots, project.durationFrames);
+  const output = selectedOutput(project);
   const scenes = new Map(project.scenes.map((scene) => [scene.id, scene]));
   const clocks = new Map(
     project.scenes.map((scene) => [
@@ -243,7 +301,11 @@ export function layeredTimeline(project: ProjectV2) {
             scene,
             path,
             clip,
-            context: clocks.get(scene.id)!.seek(local),
+            context: {
+              ...clocks.get(scene.id)!.seek(local),
+              ...(output && { output }),
+              ...(project.inputs && { inputs: project.inputs }),
+            },
           });
           return;
         }

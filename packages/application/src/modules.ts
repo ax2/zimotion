@@ -12,6 +12,8 @@ const sdkPrefix = "/@zimotion/v1/";
 const jsMime = "text/javascript; charset=utf-8";
 const sdkModules = [
   "scene",
+  "layout",
+  "canvas",
   "animation",
   "clock",
   "motion",

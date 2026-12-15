@@ -6,7 +6,8 @@ import type { Project } from "../../core/src/project.js";
 import type { TextObserver } from "../../browser/src/text-bounds.js";
 import { createBrowserRenderer } from "../../browser/src/renderer.js";
 import { assertVideoSize } from "../../browser/src/encoder.js";
-import { openProject } from "./project.js";
+import { activeOutput, openProgram } from "./project.js";
+import type { ProgramOptions } from "../../core/src/outputs.js";
 import type { ProjectSnapshot } from "./project.js";
 import { assertOutputOutsideProject } from "./files.js";
 import { renderImage, validateImage } from "./image.js";
@@ -15,12 +16,12 @@ import { AuthoringError } from "./diagnostics.js";
 export interface BrowserOptions {
   executablePath?: string;
 }
-export interface PreviewOptions {
+export interface PreviewOptions extends ProgramOptions {
   frames?: readonly number[];
   all?: boolean;
   browser?: BrowserOptions;
 }
-export interface CheckOptions {
+export interface CheckOptions extends ProgramOptions {
   target?: "video" | "image";
   frames?: readonly number[];
   browser?: BrowserOptions;
@@ -59,7 +60,7 @@ function selectedFrames(project: Project, frames: readonly number[]) {
   return unique;
 }
 
-async function captureFrames(
+export async function captureFrames(
   snapshot: ProjectSnapshot,
   frames: readonly number[],
   browser: BrowserOptions,
@@ -99,9 +100,9 @@ export async function checkProject(
   directory: string,
   options: CheckOptions = {},
 ) {
-  const snapshot = openProject(directory);
+  const snapshot = openProgram(directory, options);
   const { project } = snapshot;
-  const target = options.target ?? "video";
+  const target = options.target ?? activeOutput(project)?.kind ?? "video";
   if (target !== "video" && target !== "image")
     throw new RangeError("Expected a video or image target");
   if (target === "video") {
@@ -132,6 +133,11 @@ export async function checkProject(
     shots: (project.schemaVersion === 1 ? project.scenes : project.shots)
       .length,
     target,
+    ...(project.schemaVersion === 2 && {
+      ...(project.inputs && { inputs: project.inputs }),
+      ...(project.outputs && { outputs: project.outputs }),
+      ...(project.selectedOutput && { selectedOutput: project.selectedOutput }),
+    }),
     sampledFrames,
     ...(chromium && { chromium }),
   };
@@ -140,13 +146,20 @@ export async function checkProject(
 export async function snapshotProject(
   directory: string,
   output: string,
-  frame = 0,
+  frame: number | undefined = undefined,
   browser: BrowserOptions = {},
+  options: ProgramOptions = {},
 ) {
   assertOutputOutsideProject(directory, output);
+  const snapshot = openProgram(directory, options);
   return {
     schemaVersion: 1 as const,
-    ...(await renderImage(openProject(directory), output, frame, browser)),
+    ...(await renderImage(
+      snapshot,
+      output,
+      frame ?? activeOutput(snapshot.project)?.frame ?? 0,
+      browser,
+    )),
   };
 }
 
@@ -155,7 +168,12 @@ export async function previewProject(
   output: string,
   options: PreviewOptions = {},
 ) {
-  return previewSnapshot(openProject(directory), directory, output, options);
+  return previewSnapshot(
+    openProgram(directory, options),
+    directory,
+    output,
+    options,
+  );
 }
 
 export async function previewSnapshot(
@@ -170,13 +188,16 @@ export async function previewSnapshot(
   const shots = project.schemaVersion === 1 ? project.scenes : project.shots;
   if (options.all && options.frames?.length)
     throw new RangeError("Choose --all or explicit preview frames");
+  const target = activeOutput(project);
   const frames = options.all
     ? Array.from({ length: project.durationFrames }, (_, i) => i)
     : selectedFrames(
         project,
         options.frames?.length
           ? options.frames
-          : shots.flatMap((shot) => [shot.startFrame, shot.endFrame - 1]),
+          : target?.kind === "image"
+            ? [target.frame]
+            : shots.flatMap((shot) => [shot.startFrame, shot.endFrame - 1]),
       );
   assertOutputOutsideProject(directory, output);
   const parent = resolve(output);
@@ -200,7 +221,7 @@ export async function previewSnapshot(
     );
     const model = {
       schemaVersion: 1 as const,
-      name: basename(resolve(directory)),
+      name: basename(resolve(directory)) + (target ? " · " + target.id : ""),
       width: project.width,
       height: project.height,
       fps: project.fps,

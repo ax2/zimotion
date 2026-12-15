@@ -3,7 +3,18 @@ export interface Fps {
   readonly denominator: number;
 }
 
+export type ProgramInputs = Readonly<Record<string, string | number | boolean>>;
+export interface ProjectOutput {
+  readonly id: string;
+  readonly kind: "image" | "video";
+  readonly width: number;
+  readonly height: number;
+  readonly frame: number;
+}
+
 export interface FrameContext {
+  readonly inputs?: ProgramInputs;
+  readonly output?: ProjectOutput;
   readonly frame: number;
   readonly fpsNumerator: number;
   readonly fpsDenominator: number;

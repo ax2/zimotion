@@ -1,8 +1,15 @@
 import { parseProject } from "../../core/src/project.js";
+import { artCover } from "./art-program.js";
 import { drawCover } from "./cover-art.js";
 import type { ProjectSnapshot } from "./project.js";
 
-export const coverStyles = ["editorial", "blueprint", "ink"] as const;
+export const coverStyles = [
+  "editorial",
+  "blueprint",
+  "ink",
+  "bloom",
+  "tide",
+] as const;
 export const coverEffects = ["none", "grain", "halftone", "glow"] as const;
 export type CoverStyle = (typeof coverStyles)[number];
 export type CoverEffect = (typeof coverEffects)[number];
@@ -67,6 +74,8 @@ export function createCover(options: CoverOptions): ProjectSnapshot {
     !["wide", "square"].includes(format)
   )
     throw new Error("Unknown cover style, effect or format");
+  if (style === "bloom" || style === "tide")
+    return artCover(style, format, title.trim(), subtitle.trim(), seed, effect);
   const square = format === "square";
   const project = parseProject({
     schemaVersion: 1,

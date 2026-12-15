@@ -19,6 +19,15 @@ export type TextObserver = (
 // Runs inside the scene page. Keep all runtime dependencies local.
 export function measureTextBounds(clip: Clip) {
   const lines: TextBounds[] = [];
+  // CSS Overflow 3 §3.3. With a visible HTML root the body's overflow is
+  // applied to the viewport. A body with only fixed children can be 0px tall.
+  const root = getComputedStyle(document.documentElement);
+  const body = getComputedStyle(document.body);
+  const propagate =
+    root.overflowX === "visible" &&
+    root.overflowY === "visible" &&
+    root.contain === "none" &&
+    body.contain === "none";
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   let node = 0;
@@ -53,6 +62,8 @@ export function measureTextBounds(clip: Clip) {
     ) {
       const css = getComputedStyle(parent);
       if (
+        parent === document.documentElement ||
+        (parent === document.body && propagate) ||
         css.display === "inline" ||
         css.display === "contents" ||
         (css.overflowX === "visible" && css.overflowY === "visible")

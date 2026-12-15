@@ -2,6 +2,8 @@ export * from "./animation.js";
 export * from "./motion.js";
 export * from "./assets.js";
 export * from "./clock.js";
+export { selectProgramOutput } from "./layered-project.js";
+export * from "./outputs.js";
 export * from "./project.js";
 export type {
   ProjectV2,
@@ -14,3 +16,5 @@ export type {
 } from "./layered-project.js";
 export * from "./scene.js";
 export * from "./timeline.js";
+export * from "./layout.js";
+export * from "./canvas.js";

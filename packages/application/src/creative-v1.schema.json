@@ -35,6 +35,12 @@
           "type": "integer",
           "minimum": 6,
           "maximum": 60
+        },
+        "seed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Stable generation seed for bloom and tide. Defaults to zimotion."
         }
       },
       "required": ["schemaVersion", "prompt", "format", "durationSeconds"],
@@ -73,7 +79,7 @@
           "properties": {
             "motif": {
               "type": "string",
-              "enum": ["aura", "weave", "orbit"],
+              "enum": ["aura", "weave", "orbit", "bloom", "tide"],
               "description": "Procedural motif used in every shot."
             },
             "palette": {
@@ -111,9 +117,9 @@
               },
               "title": {
                 "type": "string",
-                "minLength": 1,
+                "minLength": 0,
                 "maxLength": 32,
-                "description": "Short headline visible in this shot. The closing headline matches brief.title."
+                "description": "Short headline. Closing matches brief.title. Only bloom and tide may have empty titles before closing, with empty captions."
               },
               "caption": {
                 "type": "string",

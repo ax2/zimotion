@@ -1,6 +1,6 @@
 ---
 name: zimotion
-description: 使用本地最新提交的 ZiMotion。用于从分镜创建或修改短片、制作公众号封面、通过本机 MCP 交接工程、导出 PNG 和 MP4、审阅画面或复现样片。
+description: 使用本地最新提交的 ZiMotion。用于按需求编写 TypeScript 或 HTML 视觉程序，批量制作图片、视频或公众号封面、通过本机 MCP 交接工程、导出 PNG 和 MP4、审阅画面或复现样片。
 ---
 <!-- Managed by ZiMotion WorkBuddy sync -->
 # 用 WorkBuddy 测试 ZiMotion
@@ -28,6 +28,32 @@ $run = New-Item -ItemType Directory -Path ("zimotion-test-" + [guid]::NewGuid().
 Set-Location -LiteralPath $run.FullName
 ```
 
+## 优先创作可修改的程序
+
+本工具适用于任意题材。用户给出新创意时，先读引擎快照中的 `docs/design/14-PROGRAM-AUTHORING.md`，从下列流程起步。示例只用于验收。不要为适应现有模板而更换用户主题、事实或交付规格。
+
+```powershell
+$zi = Join-Path $engine "scripts/zimotion.mjs"
+node $zi init idea.zim --template program
+node $zi source idea.zim --file scenes/main.ts
+node $zi check idea.zim
+node $zi produce idea.zim proofs
+```
+
+在 `scenes/main.ts` 写所需的绘制、相机与帧逻辑，在 `zimotion.json` 公开常改输入并定义实际输出尺寸。若选择 `--template page`，编辑 `scenes/main.html`。同一个工程可以有任意合法的输出 ID。复用已有程序时保留原件，在副本中修改。确认工程代码可信，再执行截图或渲染。程序生成多版时优先使用 `--data inputs.json`，无需复制场景。
+
+```powershell
+node $zi snapshot idea.zim wide.png --variant wide
+node $zi quality idea.zim review --variant portrait --verify-seek --frame 132
+node $zi produce idea.zim delivery --render --workers 2 --wait
+```
+
+返回 `page`、`sheet` 和 `report`。橙色帧号需复核。遇到 `seek_mismatch` 对照正反向 PNG，修正依赖上一帧的状态或构图后重试。没有编码时说明视频为样帧。成片交付按每项 `job.output.video` 定位。回复用户时把程序、使用方式和实测范围放在首位。
+
+通过 MCP 可用 `zimotion_source` 取得 baseSha256，`zimotion_revise` 提交完整的新场景文件到新目录。通过 `zimotion_produce` 传 variants 和 data 取样，或传 render 为 true 在后台渲染。遇到 SOURCE_STALE 重新读取源码，保留用户已做的改动。只在用户希望先选风格或验收内置模板时，使用 `node $zi create concepts --title "万物有声"` 或 `zimotion_create`。每个方向从 `project.zim` 继续。
+
+## 兼容性验收
+
 在当前测试目录通过统一入口创建、检查和导出。默认工程第 24 帧从 TS 切换为 HTML。预览成功后打开 `page` 指向的本地页面；导出成片时使用 `output.video`。CLI 失败时读取 stderr 的 `location` 和 `hint`。
 
 ```powershell
@@ -40,7 +66,7 @@ node $zi export demo.zim delivery.zim
 node $zi render delivery.zim jobs --workers 2 --wait
 ```
 
-生成公众号封面时，将标题、副标题替换为用户提供的文案。风格可选 `editorial`、`blueprint`、`ink`，效果可选 `none`、`grain`、`halftone`、`glow`，画幅可选 `wide` 或 `square`。静态图片链路只需 Chromium。
+生成公众号封面时，将标题、副标题替换为用户提供的文案。风格可选 `editorial`、`blueprint`、`ink`、`bloom`、`tide`，效果可选 `none`、`grain`、`halftone`、`glow`，画幅可选 `wide` 或 `square`。静态图片链路只需 Chromium。
 
 ```powershell
 node $zi cover cover.png --title "山水之间" --subtitle "沿着江岸，读一座城" --style ink --effect grain --format wide

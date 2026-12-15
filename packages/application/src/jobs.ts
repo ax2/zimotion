@@ -18,7 +18,8 @@ import { join, resolve } from "node:path";
 import { parseProject } from "../../core/src/project.js";
 import type { Resource } from "../../browser/src/renderer.js";
 import { assertOutputOutsideProject } from "./files.js";
-import { openProject } from "./project.js";
+import { activeOutput, openProgram } from "./project.js";
+import type { ProgramOptions } from "../../core/src/outputs.js";
 import type { ProjectSnapshot } from "./project.js";
 import { checkWorkers, renderSnapshot } from "./render.js";
 import type { FrameCheckpoints } from "./render.js";
@@ -99,10 +100,27 @@ export function createJob(
   outputDir: string,
   workers = 1,
   framesOnly = false,
+  options: ProgramOptions = {},
 ) {
   checkWorkers(workers);
   assertOutputOutsideProject(projectDir, outputDir);
-  const { project, resources } = openProject(projectDir);
+  return createSnapshotJob(
+    openProgram(projectDir, options),
+    outputDir,
+    workers,
+    framesOnly,
+  );
+}
+
+export function createSnapshotJob(
+  { project, resources }: ProjectSnapshot,
+  outputDir: string,
+  workers: number,
+  framesOnly = false,
+) {
+  checkWorkers(workers);
+  if (activeOutput(project)?.kind === "image")
+    throw new RangeError("Use snapshot or produce for an image output");
   const snapshot = JSON.stringify({
     project,
     resources: [...resources].map(([path, { contentType, body }]) => ({

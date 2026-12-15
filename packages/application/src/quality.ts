@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
-import { rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type {
   TextBounds,
   TextObserver,
 } from "../../browser/src/text-bounds.js";
 import { PNG } from "pngjs";
-import { openProject } from "./project.js";
-import { previewSnapshot } from "./preview.js";
+import { contactSheet } from "./thumbnail.js";
+import { openProgram } from "./project.js";
+import type { ProgramOptions } from "../../core/src/outputs.js";
+import { captureFrames, previewSnapshot } from "./preview.js";
 import type { BrowserOptions } from "./preview.js";
 import { reviewFrames, reviewLayout } from "./review.js";
 
@@ -19,8 +21,7 @@ const thresholds = {
   minFontFraction: 0.025,
 } as const;
 
-function measure(png: Buffer) {
-  const { data, width, height } = PNG.sync.read(png);
+function measure({ data, width, height }: PNG) {
   const pixels = width * height;
   let dark = 0,
     light = 0,
@@ -69,15 +70,46 @@ interface TextWarning {
   example?: TextBounds;
 }
 
+export interface QualityOptions extends ProgramOptions {
+  readonly verifySeek?: boolean;
+}
+interface SeekWarning {
+  shot: string;
+  frame: number;
+  code: "seek_mismatch";
+  forward: string;
+  reverse: string;
+  reverseSha256: string;
+  changedPixels: number;
+  maxChannelDelta: number;
+}
+
+function difference(a: Buffer, b: Buffer) {
+  let changedPixels = 0,
+    maxChannelDelta = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (a.readUInt32LE(i) === b.readUInt32LE(i)) continue;
+    changedPixels++;
+    for (let j = 0; j < 4; j++)
+      maxChannelDelta = Math.max(
+        maxChannelDelta,
+        Math.abs(a[i + j]! - b[i + j]!),
+      );
+  }
+  return { changedPixels, maxChannelDelta };
+}
+
 export async function checkVisualQuality(
   directory: string,
   output: string,
   extraFrames: readonly number[] = [],
   browser: BrowserOptions = {},
+  options: QualityOptions = {},
 ) {
-  const snapshot = openProject(directory);
+  const snapshot = openProgram(directory, options);
   const model = reviewLayout(snapshot);
-  const frames = reviewFrames(model.shots, extraFrames);
+  const frames = reviewFrames(model.shots, extraFrames, model.selected);
+  const thumbnails = contactSheet(model.width, model.height, frames);
   const samples: {
     shot: string;
     frame: number;
@@ -86,6 +118,7 @@ export async function checkVisualQuality(
   }[] = [];
   const warnings: (
     | TextWarning
+    | SeekWarning
     | {
         shot: string;
         frame: number;
@@ -152,7 +185,8 @@ export async function checkVisualQuality(
       const shot = model.shots.find(
         (item) => frame >= item.startFrame && frame < item.endFrame,
       )!.id;
-      const metrics = measure(png);
+      const source = PNG.sync.read(png);
+      const metrics = measure(source);
       const code = blankSignal(metrics);
       if (code) warnings.push({ shot, frame, code });
       const previous = samples.at(-1);
@@ -167,6 +201,11 @@ export async function checkVisualQuality(
           previousFrame: previous.frame,
         });
       }
+      thumbnails.add(
+        frame,
+        source,
+        warnings.some((item) => item.frame === frame),
+      );
       samples.push({
         shot,
         frame,
@@ -178,23 +217,70 @@ export async function checkVisualQuality(
   );
   const run = dirname(preview.page);
   const report = join(run, "quality.json");
-  const summary = {
-    schemaVersion: 1 as const,
-    frames,
-    chromium: preview.chromium,
-    warnings,
-  };
+  const sheet = join(run, "contact-sheet.png");
   try {
+    const reverseFrames = options.verifySeek
+      ? [...frames].reverse()
+      : undefined;
+    if (reverseFrames) {
+      await captureFrames(
+        snapshot,
+        reverseFrames,
+        browser,
+        async (frame, png) => {
+          const sample = samples.find((s) => s.frame === frame)!;
+          const decoded = PNG.sync.read(png);
+          const hash = createHash("sha256").update(decoded.data).digest("hex");
+          if (hash === sample.metrics.rgbaSha256) return;
+          const original = PNG.sync.read(
+            await readFile(join(run, sample.image)),
+          );
+          const reverse = "reverse-" + String(frame).padStart(6, "0") + ".png";
+          await writeFile(join(run, reverse), png, { flag: "wx" });
+          warnings.push({
+            code: "seek_mismatch",
+            frame,
+            shot: sample.shot,
+            forward: sample.image,
+            reverse,
+            reverseSha256: hash,
+            ...difference(original.data, decoded.data),
+          });
+          thumbnails.add(frame, original, true);
+        },
+        () => {},
+      );
+    }
+    const summary = {
+      schemaVersion: 1 as const,
+      frames,
+      chromium: preview.chromium,
+      warnings,
+      ...(reverseFrames && {
+        seek: {
+          frames: reverseFrames,
+          matched: !warnings.some((w) => w.code === "seek_mismatch"),
+        },
+      }),
+    };
+    await writeFile(sheet, thumbnails.png(), { flag: "wx" });
     await writeFile(
       report,
       JSON.stringify(
-        { ...summary, ...model, thresholds, samples, textLayers },
+        {
+          ...summary,
+          ...model,
+          thresholds,
+          samples,
+          textLayers,
+          sheet: basename(sheet),
+        },
         null,
         2,
       ) + "\n",
       { flag: "wx" },
     );
-    return { ...summary, report, page: preview.page };
+    return { ...summary, report, sheet, page: preview.page };
   } catch (error) {
     await rm(run, { recursive: true, force: true });
     throw error;

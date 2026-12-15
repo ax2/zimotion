@@ -89,6 +89,8 @@ export function installBridge(
       async setFrame(data: FrameData) {
         current = Object.freeze({
           ...data,
+          ...(data.inputs && { inputs: Object.freeze(data.inputs) }),
+          ...(data.output && { output: Object.freeze(data.output) }),
           random: (seed: string) => randomAtFrame(data.frame, seed),
         });
         for (const handler of handlers) await handler(current);

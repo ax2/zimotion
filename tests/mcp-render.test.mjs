@@ -176,8 +176,14 @@ test(
       template: "html",
     });
     const args = { project: "demo", output: "quality", frames: [2, 1, 2] };
-    const normal = await client.run("quality", args);
+    const sample = await client.call("quality", args);
+    const normal = sample.structuredContent;
     assert.deepEqual(normal.warnings, []);
+    assert.equal(sample.content[1].type, "image");
+    assert.equal(
+      sample.content[1].data,
+      await readFile(normal.sheet, "base64"),
+    );
     await writeFile(
       join(directory, "scenes", "rings.html"),
       `<!doctype html><body><script>
@@ -228,7 +234,7 @@ test(
     await writeFile(
       join(directory, "scenes", "rings.html"),
       `<!doctype html><meta charset="utf-8">
- <style>body{margin:0;background:#bbccee}p{position:absolute;left:100px;top:80px;margin:0;font:24px sans-serif;white-space:nowrap}
+ <style>body{margin:0;overflow:hidden;background:#bbccee}p{position:absolute;left:100px;top:80px;margin:0;font:24px sans-serif;white-space:nowrap}
  .cut{width:32px;overflow:hidden}.edge{left:4px; font-size:8px}</style>
  <p id="copy">一行中文长标题</p><p style="opacity:0;left:-80px;font-size:4px">隐藏</p>
  <script>window.zimotion.onFrame(({frame})=>{

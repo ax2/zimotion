@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #121421;
+      color: #fff0d7;
+      font-family: "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    }
+    main {
+      display: flex;
+      height: 100vh;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 6vmin;
+    }
+    h1,
+    p {
+      margin: 0;
+      max-width: 86vw;
+      overflow-wrap: anywhere;
+      text-wrap: balance;
+      text-align: center;
+    }
+    h1 {
+      font-size: 15vmin;
+      line-height: 1.2;
+    }
+    p {
+      font-size: 5vmin;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      margin-top: 3vmin;
+    }
+    i {
+      position: fixed;
+      will-change: transform;
+      width: 140vmax;
+      height: 84vmin;
+      z-index: -1;
+      border-radius: 50%;
+      border: 0.25vmin solid var(--accent);
+      box-shadow:
+        0 0 22vmin var(--accent),
+        inset 0 0 18vmin #b483ff75;
+    }
+    @media (max-aspect-ratio: 1/1) {
+      i {
+        width: 92vmin;
+        height: 140vmin;
+      }
+      h1 {
+        max-width: 70vw;
+      }
+    }
+  </style>
+  <main>
+    <i aria-hidden="true"></i>
+    <h1></h1>
+    <p></p>
+  </main>
+  <script>
+    const title = document.querySelector("h1"),
+      caption = document.querySelector("p"),
+      orbit = document.querySelector("i");
+    window.zimotion.onFrame(async ({ inputs, timeSeconds, output }) => {
+      if (!/^#[\da-f]{6}$/i.test(inputs.accent))
+        throw new Error("Use a six-digit hex accent");
+      document.body.style.setProperty("--accent", inputs.accent);
+      title.textContent = inputs.title;
+      caption.textContent = inputs.subtitle;
+      const phase = inputs.energy * timeSeconds;
+      orbit.style.transform = "rotate(" + Math.sin(phase * 0.7) * 14 + "deg)";
+      title.style.opacity =
+        output?.kind === "image" ? "1" : String(Math.min(1, timeSeconds * 2));
+      title.style.fontSize = "15vmin";
+      await document.fonts.ready;
+      for (let size = 15; size >= 3; size--) {
+        title.style.fontSize = size + "vmin";
+        if (
+          title.offsetHeight + caption.offsetHeight <= innerHeight * 0.57 &&
+          title.scrollWidth <= title.clientWidth + 1 &&
+          caption.scrollWidth <= caption.clientWidth + 1
+        )
+          return;
+      }
+      throw new Error("Shorten title or subtitle to fit the output.");
+    });
+  </script>
+</html>

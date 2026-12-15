@@ -115,6 +115,57 @@
       "items": {
         "$ref": "#/$defs/shot"
       }
+    },
+    "inputs": {
+      "$ref": "#/$defs/inputs"
+    },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "width", "height", "frame"],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/outputName"
+          },
+          "kind": {
+            "enum": ["image", "video"]
+          },
+          "width": {
+            "$ref": "#/$defs/positive"
+          },
+          "height": {
+            "$ref": "#/$defs/positive"
+          },
+          "frame": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "video"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "width": {
+              "multipleOf": 2
+            },
+            "height": {
+              "multipleOf": 2
+            }
+          }
+        }
+      }
+    },
+    "selectedOutput": {
+      "$ref": "#/$defs/outputName"
     }
   },
   "$defs": {
@@ -199,6 +250,40 @@
           }
         }
       }
+    },
+    "outputName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+      "not": {
+        "pattern": "^(?:con|aux|nul|prn|com[1-9]|lpt[1-9])$"
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+        "not": {
+          "enum": ["constructor", "prototype"]
+        }
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "maxLength": 4096
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      }
     }
+  },
+  "dependentRequired": {
+    "selectedOutput": ["outputs"]
   }
 }

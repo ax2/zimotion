@@ -6,6 +6,7 @@
 |---|---|
 | 这次做什么、做到哪一步 | [交付计划](../DELIVERY-PLAN.md) · [当前产品与架构](../PROJECT-PLAN.md) · [运行命令](../../README.md) |
 | 谁要用、要做成什么样 | [愿景](01-PRODUCT-VISION.md) · [PRD](02-PRD.md) · [竞品研究](12-COMPETITIVE-RESEARCH.md) |
+| 如何让 Agent 编写任意程序并批量交付 | [程序创作与验收](14-PROGRAM-AUTHORING.md) · [接口决策](../adr/029-program-outputs.md) |
 | 图片和视频怎样才算好 | [同题设计与评审卡](13-ART-DIRECTION.md) · [风格系统](04-VISUAL-SYSTEM.md) · [五类作品](05-SHOWCASE-BENCHMARKS.md) |
 | 如何实现与回归 | [技术设计](03-TDD.md) · [ADR](10-ADR-REGISTER.md) · [质量计划](11-QUALITY-TEST-PLAN.md) · [M0 实测](../M0.md) |
 | 怎么组织工作 | [路线图](07-ROADMAP.md) · [任务编号](08-TASKS.md) · [工程规范](../../AGENTS.md) · [创作提示](06-PROMPT-COOKBOOK.md) |

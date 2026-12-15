@@ -9,6 +9,7 @@ import {
 import type { CreativePlan, CreativeProvider } from "./creative.js";
 import { AuthoringError } from "./diagnostics.js";
 import { publishFile } from "./files.js";
+import { isLook, publishArtwork } from "./art-program.js";
 import { publishSources } from "./source-export.js";
 
 export async function readCreativeJson(file: string): Promise<unknown> {
@@ -76,13 +77,14 @@ const sizes = {
 const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
 
 function shotTimeline(outline: CreativePlan["outline"]) {
+  const { motif } = outline.assetPlan;
   let cursor = 0;
   const shots = outline.storyboard.map((shot, index) => {
     const startFrame = cursor;
     cursor += shot.durationSeconds * fps.numerator;
     return {
       id: "shot-" + (index + 1),
-      scene: "spectral",
+      scene: isLook(motif) ? motif : "spectral",
       startFrame,
       endFrame: cursor,
       sourceStartFrame: startFrame,
@@ -160,6 +162,7 @@ export async function buildCreativeProject(
   const { request, outline } = parseCreativePlan(value);
   const durationFrames = request.durationSeconds * fps.numerator;
   const shots = shotTimeline(outline);
+  const { motif } = outline.assetPlan;
   const project: ProjectV2 = {
     schemaVersion: 2,
     ...sizes[request.format],
@@ -167,9 +170,9 @@ export async function buildCreativeProject(
     durationFrames,
     scenes: [
       {
-        id: "spectral",
+        id: isLook(motif) ? motif : "spectral",
         kind: "typescript",
-        entry: "scenes/spectral.js",
+        entry: isLook(motif) ? "scenes/program.js" : "scenes/spectral.js",
         durationFrames,
       },
     ],
@@ -186,6 +189,39 @@ export async function buildCreativeProject(
       end: shots[index]!.endFrame,
     })),
   };
+  if (isLook(motif)) {
+    const closing = visibleContent.shots.at(-1)!;
+    const frame =
+      closing.start + Math.floor((closing.end - closing.start) * 0.75);
+    const responsive: ProjectV2 = {
+      ...project,
+      inputs: {
+        title: closing.title,
+        subtitle: closing.caption,
+        seed: request.seed ?? "zimotion",
+        scale: 1,
+        light: 1,
+        energy: 1,
+      },
+      outputs: [
+        { id: "wide", kind: "image", width: 1880, height: 800, frame },
+        { id: "square", kind: "image", ...sizes.square, frame },
+        { id: "landscape", kind: "video", ...sizes.landscape, frame },
+        { id: "portrait", kind: "video", ...sizes.portrait, frame },
+      ],
+    };
+    const output = await publishArtwork(destination, responsive, {
+      ...visibleContent,
+      shots: visibleContent.shots.map((shot) =>
+        shot.kind === "closing" ? { ...shot, title: "", caption: "" } : shot,
+      ),
+      motif,
+      poster: false,
+      effect: "none",
+      seed: "",
+    });
+    return { ...output, durationFrames, shots: shots.length };
+  }
   const template = new URL(
     "../../../../packages/application/templates/spectral.ts",
     import.meta.url,

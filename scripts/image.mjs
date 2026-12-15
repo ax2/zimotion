@@ -36,7 +36,7 @@ if (mode === "project") {
   });
   if (positionals.length !== 1 || !values.title)
     throw new Error(
-      "Usage: pnpm cover <output.png> --title TEXT [--subtitle TEXT] [--style editorial|blueprint|ink] [--effect none|grain|halftone|glow] [--format wide|square] [--seed TEXT]",
+      "Usage: pnpm cover <output.png> --title TEXT [--subtitle TEXT] [--style editorial|blueprint|ink|bloom|tide] [--effect none|grain|halftone|glow] [--format wide|square] [--seed TEXT]",
     );
   snapshot = createCover(values);
   output = positionals[0];

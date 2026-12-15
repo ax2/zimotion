@@ -40,16 +40,20 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
       "build",
       "check",
       "cover",
+      "create",
       "edit",
       "export",
       "init",
       "inspect",
       "jobs",
       "preview",
+      "produce",
       "quality",
       "render",
       "review",
+      "revise",
       "snapshot",
+      "source",
     ].map((name) => "zimotion_" + name),
   );
   for (const { name, inputSchema } of tools) {
@@ -82,7 +86,13 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
   }
   await symlink(outside, join(root, "link"), "junction");
   for (const [name, args] of [
+    [
+      "revise",
+      { project: ".", changes: "../secret.json", destination: "new.zim" },
+    ],
+    ["source", { project: "link/x.zim", file: "scenes/entry.ts" }],
     ["init", { directory: "../escape" }],
+    ["create", { directory: "link/new/covers", title: "不出界" }],
     ["init", { directory: "COM¹.zim" }],
     ["init", { directory: "file.zim:stream" }],
     ["init", { directory: join(outside, "absolute") }],
@@ -99,6 +109,8 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
         shot: "shot-1",
       },
     ],
+    ["produce", { project: ".", output: "draft", data: "link/params.json" }],
+    ["snapshot", { project: ".", output: "a.png", data: "../params.json" }],
     ["check", { project: ".." }],
     ["jobs", { action: "cancel", directory: "link" }],
   ]) {

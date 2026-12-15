@@ -6,6 +6,10 @@
 
 自主拥有 Project Model、Scene Runtime、FrameClock、Timeline、Animation Evaluator、Render Scheduler、Asset Graph、Quality System。使用通用基础设施，不依赖其他完整视频产品。
 
+### 一次编译，多种输出
+
+工程 v2 可声明命名输出与标量输入。CLI、MCP 和 SDK 共用输入校验，应用服务只读取一次源码和素材。在独立且不可变的模型中解析各目标，层级时间线保留局部帧，输出记录保留全局取样帧。后台剪辑使用同一快照，等待和恢复沿用 Job 接口。源码读取和版本化改稿只做依赖扫描、编译和工程校验，不执行场景。视觉程序位于用户工程和可选模板，Core 和 Renderer 不判断题材。详见 [ADR-029](../adr/029-program-outputs.md)、[ADR-030](../adr/030-frame-design-tools.md)、[ADR-031](../adr/031-agent-source-revision.md) 与 [ADR-032](../adr/032-verify-seek.md)。
+
 ## 2. 技术栈
 
 | 领域 | 选择 | 状态 |

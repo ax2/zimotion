@@ -111,3 +111,11 @@ M2 的本地 stdio 工具复用作者服务和作业目录，支持外部 Agent 
 ## ADR-027 · Canvas 绘字复核
 
 [Canvas 检查](../adr/027-canvas-quality.md)在帧执行期间收集绘字几何，结合图层裁剪及显示缩放生成提示。
+
+## ADR-028 至 ADR-032 · 通用程序创作与验收
+
+- [028 · 可选视觉方向](../adr/028-art-programs.md)验收模板出图和程序交接。
+- [029 · 参数与命名输出](../adr/029-program-outputs.md)允许一份源码跨媒体输出。取代 028 试验中每个画幅单独保留代码的做法。
+- [030 · 逐帧设计工具](../adr/030-frame-design-tools.md)把布局、画布和文字适配开放给任意场景。
+- [031 · 源码改稿](../adr/031-agent-source-revision.md)允许外部 Agent 以具体版本为基础提交代码。
+- [032 · 逆序检查](../adr/032-verify-seek.md)提供可选的顺序依赖证据。
