@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion local batch job status v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "directory",
+    "snapshotSha256",
+    "workers",
+    "phase",
+    "attempt",
+    "pid",
+    "completed",
+    "restored",
+    "retries",
+    "cancelRequested",
+    "kind",
+    "rows",
+    "total",
+    "render",
+    "baseSha256",
+    "recordsSha256",
+    "failed",
+    "restoredFrames"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "directory": {
+      "type": "string",
+      "minLength": 1
+    },
+    "snapshotSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "workers": {
+      "enum": [1, 2]
+    },
+    "phase": {
+      "enum": [
+        "queued",
+        "rendering",
+        "encoding",
+        "succeeded",
+        "cancelled",
+        "interrupted",
+        "failed"
+      ]
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "completed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "restored": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "retries": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cancelRequested": {
+      "type": "boolean"
+    },
+    "diagnostic": {
+      "type": "string"
+    },
+    "kind": {
+      "const": "batch"
+    },
+    "rows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4096
+    },
+    "render": {
+      "type": "boolean"
+    },
+    "baseSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "recordsSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "failed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "restoredFrames": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "page": {
+      "type": "string",
+      "minLength": 1
+    },
+    "report": {
+      "type": "string",
+      "minLength": 1
+    },
+    "current": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["row", "id", "variant", "frames", "totalFrames"],
+      "properties": {
+        "row": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frames": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalFrames": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "phase": {
+            "const": "succeeded"
+          }
+        }
+      },
+      "then": {
+        "required": ["report", "page"],
+        "properties": {
+          "failed": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "phase": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "required": ["diagnostic"]
+      }
+    }
+  ]
+}

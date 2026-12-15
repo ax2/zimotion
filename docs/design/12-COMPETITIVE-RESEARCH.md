@@ -51,3 +51,9 @@ Remotion 现有[编程 Agent 入门](https://www.remotion.dev/docs/agents/)、[A
 ## 已有视频进入创作程序
 
 [Remotion Video](https://www.remotion.dev/docs/media/video)支持组件化播放、速率、音高与预览尺寸控制，提供解码回退机制。[OffthreadVideo](https://www.remotion.dev/docs/offthreadvideo)也是在程序中用现成素材的重要路径。应以“创作者能否快速挑到想要的画面、知道时间和声音如何对应、移到另一台机器后复现”为对照。ZiMotion 将低成本选片与完整导入分开。按源序号查看总览，按摘要选片，在任意场景里读回已核实的画面。代价是需要预处理并保存序列，长镜头、音高保持和实时预览仍有差距。[首版范围与验收](20-VIDEO.md)
+
+## 预检与批量交付
+
+[Remotion 的参数化渲染](https://www.remotion.dev/docs/parameterized-rendering)把程序和输入分开，[Schema](https://www.remotion.dev/docs/schemas)可在执行前验证合并后的输入，在 Studio 中有对应控件的类型可直接编辑。[Creatomate 的 Feed](https://creatomate.com/docs/fundamentals/bulk-generation/how-a-feed-works)让编辑者在表格里维护逐行素材和文案。两种工作方式各有长处。前者给程序作者约束能力，后者让非程序员容易核对整批内容。
+
+对 ZiMotion，预检需回答三个问题。哪些数据有误、会生成多少实际帧、最终输出能否追溯到审过的程序与数据。第一版允许每行同时交付多个图片和视频规格，独立改稿用报告中的参数重放。取舍是本机预检只检查声明与代价，无法发现必须执行程序才能看到的错字、构图或依赖数据的错误。先给高风险记录出样，失败定位到记录和规格，恢复后检查复用量。[使用边界和实测流程](22-BATCH.md)

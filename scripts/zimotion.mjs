@@ -119,6 +119,7 @@ try {
     result = await executeAuthoring(operation, values);
   }
   console.log(JSON.stringify(result));
+  if (operation === "batch-check" && !result.valid) process.exitCode = 1;
 } catch (error) {
   const report = diagnostic(operation, error, location);
   console.error(JSON.stringify(report));

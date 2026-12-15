@@ -233,6 +233,8 @@ CLI 支持非交互、JSON 输出、退出码、进度、取消和恢复。
 
 [控件约束](../adr/044-program-controls.md)由 Core 校验默认和最终输入。`inputs` 经 Application Service 返回输入与规格，CLI、MCP 共享。前台 [tune](../adr/045-local-tuning.md) 仅显式绑定回环地址并持有不可变工程，同源请求通过同一 Project Model 选择规格和输入。预览在同一个浏览器内串行渲染，参数改变时释放上一个上下文。控制面与场景分开，场景不能决定服务的读写路径。
 
+[数据表预检](../adr/046-batch-records.md)和提交共用程序读取与规格选择。应用层将 CSV 或 JSON 解释为输入增量，冻结源码、资源、记录、规格和渲染模式。Core 和场景只接收一条合并后的输入。[批次](../adr/047-batch-jobs.md)和单片作业共用排他认领、进程状态及取消裁决。完整输出按内容验证再复用，未完成视频按帧恢复。报告的计数单位为记录与输出的组合。
+
 MCP 长任务采用 job ID、状态查询、报告和产物获取。Skills 渐进式加载 API、Recipes、Style Guides、Examples 和 Troubleshooting。
 
 ## 13. 插件安全

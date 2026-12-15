@@ -29,6 +29,13 @@ import {
   reviewProject,
   checkVisualQuality,
   snapshotProject,
+  checkBatch,
+  startBatch,
+  batchStatus,
+  cancelBatch,
+  resumeBatch,
+  waitForBatch,
+  isBatchDirectory,
   startRenderJob,
   resumeRenderJob,
   waitForJob,
@@ -50,7 +57,9 @@ const browser = process.env.ZIMOTION_CHROMIUM
   : {};
 
 async function completed(directory) {
-  const result = await waitForJob(directory);
+  const result = await (isBatchDirectory(directory)
+    ? waitForBatch(directory)
+    : waitForJob(directory));
   if (result.phase !== "succeeded")
     throw new AuthoringError(
       "JOB_" + result.phase.toUpperCase(),
@@ -171,6 +180,23 @@ export async function executeAuthoring(operation, v, limits = {}) {
           browser,
         },
       );
+    case "batch-check":
+      return checkBatch(v.project, v.records, {
+        baseSha256: v.baseSha256,
+        recordsSha256: v.recordsSha256,
+        variants: v.variants,
+        render: v.render,
+      });
+    case "batch": {
+      const ticket = await startBatch(v.project, v.records, v.output, {
+        baseSha256: v.baseSha256,
+        recordsSha256: v.recordsSha256,
+        variants: v.variants,
+        render: v.render,
+        workers: v.workers,
+      });
+      return v.wait ? completed(ticket.directory) : ticket;
+    }
     case "produce":
       return produceProject(v.project, v.output, {
         ...options,
@@ -290,11 +316,17 @@ export async function executeAuthoring(operation, v, limits = {}) {
     case "jobs":
       switch (v.action) {
         case "status":
-          return jobStatus(v.directory);
+          return isBatchDirectory(v.directory)
+            ? batchStatus(v.directory)
+            : jobStatus(v.directory);
         case "resume":
-          return resumeRenderJob(v.directory);
+          return isBatchDirectory(v.directory)
+            ? resumeBatch(v.directory)
+            : resumeRenderJob(v.directory);
         case "cancel":
-          return cancelJob(v.directory);
+          return isBatchDirectory(v.directory)
+            ? cancelBatch(v.directory)
+            : cancelJob(v.directory);
         case "wait":
           return completed(v.directory);
       }

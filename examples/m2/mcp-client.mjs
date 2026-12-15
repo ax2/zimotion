@@ -19,6 +19,10 @@ export async function connectMcp(workspace, mode = { pin: "2026-07-28" }) {
       "TEMP",
       "TMP",
       "TMPDIR",
+      // Keep the same render environment when a CLI job is resumed via MCP.
+      "LANG",
+      "DISPLAY",
+      "ZIMOTION_CACHE_EPOCH",
       "PLAYWRIGHT_BROWSERS_PATH",
       "ZIMOTION_FFMPEG",
       "ZIMOTION_CHROMIUM",

@@ -1,15 +1,19 @@
+import {
+  publish,
+  read,
+  write,
+  currentAttempt,
+  claimAttempt,
+  requestCancellation,
+  type Phase,
+  type Attempt,
+} from "./attempts.js";
 import { createHash, randomUUID } from "node:crypto";
 import {
   appendFileSync,
-  closeSync,
   existsSync,
-  fstatSync,
   mkdirSync,
-  mkdtempSync,
-  openSync,
   readFileSync,
-  readSync,
-  readdirSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -24,14 +28,6 @@ import type { ProjectSnapshot } from "./project.js";
 import { checkWorkers, renderSnapshot } from "./render.js";
 import type { FrameCheckpoints } from "./render.js";
 
-type Phase =
-  | "queued"
-  | "rendering"
-  | "encoding"
-  | "cancelled"
-  | "interrupted"
-  | "succeeded"
-  | "failed";
 interface Definition {
   schemaVersion: 1;
   id: string;
@@ -40,14 +36,10 @@ interface Definition {
   workers: number;
   framesOnly: boolean;
 }
-interface Progress {
-  phase: Phase;
-  attempt: number;
-  pid: number;
+interface Progress extends Attempt {
   completed: number;
   restored: number;
   retries: number;
-  diagnostic?: string;
   output?: {
     frames: string;
     chromium: string;
@@ -62,39 +54,6 @@ export interface JobStatus extends Definition, Progress {
 
 const digest = (bytes: Buffer | string) =>
   createHash("sha256").update(bytes).digest("hex");
-const read = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
-const write = (path: string, value: unknown) =>
-  writeFileSync(path, JSON.stringify(value) + "\n", { flag: "wx" });
-
-// A nonempty destination directory cannot be replaced. Only one competing
-// claimant can publish, and readers always see all of the new directory.
-function publish(
-  parent: string,
-  name: string,
-  prepare: (temp: string) => void,
-): boolean {
-  const temp = mkdtempSync(join(parent, ".pending-"));
-  const destination = join(parent, name);
-  try {
-    prepare(temp);
-    try {
-      renameSync(temp, destination);
-      return true;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (
-        code &&
-        ["EEXIST", "ENOTEMPTY", "EPERM", "EACCES"].includes(code) &&
-        existsSync(destination)
-      )
-        return false;
-      throw error;
-    }
-  } finally {
-    rmSync(temp, { recursive: true, force: true });
-  }
-}
-
 export function createJob(
   projectDir: string,
   outputDir: string,
@@ -185,42 +144,6 @@ function initial(attempt: number, phase: Phase): Progress {
   };
 }
 
-// Progress records contain only a phase and bounded numeric counters. Read
-// the last complete record even if the executor stopped during an append.
-function lastProgress(run: string): Progress {
-  const fd = openSync(join(run, "progress.jsonl"), "r");
-  try {
-    const size = fstatSync(fd).size;
-    const tail = Buffer.alloc(Math.min(4096, size));
-    const length = readSync(fd, tail, 0, tail.length, size - tail.length);
-    const end = tail.lastIndexOf(10, length - 1);
-    if (end <= 0) throw new Error("Missing complete progress record");
-    const start = tail.lastIndexOf(10, end - 1) + 1;
-    return JSON.parse(tail.toString("utf8", start, end)) as Progress;
-  } finally {
-    closeSync(fd);
-  }
-}
-
-function alive(pid: number) {
-  if (!Number.isSafeInteger(pid) || pid <= 0)
-    throw new Error("Invalid job executor PID");
-  try {
-    process.kill(pid, 0);
-    if (process.platform === "linux") {
-      // Some container init processes keep a terminated orphan as a zombie.
-      const stat = readFileSync("/proc/" + pid + "/stat", "utf8");
-      return !["Z", "X"].includes(stat.charAt(stat.lastIndexOf(")") + 2));
-    }
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ESRCH") return false;
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-    if ((error as NodeJS.ErrnoException).code === "EPERM") return true;
-    throw error;
-  }
-}
-
 export function jobStatus(directory: string): JobStatus {
   directory = resolve(directory);
   const def = read(join(directory, "job.json")) as Definition;
@@ -237,59 +160,11 @@ export function jobStatus(directory: string): JobStatus {
   )
     throw new Error("Invalid v1 render job");
   checkWorkers(def.workers);
-  let attempt = 0;
-  for (const name of readdirSync(directory)) {
-    if (/^attempt-[1-9]\d*$/u.test(name))
-      attempt = Math.max(attempt, Number(name.slice(8)));
-  }
-  const run = join(directory, "attempt-" + attempt);
-  let progress = attempt ? lastProgress(run) : initial(0, "queued");
-  let cancelRequested = false;
-  if (attempt) {
-    // Observe process exit before reading its final publication.
-    const exited =
-      (progress.phase === "rendering" || progress.phase === "encoding") &&
-      !alive(progress.pid);
-    const verdict = join(run, "result", "decision.json");
-    if (existsSync(verdict)) {
-      const decision = read(verdict) as { cancel: true } | Progress;
-      if ("cancel" in decision) cancelRequested = true;
-      else progress = decision;
-    }
-    if (
-      (progress.phase === "rendering" || progress.phase === "encoding") &&
-      exited
-    ) {
-      progress.phase = cancelRequested ? "cancelled" : "interrupted";
-      progress.diagnostic = "Executor stopped before completion";
-    }
-  }
-  return { ...def, ...progress, directory, cancelRequested };
-}
-
-function claim(status: JobStatus, phase: Phase) {
-  const progress = initial(status.attempt + 1, phase);
-  const name = "attempt-" + progress.attempt;
-  if (
-    !publish(status.directory, name, (temp) =>
-      write(join(temp, "progress.jsonl"), progress),
-    )
-  )
-    throw new Error("Another process already claimed this job attempt");
-  return { progress, run: join(status.directory, name) };
+  return { ...def, ...currentAttempt(directory, initial), directory };
 }
 
 export function cancelJob(directory: string) {
-  const status = jobStatus(directory);
-  if (status.phase === "queued") {
-    claim(status, "cancelled");
-  } else if (status.phase === "rendering" || status.phase === "encoding") {
-    publish(
-      join(status.directory, "attempt-" + status.attempt),
-      "result",
-      (temp) => write(join(temp, "decision.json"), { cancel: true }),
-    );
-  }
+  requestCancellation(jobStatus(directory), initial);
   return jobStatus(directory);
 }
 
@@ -308,7 +183,7 @@ export async function executeJob(directory: string, options: ExecutionOptions) {
   const status = jobStatus(directory);
   if (!["queued", "interrupted", "failed", "cancelled"].includes(status.phase))
     throw new Error("Cannot run job in phase " + status.phase);
-  const { progress, run } = claim(status, "rendering");
+  const { progress, run } = claimAttempt(status, "rendering", initial);
   const controller = new AbortController();
   const decision = join(run, "result", "decision.json");
   const checkCancel = () => {

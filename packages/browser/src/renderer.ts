@@ -311,6 +311,7 @@ export async function createPreviewRenderer(
     await previous?.close();
   }
   return {
+    chromiumVersion: browser.version(),
     isConnected: () => browser.isConnected(),
     async capture(project: Project, frame: number) {
       if (closed) throw new Error("Preview renderer is closed");

@@ -1,4 +1,22 @@
 export {
+  checkBatch,
+  type BatchCheck,
+  type BatchIssue,
+  type BatchCheckOptions,
+  type BatchRow,
+  type BatchRecords,
+} from "./batch-records.js";
+export {
+  startBatch,
+  batchStatus,
+  cancelBatch,
+  resumeBatch,
+  waitForBatch,
+  isBatchDirectory,
+  type BatchStatus,
+  type BatchOptions,
+} from "./batch.js";
+export {
   startTuningSession,
   type TuningFrame,
   type TuningSession,

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+  lstat,
   mkdir,
   readFile,
   readdir,
@@ -108,7 +109,10 @@ export async function openFrameCheckpoints(
     async load(frame) {
       let entry;
       try {
-        entry = await readFile(file(frame));
+        const path = file(frame);
+        if (!(await lstat(path)).isFile())
+          throw new Error("Checkpoint must be a regular file");
+        entry = await readFile(path);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT")
           return undefined;

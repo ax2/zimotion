@@ -8,6 +8,7 @@ import {
   AuthoringError,
   diagnostic,
 } from "../dist/packages/application/src/v1.js";
+import recordsSchema from "../dist/packages/application/src/batch-records-v1.schema.json" with { type: "json" };
 import choicesSchema from "../dist/packages/application/src/choices-v1.schema.json" with { type: "json" };
 import commands from "../dist/packages/application/src/authoring-v1.schema.json" with { type: "json" };
 import creative from "../dist/packages/application/src/creative-v1.schema.json" with { type: "json" };
@@ -17,6 +18,10 @@ import { executeAuthoring } from "./authoring.mjs";
 
 // Opt in per operation. Provider calls and blocking job waits stay CLI-only.
 const tools = {
+  "batch-check":
+    "Check a local CSV or JSON record table (or inline v1 rows) against project inputs and selected variants without rendering. Returns issues, output counts, baseSha256 and recordsSha256. Only proceed when valid is true.",
+  batch:
+    "Start a local background batch for a reviewed program and records. Provide both pins from batch_check. By default produces stills and video proofs. Set render for full video. Follow the directory with zimotion_jobs.",
   "caption-import":
     "Add one permitted UTF-8 .srt or .vtt subtitle track to a NEW v2 project. Supply id, optional language and overlay (default burned into all frames) or scene (program-controlled). Distinct cue times required. Pass baseSha256 to check the source version.",
   "caption-export":
@@ -66,7 +71,7 @@ const tools = {
     "Export editable sources and declared assets to a new directory. include paths are project-relative.",
   render:
     "Start a background render. Pass the returned directory to zimotion_jobs. Only succeeded has final output.",
-  jobs: "Query status, cancel or resume a local render using the job directory returned by zimotion_render.",
+  jobs: "Query status, cancel or resume a local render or batch using its returned directory.",
 };
 
 function inputSchema(operation) {
@@ -83,6 +88,20 @@ function inputSchema(operation) {
   if (operation === "jobs") {
     properties.action = {
       enum: properties.action.enum.filter((action) => action !== "wait"),
+    };
+  }
+  if (properties.records) {
+    const {
+      type,
+      properties: fields,
+      required,
+      additionalProperties,
+    } = recordsSchema;
+    properties.records = {
+      anyOf: [
+        properties.records,
+        { type, properties: fields, required, additionalProperties },
+      ],
     };
   }
   if (properties.choices) {
@@ -197,6 +216,7 @@ async function call(workspace, operation, args) {
       "data",
       "changes",
       "choices",
+      "records",
       "project",
       "input",
       "licenseFile",
@@ -206,7 +226,10 @@ async function call(workspace, operation, args) {
       "destination",
     ]) {
       if (
-        (key === "data" || key === "changes" || key === "choices") &&
+        (key === "data" ||
+          key === "changes" ||
+          key === "choices" ||
+          key === "records") &&
         typeof values[key] !== "string"
       )
         continue;
@@ -275,6 +298,7 @@ function server(workspace) {
             operation === "context" ||
             operation === "source" ||
             operation === "inputs" ||
+            operation === "batch-check" ||
             operation === "inspect" ||
             operation === "check",
           destructiveHint: operation === "jobs",

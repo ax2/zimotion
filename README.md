@@ -2,7 +2,7 @@
 
 ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编写 TypeScript、HTML/CSS 和着色器，在同一份工程里定义输入数据、时间、构图与输出。换题材可以直接重写场景，换文案或尺寸只需调整已公开的参数。支持本地无 Key 渲染、源文件改稿、素材导入、批量 PNG、帧序列、WAV 混音和有声 MP4。
 
-[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [可视调参](docs/design/21-INPUT-CONTROLS.md) · [同帧选稿](docs/design/18-COMPARE-INPUTS.md) · [字幕与文字排版](docs/design/19-CAPTIONS.md) · [视频选片](docs/design/20-VIDEO.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
+[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [可视调参](docs/design/21-INPUT-CONTROLS.md) · [批量生产](docs/design/22-BATCH.md) · [同帧选稿](docs/design/18-COMPARE-INPUTS.md) · [字幕与文字排版](docs/design/19-CAPTIONS.md) · [视频选片](docs/design/20-VIDEO.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
 
 ## 快速开始
 
@@ -35,6 +35,10 @@ pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
 ### 先选稿再出片
 
 用 `pnpm zimotion explore idea.zim choices.json output/selection --variant wide --variant portrait` 在同一份程序上比较 2–12 组参数。离线页面支持拖动分界、并排和原图查看，随时切换画幅和关键帧。选中方案后直接下载参数，使用页面中的命令复现当前帧或按原规格交付。比较时不启动整片编码。[准备 choices.json 和复现命令](docs/design/18-COMPARE-INPUTS.md)
+
+### 从表格生成多份图片和视频
+
+用 `pnpm zimotion batch-check idea.zim issues.csv --variant wide --variant square` 预检 CSV 或 JSON。确认总帧数、画幅和数据后用 `batch` 启动可恢复的本机任务。默认生成各规格 PNG，视频需要编码时在预检和提交时都加 `--render`。每条记录可取回完整参数，支持独立改稿和复现。[准备数据、锁定版本和取回文件](docs/design/22-BATCH.md)
 
 ### 视觉编程、素材与声轨
 

@@ -59,6 +59,12 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 收到导出的 JSON 时，先以 `node $zi inputs idea.zim --data chosen.json --base-sha256 $sha` 校验，$sha 是选择该版时取得的完整源摘要。用相同参数、规格和指定帧执行 snapshot 复核，交付多规格时给 produce 传相同的 data 和摘要。下载的参数文件只含值，须另行记录源摘要、规格和帧号。对比当前帧时注意 produce 生成的样帧来自各输出声明。
 
+## 按表批量交付
+
+读取 `docs/design/22-BATCH.md`。先看工程的 `inputs` 输出，按实际字段准备 UTF-8 CSV 或 v1 JSON，用 `node $zi batch-check idea.zim issues.csv --variant wide --variant square` 或 `zimotion_batch_check` 确认 valid、诊断和总帧数。需要压制视频时在预检和执行都加 --render。批量前先抽查长短文案和关键动作。
+
+用 `node $zi batch idea.zim issues.csv delivery --variant wide --variant square --base-sha256 $plan.baseSha256 --records-sha256 $plan.recordsSha256` 或 `zimotion_batch` 锁定预检结果，$plan 是预检返回的对象。通过 `jobs status` 或 `zimotion_jobs` 跟进目录。成功后核对 page、report 和实际文件。错误定位到记录和规格。环境恢复后用 jobs resume 继续，改程序或数据另行预检。只按需要提供交付项，避免分享内部工程快照。
+
 ## 从同一份程序选稿
 
 用户需要比较多组参数时，按 `docs/design/18-COMPARE-INPUTS.md` 准备 choices.json，基于工程实际输入和可用画幅执行 `node $zi explore idea.zim choices.json selection --variant wide --variant portrait` 或 `zimotion_explore`。2–12 组，总计不超过 24 张。建议先看总览，再用离线页或指定 PNG 检查关键帧。说明哪项输入影响哪一处，按目标判断，不能把变化像素数量当作审美评分。

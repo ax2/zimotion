@@ -1236,6 +1236,109 @@
         }
       },
       "required": ["schemaVersion", "operation", "project"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "records"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "batch-check"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "records": {
+          "type": "string",
+          "minLength": 1
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "x-flag": "variant"
+        },
+        "render": {
+          "type": "boolean"
+        },
+        "baseSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "base-sha256"
+        },
+        "recordsSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "records-sha256"
+        }
+      },
+      "required": ["schemaVersion", "operation", "project", "records"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "records", "output"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "batch"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "records": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "x-flag": "variant"
+        },
+        "render": {
+          "type": "boolean"
+        },
+        "workers": {
+          "type": "integer",
+          "enum": [1, 2]
+        },
+        "wait": {
+          "type": "boolean"
+        },
+        "baseSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "base-sha256"
+        },
+        "recordsSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "records-sha256"
+        }
+      },
+      "required": ["schemaVersion", "operation", "project", "records", "output"]
     }
   ]
 }
