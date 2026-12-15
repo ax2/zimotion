@@ -1,5 +1,7 @@
 # ZiMotion Prompt & Creation Cookbook
 
+下文的长片、CLI 和协议片段含未来设想。运行请用[当前命令](../../README.md)与[分镜 Schema](../../packages/application/src/creative-v1.schema.json)。创作先写主形、情绪和主动作，再明确可见标题、阅读区、时长和不能改的事实。至少两个方向各出一张实图，按[评审卡](13-ART-DIRECTION.md)筛选。
+
 ## 1. 提示词结构
 
 建议 Prompt Planner 将用户需求整理成以下字段：

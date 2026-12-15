@@ -1,6 +1,6 @@
 # ZiMotion Technical Design Document
 
-> Version 1.1 · 2026-12-11
+> 技术设计修订 · 2026-12-15 · 下文保留长期目标。可执行接口见[命令与 SDK](../../README.md)，技术选型以[实测记录](../M0.md)为据。
 
 ## 1. 架构目标
 
@@ -11,20 +11,22 @@
 | 领域 | 选择 | 状态 |
 |---|---|---|
 | 语言 | TypeScript | 已确定 |
-| Runtime | Node.js LTS | 具体主版本待 M0 锁定 |
+| Runtime | Node.js 24.12+ | CI 使用 Node 24 |
 | Package | pnpm workspace | 设计基线 |
-| Build | Turborepo + 经验证 bundler | 待验证 |
+| Build | TypeScript 编译器与 Schema 复制脚本 | 已采用 |
 | Browser | Chromium | 设计基线 |
 | Automation | Playwright | 设计基线 |
 | Graphics | DOM/SVG/Canvas/WebGL2 | 设计基线 |
 | 3D | Three.js | 设计基线 |
 | Encoding | FFmpeg | 设计基线 |
-| Tests | Vitest/Playwright Test | 设计基线 |
+| Tests | Node 原生测试与 Playwright | 已采用 |
 | Schema | JSON Schema + TS types | 设计基线 |
 
-所有版本在 M0 依赖审查中锁定。性能数据在基准测试前不得写成事实。
+[依赖锁文件](../../pnpm-lock.yaml)记录实际版本。媒体编码器由宿主提供。性能需注明测试环境。
 
 ## 3. 模块结构
+
+目前代码分为 core、browser、application 和 mcp，CLI 位于 scripts。创作方案由 Application 验证并编译到 v2 工程，样式由随引擎发布的受控源文件实现。静态图和短片共用 FrameClock、浏览器和资源屏障。分镜中的说明文字仅供交接，实际视觉行为由已校验的参数决定。以下列表是未来职责拆分草案。
 
 ```text
 apps/cli
@@ -98,7 +100,7 @@ Scene 是渲染组织单元，Shot 是叙事镜头，不能混为一谈。
 
 ### 5.1 TypeScript
 
-声明式 API 编译到 Project Model / Scene Runtime。提供类型、Schema、示例和错误定位。
+目前用 [defineScene](../../packages/core/src/scene.ts) 注册按帧求值的回调，清单定义镜头和依赖。以下是预期的高级 API 草案。
 
 ```ts
 defineProject({
@@ -115,7 +117,7 @@ defineProject({
 
 ### 5.2 HTML/CSS
 
-HTML Scene 在受控 Chromium 中执行，使用 Frame Bridge：
+HTML Scene 通过 `window.zimotion.onFrame(callback)` 收帧。以下接口为概念说明，当前契约见[桥实现](../../packages/browser/src/bridge.ts)。
 
 ```ts
 interface FrameContext {
@@ -218,7 +220,7 @@ Provider 必须声明能力。模型凭证只能在受控 Provider 层读取，�
 
 CLI 支持非交互、JSON 输出、退出码、进度、取消和恢复。
 
-命令：init/create/storyboard/build/check/preview/render/snapshot/review/edit/export/assets/provider/jobs/doctor/plugin。
+现有 CLI 操作见[应用 Schema](../../packages/application/src/authoring-v1.schema.json)，本地 MCP 见 [ADR-022](../adr/022-local-mcp.md)。自动审阅、插件管理和素材生成将在单独契约评审后开放。
 
 MCP 长任务采用 job ID、状态查询、报告和产物获取。Skills 渐进式加载 API、Recipes、Style Guides、Examples 和 Troubleshooting。
 

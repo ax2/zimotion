@@ -1,10 +1,12 @@
 # ZiMotion Product Requirements Document
 
-> Version 1.1 · 2026-12-11 · MIT · Zicode
+> 产品修订 · 2026-12-15 · MIT · Zicode
 
 ## 1. 产品摘要
 
-ZiMotion 是面向开发者、创作者和 AI Agent 的独立程序化视频创作引擎。它将自然语言、TypeScript 程序和 HTML/CSS 场景转换为可编辑、可复现的视频工程与媒体文件。
+ZiMotion 是面向开发者、创作者和 AI Agent 的独立程序化图像和视频创作引擎。它将分镜、TypeScript 或 HTML/CSS 转换为可编辑的作品。优先发展同题多方向提案、公众号封面、可改稿短片和实际画面审阅。[已交付范围](../DELIVERY-PLAN.md) 与下列版本目标分开管理。
+
+AI 的首要产物是可以复看和修改的创作程序。用户只需说明目标与必须保留的内容。程序提供易懂的文字、形体、材质、光照和时间控制，Agent 负责将程序运行到实图与成片并按评审返修。[Remotion 对标任务](12-COMPETITIVE-RESEARCH.md#专项对标-remotion)
 
 ## 2. 产品原则
 
@@ -22,6 +24,7 @@ Engine First、Agent Native、Dual Creation、AI Parity、Deterministic by Desig
 
 ## 4. 核心场景
 
+- 公众号横方封面、活动主视觉、视频海报及任意指定帧配图。
 - 科技产品宣传片。
 - 动态文字和品牌片头。
 - 科普与数据可视化。
@@ -50,7 +53,8 @@ Engine First、Agent Native、Dual Creation、AI Parity、Deterministic by Desig
 - 素材管理。
 - 音频、字幕。
 - Three.js 3D 适配。
-- 基础视觉组件和风格。
+- 可复用的高规格图形、材质、局部光照、运动与粒子。每个正式方向能在同一分镜上展示独特的形体与节奏。
+- 保留可编辑标题的横方封面、横竖视频，支持无 Key 运行。
 - 内置 AI 创作。
 - 外部 Agent Skills/MCP。
 - 异步渲染 Job。
@@ -59,7 +63,7 @@ Engine First、Agent Native、Dual Creation、AI Parity、Deterministic by Desig
 - 跨平台安装。
 
 ### P2/P3：扩展
-- 高级粒子、Shader、Motion Blur。
+- 通用物理解算器、全场景运动模糊和开放式着色器编辑。
 - 自动质量修复。
 - 插件市场。
 - HTTP API、批量生产。
@@ -79,30 +83,23 @@ Engine First、Agent Native、Dual Creation、AI Parity、Deterministic by Desig
 
 ## 7. 核心体验
 
-### 7.1 提示词创建
+### 7.1 看方向
 
-```bash
-zimotion create --prompt "制作60秒人工智能科技宣传片" --style cinematic-tech --ratio 16:9
+用同一简报和不可改文案看两套主视觉，在手机尺寸和原图各看一次。选择后导出视频工程和封面。文字单独编辑，外部素材需要来源说明。
+
+### 7.2 重建与改稿
+
+```sh
+pnpm zimotion build examples/m2/afterlight-plan.json output/first.zim
+pnpm zimotion preview output/first.zim output/first-review --frame 47 --frame 132 --frame 250
+pnpm zimotion render output/first.zim output/jobs --wait
 ```
 
-生成 Creative Brief、Storyboard、素材计划、工程、预览和质量报告。
+修改方案中的第二镜标题，在新目录构建并对比实际帧。当前能检查相邻帧的像素，基于依赖图只重算相关镜头属于 M4。
 
-### 7.2 代码渲染
+### 7.3 外部 Agent
 
-```bash
-zimotion init demo
-zimotion render ./demo.zim
-```
-
-无 AI Key 也能完成渲染。
-
-### 7.3 局部修改
-
-修改指定 Scene/Shot 时，通过依赖图确定受影响内容，保留无关缓存和工程结构。
-
-### 7.4 外部 Agent
-
-Agent 通过 Skills/MCP/CLI 调用同一 Application Service，长任务采用 job ID + 状态查询。
+Agent 通过 Skills/MCP/CLI 调用相同应用服务，长任务采用作业 ID 和状态查询。交接物包括实际 PNG、可编辑工程、终态和本机路径。
 
 ## 8. AI Parity
 
@@ -113,6 +110,8 @@ Agent 通过 Skills/MCP/CLI 调用同一 Application Service，长任务采用 j
 12 个首批方向：科技未来、高端商业、现代极简、电影质感、科普信息图、3D 几何、复古未来、手绘白板、动漫漫画、动态文字、纪录片、游戏像素。
 
 每种风格需包含设计 Token、排版、构图、动画曲线、转场、镜头运动、组件组合、完整示例。
+
+正式风格的验收采用[主视觉与成片评审](13-ART-DIRECTION.md)。技术样例、已接入的视觉方向和已通过独立评审的标杆分别计数。
 
 ## 10. 非功能需求
 
@@ -126,8 +125,9 @@ Agent 通过 Skills/MCP/CLI 调用同一 Application Service，长任务采用 j
 - 渲染过程可取消、恢复和诊断。
 - AI 凭证与场景执行隔离。
 
-## 11. 验收
+## 11. 1.0 验收
 
+- 同题提案具备实质差异。真实图像和视频通过小图辨识、材质局部、动作节奏、声画重音、独立画幅与改稿复核。
 - TS 和 HTML/CSS 都能生成完整工程。
 - 两者共用同一帧时钟和调度。
 - 任意帧可定位。

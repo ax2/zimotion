@@ -1,42 +1,16 @@
-# ZiMotion Complete Project Knowledge Base
+# ZiMotion 设计与工程索引
 
-**版本：** Complete Design Baseline 1.1  
-**日期：** 2026-12-11  
-**所属产品矩阵：** Zicode  
-**本地目标：** `D:\work\zimotion`  
-**GitHub 目标：** `ax2/zimotion`（公开仓库，尚需实际创建）  
-**许可证决策：** MIT
+2026-12-15 · 本目录承接 Complete Design Baseline 1.1。历史材料保存在原资料包。工作区和 GitHub 的实际进展由交付记录维护。
 
-## 本资料包的目的
-
-本资料包是 ZiMotion 本次设计会话的完整工程知识库，补充此前精简版 `zimotion-engineering-docs.zip` 未包含的产品分析、完整架构、视觉系统、代表作品、示例、验证标准和技术决策。
-
-它不是代码仓库，也不代表项目已经完成 M0 技术验证。文档中将内容分成：
-
-- **已确定决策**：用户明确确认，后续不得随意偏离。
-- **设计基线**：当前推荐方案，可在 ADR 审查后细化。
-- **待验证假设**：必须通过 M0 原型、基准或依赖审查才能冻结。
-- **未来规划**：M1 之后的目标，不代表 1.0 前全部实现。
-
-## 文件索引
-
-| 文件 | 内容 |
+| 需要决定的事 | 入口 |
 |---|---|
-| `01-PRODUCT-VISION.md` | 产品定位、Zicode 矩阵、竞品分析、自研原则 |
-| `02-PRD.md` | 完整产品需求、用户、场景、范围、验收 |
-| `03-TDD.md` | 完整技术设计、数据模型、Runtime、渲染、AI、安全 |
-| `04-VISUAL-SYSTEM.md` | 12 种视觉风格系统与设计规范 |
-| `05-SHOWCASE-BENCHMARKS.md` | 五类代表作品、分镜、技术覆盖和验收 |
-| `06-PROMPT-COOKBOOK.md` | 提示词、Storyboard、TS/HTML 示例和 CLI 工作流 |
-| `07-ROADMAP.md` | M0–M6 里程碑和退出条件 |
-| `08-TASKS.md` | ZM-001 起任务编号、依赖、验收和并行边界 |
-| `09-AGENTS.md` | Codex / WorkBuddy / OpenCode 工程规范 |
-| `10-ADR-REGISTER.md` | 架构决策记录草案 |
-| `11-QUALITY-TEST-PLAN.md` | 测试金字塔、质量评分、确定性和性能基准 |
-| `12-COMPETITIVE-RESEARCH.md` | 竞品与技术选型研究结论、待核实项 |
-| `README.md` | 仓库入口说明 |
-| `LICENSE` | MIT |
-| `.gitignore` | 初始忽略规则 |
+| 这次做什么、做到哪一步 | [交付计划](../DELIVERY-PLAN.md) · [当前产品与架构](../PROJECT-PLAN.md) · [运行命令](../../README.md) |
+| 谁要用、要做成什么样 | [愿景](01-PRODUCT-VISION.md) · [PRD](02-PRD.md) · [竞品研究](12-COMPETITIVE-RESEARCH.md) |
+| 图片和视频怎样才算好 | [同题设计与评审卡](13-ART-DIRECTION.md) · [风格系统](04-VISUAL-SYSTEM.md) · [五类作品](05-SHOWCASE-BENCHMARKS.md) |
+| 如何实现与回归 | [技术设计](03-TDD.md) · [ADR](10-ADR-REGISTER.md) · [质量计划](11-QUALITY-TEST-PLAN.md) · [M0 实测](../M0.md) |
+| 怎么组织工作 | [路线图](07-ROADMAP.md) · [任务编号](08-TASKS.md) · [工程规范](../../AGENTS.md) · [创作提示](06-PROMPT-COOKBOOK.md) |
+
+公开仓库 [ax2/zimotion](https://github.com/ax2/zimotion) 遵循 [MIT](../../LICENSE)。已交付公共接口以版本化 Schema、ADR 和对应的验收工程为准。PRD 与技术设计中标明的未来接口供规划使用。
 
 ## 已确认的项目决策
 
@@ -50,11 +24,3 @@
 8. TypeScript API 与 HTML/CSS 都是一等创作接口。
 9. 第一阶段优先 Engine、确定性渲染和 M0 技术验证。
 10. 无 AI Key 时，CLI 仍能渲染代码工程。
-
-## 重要状态说明
-
-- 本资料包是设计与规划成果，不是实际仓库初始化证明。
-- 不能据此声称 `D:\work\zimotion` 已写入。
-- 不能据此声称 GitHub `ax2/zimotion` 已创建或推送。
-- Node、Chromium、Playwright、FFmpeg、Three.js 等版本必须在 M0 依赖审查中确定。
-- 任何渲染速度、质量分数或兼容性目标，在基准测试完成前均是目标，不是已验证事实。

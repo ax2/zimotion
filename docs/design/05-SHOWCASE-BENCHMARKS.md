@@ -1,5 +1,7 @@
 # ZiMotion Showcase & Engine Validation Benchmarks
 
+M1 五类工程均已[归档](../DELIVERY-PLAN.md)。以下是原始代表题和专业版本的覆盖目标。正式提案先通过[同题设计评审](13-ART-DIRECTION.md)，再逐项扩展到五类。
+
 ## 1. 为什么必须先做五种代表作品
 
 ZiMotion 的核心目标不是证明“能把网页截图编码成 MP4”，而是证明同一套引擎可以稳定支持不同视频表达方式。

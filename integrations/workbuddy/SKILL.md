@@ -1,6 +1,6 @@
 ---
 name: zimotion
-description: 使用本地最新提交的 ZiMotion。从创作分镜构建可编辑视频，制作公众号封面，导出工程 PNG 和 MP4，或复现示例时使用。
+description: 使用本地最新提交的 ZiMotion。用于从分镜创建或修改短片、制作公众号封面、通过本机 MCP 交接工程、导出 PNG 和 MP4、审阅画面或复现样片。
 ---
 <!-- Managed by ZiMotion WorkBuddy sync -->
 # 用 WorkBuddy 测试 ZiMotion
@@ -60,6 +60,14 @@ node $zi preview afterlight.zim afterlight-review --frame 47 --frame 132 --frame
 node $zi snapshot afterlight.zim afterlight.png --frame 250
 node $zi render afterlight.zim afterlight-jobs --workers 2 --wait
 ```
+
+## 交接和视觉复核
+
+支持 MCP stdio 的宿主可以用 `node` 直接启动 `$engine/scripts/zimotion-mcp.mjs`，参数为 `--workspace` 和已有的专用工作目录绝对路径。仅打开可信工程。工具使用相对路径。用 `zimotion_build` 传入方案对象，`zimotion_snapshot` 取得实图，`zimotion_render` 提交后用 `zimotion_job` 查询。CLI 也能继续使用同一工程。仅需测试接入时，在快照根运行 `node --test tests/mcp.test.mjs tests/mcp-render.test.mjs`。
+
+正式交付先读快照下的 `docs/design/13-ART-DIRECTION.md`。按实际简报审阅小图、原图、首帧、动作峰值、切点两侧和落版。文案、主体遮挡或运动有问题时，在新目录改稿重做并复查相邻镜头。给出真实文件、提交 SHA、检查过的帧和未测项，区分视觉自审和独立观众意见。
+
+## 其他示例
 
 测试多图层短片时，可使用随本版本提供的《字有回声》。第 210 帧是第三个镜头的起点。检查命令给出当前镜头、可见图层的完整路径、源帧与裁剪范围。
 

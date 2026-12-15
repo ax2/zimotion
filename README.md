@@ -2,6 +2,8 @@
 
 ZiMotion 是 Zicode 的开源程序化图像与视频引擎。TypeScript 和 HTML/CSS 场景共用同一套工程格式和帧时钟，可导出单张 PNG、图像序列和 MP4。**当前推进 M2 AI 与 Agent**，从创作简报和分镜生成可编辑工程，沿用 M1 的目录工程、无 Key 渲染和公众号封面。
 
+[当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
+
 ## 快速开始
 
 需要 Node.js 24.12 或更新版本、pnpm 11.28.5 和 Chromium。导出视频时还需要支持 `libx264` 的 FFmpeg，可从 PATH 查找或通过 `ZIMOTION_FFMPEG` 指定。
@@ -39,6 +41,23 @@ node $zi render delivery.zim jobs --wait
 `export` 保留作者源码、传递模块、声明素材和常规许可证文件，`--include notes.md` 可随工程交付指定文档。`render` 默认后台运行，用 `jobs status|wait|cancel|resume <作业目录>` 管理。生成公众号封面可用 `zimotion cover`，参数见下文。
 
 命令成功向 stdout 输出 v1 JSON，错误向 stderr 输出带 `code`、`location`、`message` 和 `hint` 的诊断。退出码 0 为成功，1 为执行错误，2 为参数错误。Node 调用者可从构建目录的 `dist/packages/application/src/v1.js` 导入同一服务及对应的类型声明。[公共服务入口](packages/application/src/v1.ts) · [命令参数 Schema](packages/application/src/authoring-v1.schema.json) · [诊断 Schema](packages/application/src/diagnostic-v1.schema.json)
+
+### 外部 Agent 与本地 MCP
+
+安装并构建后，为可信工程准备一个独立的空工作目录。支持 MCP stdio 的宿主可以用以下配置，两个路径换成本机绝对路径。使用 Node 直接启动，保持 stdout 只传协议消息。
+
+```json
+{
+  "mcpServers": {
+    "zimotion": {
+      "command": "node",
+      "args": ["D:/work/zimotion/scripts/zimotion-mcp.mjs", "--workspace", "D:/projects/film-workspace"]
+    }
+  }
+}
+```
+
+工具参数使用工作目录内带 `/` 的相对路径。先让 Agent 用 `zimotion_build` 传入分镜 JSON，接着用 `zimotion_preview` 检查至多 16 帧，或用 `zimotion_snapshot` 查看单帧。需要改稿时写到新目录。`zimotion_render` 返回作业 ID，重连后可用 `zimotion_job` 查询、取消和恢复。小于等于 4 MiB 的 PNG 会同时传给宿主。只在授权的可信工程目录启动，避免无关私有文件。该入口本身无需模型凭证。[十个工具与边界](docs/adr/022-local-mcp.md) · [交接测试](tests/mcp-render.test.mjs)
 
 ### 回归与基准
 
@@ -204,11 +223,12 @@ const reveal = motion.sample("letter", 12, 2);
 - `packages/core` 提供 Project v1/v2、FrameClock、Timeline、动画组合和 TypeScript 场景接口。
 - `packages/browser` 提供 HTML Frame Bridge、Chromium 帧采集和 FFmpeg 编码验证。
 - `packages/application` 负责目录工程快照、TS 编译、静态图片、封面和成片输出。
+- `packages/mcp` 使用本地 stdio 连接外部 Agent 和应用服务。
 - `examples/m0` 包含三个可运行的技术验证工程。
 - [产品与架构规划](docs/PROJECT-PLAN.md) 说明目标用户、工程模型、渲染架构和五类作品的验收方式。
 - [交付计划](docs/DELIVERY-PLAN.md) 列出 M1 工作包及直至 1.0 的退出条件。
 - [M0 当前状态](docs/M0.md) 记录实测结果、环境和已知限制。
-- [原始设计基线](docs/design/00-README.md) 保存 PRD、技术设计、视觉规范和原任务编号。
+- [设计与工程索引](docs/design/00-README.md) 保存 PRD、技术设计、视觉规范和原任务编号。
 - [AGENTS.md](AGENTS.md) 记录工程与协作规范。
 
 接受贡献前请按 [交付计划](docs/DELIVERY-PLAN.md) 确认范围和原任务编号，并运行受影响的测试。项目采用 [MIT 许可证](LICENSE)。

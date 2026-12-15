@@ -1,6 +1,6 @@
 # ZiMotion Architecture Decision Records — Register
 
-本文件记录架构决策草案。除“用户已确认”项目外，其余必须在 M0 通过原型验证后正式接受。
+ADR-001 至 013 保留立项记录，实际评审结论见 [M0](../M0.md#退出评审)。后续契约按编号独立维护。
 
 ## ADR-001 — 独立自研引擎
 
@@ -84,6 +84,14 @@
 **决定：** ZiMotion 仓库使用 MIT。  
 **约束：** 第三方依赖、字体、图片、音乐、模型和示例素材仍需单独审查许可。
 
+## ADR-014 至 020 · 可移植工程与渲染
+
+[工程边界](../adr/014-portable-project.md) · [加载器](../adr/015-project-directory-loader.md) · [静态图片](../adr/016-static-images.md) · [图层与局部帧](../adr/017-layered-project.md) · [动画组合](../adr/018-animation-composition.md) · [渲染作业](../adr/019-render-jobs.md) · [本地作者接口](../adr/020-authoring-cli.md)
+
 ## ADR-021 · 可接手的创作简报和分镜
 
 M2 第一阶段接受独立版本的创作方案。内置 Provider 和外部 Agent 共用校验及工程生成，用同一 v2 工程预览和渲染。[契约](../adr/021-creative-planning.md)
+
+## ADR-022 · 本地 MCP
+
+本机外部 Agent 通过标准输入输出调用同一应用服务，在指定工作区交接方案、PNG 和作业。[契约](../adr/022-local-mcp.md)

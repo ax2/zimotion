@@ -1,86 +1,44 @@
-# ZiMotion Competitive & Technology Research Notes
+# 同类产品研究与设计取舍
 
-> 本文件记录本次产品设计讨论中的研究方向和判断。项目热度、Star、许可、功能和版本会变化；正式立项/发布前必须重新核验官方仓库、文档和许可证。
+2026-12-15 · 依据各产品的公开说明与创作团队的案例复核。以下把公开行为、使用代价和 ZiMotion 的选择分开。未在相同机器上对商业产品做跑分，也没有得到盲评排名。仅研究方法，ZiMotion 自研场景、时间、渲染与审阅逻辑。
 
-## 1. 研究结论
+## 同一个创作任务
 
-市场已出现“AI Agent + 程序化视频”产品。基础的 Agent Skills、MCP、CLI、HTML/CSS 截图转视频不构成长期差异化。
+为一场夜间音乐演出制作主视觉、公众号横方封面和横竖预告。导演希望先看两种差异明显的提案，选中后只换第二镜的一句字。最后要能将工程移到另一台机器重做。用这个任务比较每种方法可以保留什么、哪里需要重新制作。
 
-ZiMotion 应聚焦：
-- 自主项目模型。
-- 确定性帧运行时。
-- TS + HTML/CSS 双接口。
-- 内置 AI + 外部 Agent 双入口。
-- 多轨音频和字幕。
-- 依赖图增量渲染。
-- 视觉导演和质量审查。
-- 专业视觉系统。
+| 产品与可核对的做法 | 在这个任务里的代价或限制 | ZiMotion 要做的具体选择 |
+|---|---|---|
+| [Remotion 参数化](https://www.remotion.dev/docs/parameterized-rendering)将数据、校验和画幅带入合成，便于改稿与批量生产。 | [并发帧与闪烁说明](https://www.remotion.dev/docs/flickering)指出，多页分配帧时依赖上一次渲染的状态会失效。视觉丰富度仍取决于组件本身。 | 每个视觉方向都接受同一份分镜。用乱序、重复帧和跨 Worker 对照判定能否进入生成入口。 |
+| [HyperFrames 浏览器检查与快照](https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-cli/references/lint-validate-inspect.md)将布局、运动、对比度和实际快照放在一起审阅。 | 抽样点之间可能有短促遮挡。有意的出血、叠放需要查看图像才能决定。文档也显式区分跳过浏览器和通过检查。 | 报告写出实际覆盖的帧，优先取切镜前后、动作峰值、阅读停留。每条警告附图，缺测保留为缺测。 |
+| [Motion Canvas 时间事件](https://motioncanvas.io/docs/time-events/)让动作跟随旁白中的命名时刻。 | 默认情况下，调整一个时间事件会带动后续事件。同一段声音换长度时，需要选择哪些落点能移动。 | 以工程帧为基准，将起音、动作峰值、落版关联到镜头。修改时预览受影响区间并复查邻镜。 |
+| [After Effects 时间保护](https://helpx.adobe.com/after-effects/desktop/motion-graphics/add-responsive-design/responsive-design.html)能在改时长时保留入场和退场动作。[运动模糊](https://helpx.adobe.com/after-effects/desktop/apply-effects-and-animation-presets/list-of-effects/time-effects.html)能表达高速移动。 | 嵌套后保护区变化须复核。增加模糊采样会延长渲染，模糊若作用到标题会降低可读性。 | 对主体和文字分层。动作按镜头时长重排，单独保护文字稳定期。速度拖尾只给运动物体，记录渲染成本。 |
+| [Blender 显示变换](https://docs.blender.org/manual/en/5.0/render/color_management/displays_views.html)区分高动态场景和显示映射。[模拟烘焙](https://docs.blender.org/manual/en/latest/physics/baking.html)保留耗时的模拟结果。 | 高光压缩会影响颜色。烘焙会锁定状态，换参数需要重算。不同预览颜色空间可能导致验收误判。 | 分开计算环境光、材质色、掠射光和强光衰减，检查 PNG 与解码帧。状态型模拟有固定步长、种子和失效条件。当前目标是 SDR 成品。 |
+| [Houdini Vellum 约束](https://www.sidefx.com/docs/houdini/nodes/sop/vellumconstraints.html)可分别处理弯曲、伸展、阻尼和固定点。 | 刚度、质量与解算精度关联。简单的弯曲造型也会因通用求解器付出成本。 | 可直接求值的花瓣先用参数曲面。仅对真正需要惯性、碰撞的位置求解。验收明确区分几何变形、解析动力学和数值模拟。 |
+| [Firefly 构图参考](https://helpx.adobe.com/ca/firefly/web/work-with-images/generate-images/match-image-composition-to-reference-image.html)和[风格参考](https://helpx.adobe.com/firefly/web/work-with-images/generate-images/set-styles-for-image-generation.html)分别约束形体和视觉气质。 | 两种相似度都不能直接证明中文断行、标志位置或精确文案正确。 | 分别控制主体、构图、色彩和文字，标题保留为独立可改文本。切换画幅时重新排版，保留显著轮廓和阅读区。 |
+| [Runway Gen-4.5](https://help.runwayml.com/hc/en-us/articles/46974685288467-Creating-with-Gen-4-5)支持通过提示描述运动、运镜、时间与氛围。 | 该页面列出 2–10 秒的单次时长及按秒消耗额度。多镜改稿涉及素材选择、连续性和成本。 | 将生成素材视为可替换、可追溯的输入。先出分镜和低成本预览，经授权才调用付费服务。合成、文字和复现独立运行。 |
 
-## 2. 值得研究的项目
+## 专项对标 Remotion
 
-### Remotion
-研究点：React 视频组件、Composition、渲染工作流、Agent Skills、许可模式。  
-不复用：核心运行时、组件和渲染实现。
+Remotion 现有[编程 Agent 入门](https://www.remotion.dev/docs/agents/)、[Agent Skills](https://www.remotion.dev/docs/agents/skills)、[提示词生成代码的启动模板](https://www.remotion.dev/docs/ai/ai-saas-template)、[静态图片](https://www.remotion.dev/docs/stills)及 [Studio 参数控件](https://www.remotion.dev/docs/schemas)。仅有 AI、命令行或导出 PNG 无法说明 ZiMotion 更好。Remotion 的 React 生态、交互编辑和集成范围是明确的对标项。ZiMotion 当前仍需构建本地源码，并依赖宿主工具，尚无同等的可视化编辑覆盖。
 
-### HyperFrames
-研究点：HTML/CSS/GSAP 风格的网页动画视频表达、Agent 工作流。  
-不复用：其运行时和产品实现。
+优先在“中文创意交付给非工程师”这个任务上争取更短的路径和更强的视觉表现。Agent 拿到一句话，直接写出可运行的画面程序，提交至少两种构图和相应运行结果；作者选定后能单独精调光、形体、动作与一行字。无 Key 使用已有的外部编程 Agent 或本地方案，云模型按用户选定路径使用。
 
-### Givemotion
-研究点：Agent 生成 HTML/CSS、预览、修订、确定性帧和质量审查思路。  
-不复用：代码、内部缓存和运行时。
+| 相同输入下对照 | 记录与目标 | 暂不下结论的情况 |
+|---|---|---|
+| 新用户从空工作目录打开第一张可看的图 | 分列一次性安装、用户输入次数、Agent 工具次数、等待秒数和纠错次数。ZiMotion 热启动目标是一次创作调用得到两组实图和程序。 | 未固定 Agent、模型、提示词、缓存、浏览器、硬件和工具安装状态。 |
+| 同一份中文文案做动静四画幅 | 记录二次人工排版次数、裁切/缺字缺陷、原生程序留存情况。目标是无需手改分辨率，交付宽方封面和横竖视频源工程。 | 抽样只看一种比例或只看预览。 |
+| 只改第二镜标题，再把主色往暖调 | 前者核对所有相邻镜头和修改量，后者核对全局色彩与精确文案。分别记录代码改动、重渲时间和缓存命中。 | 无差异记录或只看了命令退出状态。 |
+| 去品牌、打乱顺序看两组成片 | 记录题名复述、主动作记忆、质感描述、偏好和理由。收集反例，至少三位独立受众用于筛选。 | 仅有作者打分、不同配乐或内容不等价。 |
 
-### OpenMontage
-研究点：脚本、素材、分镜、MCP、视频生成和完整生产流程。  
-不复用：其工作流代码和产品实现。
+当前完成官方文档对照与 ZiMotion 自身测试。保留同一提示词、同等时长和预算的双边实测作为发布条件，不对外宣称已经领先。
 
-### Smashcut
-研究点：本地 Agent 视频工作室、3D/Blender、素材和编辑流程。  
-不复用：其实现。
+## 用创作方法检验设计
 
-### Motion Canvas
-研究点：TypeScript 动画表达、时间线、旁白同步和预览。  
-不复用：其核心动画框架。
+- [ManvsMachine 的 LIFFFE/FFFORMS](https://mvsm.com/project/lifffe-ffforms)把感觉转成一族有生命感的形体。新方向先写一个动词和一个情绪，例如“绽放时突然放开”，再设计形体和运动。换色不计为第二个方案。
+- [Builders Club 的 Gabrielle Chanel 制作说明](https://builders-club.com/projects/chanel-gabrielle)展示不同材质之间的连续转化。ZiMotion 通过前一镜的曲线、明暗边缘或运动方向引出下一镜。由同一个动作产生后续高光和颗粒。
+- [Pentagram 的纽约植物园设计](https://www.pentagram.com/work/new-york-botanical-garden)把稳定的字标位置与繁复植物图像配对。横版保护文字侧的负空间，方版重排字与图。去掉文字看主体，缩到信息流尺寸再读标题。
+- [FIELD.IO 的 Digital Mirrors](https://field.io/explorations/113-spring-digital-mirrors-a-personalised-welcome)让形态响应方向和能量。以可定位的镜头时间代替现场传感值，使同一个参数驱动多层变化，避免各层独自循环。
 
-### aidemo / mcp-video
-研究点：结构化 Storyboard、确定性重放、FFmpeg 工具化和 Agent 调用方式。  
-不复用：其代码。
+## 用证据修订决策
 
-## 3. 技术选型比较
-
-| 方向 | 优势 | 风险 | ZiMotion 决策 |
-|---|---|---|---|
-| HTML/CSS | Agent 熟悉、视觉自由 | DOM/CSS 非确定性 | 一等接口，受控运行 |
-| TypeScript API | 类型安全、结构清晰 | 需要设计组件 API | 一等接口 |
-| Chromium | 成熟网页渲染 | 版本/GPU差异 | 通用基础设施 |
-| Playwright | 浏览器控制和截图 | 不是视频时间引擎 | 只负责控制/采集 |
-| FFmpeg | 编码和封装成熟 | 复杂参数和跨平台构建 | 通用媒体基础设施 |
-| Three.js | 3D 生态 | GPU 确定性差异 | 3D 表现层 |
-| 自研 FrameClock | 精确控制 | 需要严谨测试 | 核心自研 |
-| 自研 Project Model | 统一工程 | 初期设计成本 | 核心自研 |
-
-## 4. 研究原则
-
-- 只研究公开资料和合法可用的功能。
-- 不复制代码或产品内部实现。
-- 任何外部依赖逐项审查许可证、维护状态、平台支持和安全。
-- 不以 Star 数量作为唯一成熟度指标。
-- 对竞品使用同一提示词和同一验收集进行实测。
-- 对性能比较记录机器、版本、分辨率、帧率和场景复杂度。
-
-## 5. 待验证问题
-
-1. 当前 Node LTS 版本与 Playwright/Chromium 的兼容矩阵。
-2. Windows/macOS/Linux 的 FFmpeg 分发与许可证义务。
-3. Playwright 截图在目标 GPU 和驱动下的稳定性。
-4. HTML 视频元素随机 seek 的准确性。
-5. WebGL 场景跨帧渲染的可复现边界。
-6. Chromium Worker 的内存上限和最佳并发。
-7. 4K 与高帧率的性能瓶颈。
-8. 字体打包和授权方案。
-9. AI Provider 的能力差异与成本控制。
-10. 插件沙箱的现实安全边界。
-
-## 6. 最终判断
-
-不应为了“先进”而一次性实现多引擎适配或微服务。采用单一自研 Project Model、受控 Runtime 和模块化单体，先通过 M0 证明核心假设，再扩展 3D、AI、插件和 GUI。
+保留同文案双提案、修改前后、首帧/峰值/落版、两个封面、两种视频和来源说明。比较时固定内容、时长、目标尺寸和审核时间。记录首版耗时、单镜重做量、改稿误伤、短时辨识和观众描述。产品文档研究可以支持设计方向，只有在同等输入下完成实测后才发布性能或偏好比较。[执行顺序](../DELIVERY-PLAN.md) · [评审方法](13-ART-DIRECTION.md)
