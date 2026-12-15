@@ -21,7 +21,7 @@
 | Browser | Chromium | 设计基线 |
 | Automation | Playwright | 设计基线 |
 | Graphics | DOM/SVG/Canvas/WebGL2 | 设计基线 |
-| 3D | Three.js | 设计基线 |
+| 3D | WebGL2 与可编程几何 | 首版原生场景 SDK，第三方适配后续评估 |
 | Encoding | FFmpeg | 设计基线 |
 | Tests | Node 原生测试与 Playwright | 已采用 |
 | Schema | JSON Schema + TS types | 设计基线 |
@@ -209,10 +209,9 @@ Asset Manifest v1 记录 ID、路径、MIME、内容摘要、来源和授权。�
 - DOM：布局和文字。
 - SVG：矢量、路径、遮罩。
 - Canvas：自定义图形、粒子。
-- WebGL2：Shader。
-- Three.js：3D 表现。
+- WebGL2 提供原生网格、相机、深度、灯光和投影。材质使用微表面近似与艺术调色。可继续自定义着色器。
 
-Three.js 不负责权威时间；ZiMotion 显式 setFrame/update/render/dispose。
+[视觉编程 SDK](16-VISUAL-TOOLS.md) 的颜色、运动、几何与像素处理可独立求值。阶段性重用静态几何，每帧以当前物体列表重建缓冲。每个场景独占 Stage。切镜、关闭和异常时，Frame Bridge 按注册的相反顺序执行清理，并释放上下文。渲染器等待清理至多三秒。数值计算和画布适配边界见 [ADR-035](../adr/035-visual-primitives.md)，深度、光照与资源生命周期见 [ADR-036](../adr/036-parametric-surfaces.md)。未来如接入 Three.js，仍由 ZiMotion 提供时间与清理策略。
 
 ## 11. AI 双入口
 

@@ -1,0 +1,233 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { PNG } from "pngjs";
+import { openProject } from "../dist/packages/application/src/v1.js";
+import { createBrowserRenderer } from "../dist/packages/browser/src/renderer.js";
+import { browserOptions, loadDemo } from "../scripts/fixtures.mjs";
+
+// Independent of all gallery fixtures. Check depth, reflected light, shadow and
+// disposal in a plain HTML scene using only published browser modules.
+const probe = `<!doctype html><body style="margin:0;background:#120917">
+<canvas width="192" height="192"></canvas>
+<script type="module">
+import {createStage} from "/@zimotion/v1/stage.js";
+import {sphere,surface} from "/@zimotion/v1/geometry.js";
+import {applyLight} from "/@zimotion/v1/light.js";
+import {onDispose} from "/@zimotion/v1/scene.js";
+const context=document.querySelector("canvas").getContext("2d");
+const camera={eye:[0,0,4],fov:45};
+const geometry=sphere(.5,36);
+const plane=surface({uSegments:1,vSegments:1,point:(u,v)=>[6*(u-.5),6*(v-.5),-1]});
+const empty={camera,objects:[]};
+const config={width:192,height:192,shadowSize:128};
+function throws(run,word){
+  try{run();}catch(e){if(String(e).includes(word))return;throw e}
+  throw Error("Missing diagnostic: "+word);
+}
+throws(()=>createStage({...config,shadowSize:5000}),"shadowSize");
+const ready=createStage(config);
+ready.render(empty);
+ready.dispose();
+ready.dispose();
+throws(()=>ready.render(empty),"disposed");
+// Registered before the new stage, so the runtime must release that stage first.
+onDispose(()=>throws(()=>stage.render(empty),"disposed"));
+const stage=createStage(config);
+const test=(patch,word)=>throws(()=>stage.render({...empty,...patch}),word);
+test({objects:[{geometry,scale:[1,0,1]}]},"scales");
+test({objects:[{geometry,material:{roughness:-.1}}]},"roughness");
+test({objects:[{geometry:{...geometry,indices:new Uint32Array([0,1,999999])}}]},"index");
+test({objects:[{geometry:{vertices:new Float32Array(24),indices:new Uint32Array([0,1,2])}}]},"normal");
+test({lights:[{direction:[0,0,0]}]},"direction");
+test({lights:Array(5).fill({direction:[1,1,1]})},"four");
+test({reflectors:Array(5).fill({})},"four");
+test({reflectors:[{direction:[0,1,0],size:[0,1]}]},"half-width");
+test({shadow:{radius:1,softness:-1}},"softness");
+test({shadow:{radius:0}},"radius");
+const near={geometry,position:[-.13,0,.65],material:{emission:4,color:"#ff0000"}};
+const far={geometry,position:[.34,0,-.4],material:{emission:4,color:"#0000ff"}};
+window.zimotion.onFrame(({frame})=>{
+  const unlit={camera,lights:[],ground:"#000",sky:"#000"};
+  let world;
+  if(frame<2)world={...unlit,objects:frame?[far,near]:[near,far]};
+  else if(frame<6){
+    world={...unlit,objects:[{geometry,material:{color:"#16d8fa"}},{geometry:plane,castShadow:false,material:{color:"#ccc",roughness:.8}}],
+     lights:[{direction:[frame===5?-1:1,.04,1],intensity:4}],
+     shadow:frame===2?false:{radius:3,softness:frame===4?2:0}};
+  }else if(frame<11){
+    world={...unlit,objects:[{geometry,scale:1.85,material:{color:"#fff",roughness:frame===9?.9:.04,metalness:1}}],
+      reflectors:frame===6?[]:[{direction:[0,0,1],size:[.68,.08],rotation:frame===8?Math.PI/2:0,intensity:5}]};
+  } else world=empty;
+  context.clearRect(0,0,192,192);
+  context.drawImage(stage.render(world),0,0);
+  if(frame===10)applyLight(context,{bloom:1,threshold:.4,grain:.002});
+});
+</script>`;
+
+test(
+  "WebGL depth, shadow maps, analytic reflectors and bloom survive HTML seeks and independent workers",
+  { timeout: 90000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-geometry-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await writeFile(
+      join(root, "zimotion.json"),
+      JSON.stringify({
+        schemaVersion: 2,
+        width: 192,
+        height: 192,
+        durationFrames: 12,
+        fps: { numerator: 24, denominator: 1 },
+        shots: [
+          {
+            id: "probe",
+            scene: "surface",
+            startFrame: 0,
+            endFrame: 12,
+            sourceStartFrame: 0,
+          },
+        ],
+        scenes: [
+          {
+            id: "surface",
+            kind: "html",
+            entry: "probe.html",
+            durationFrames: 12,
+          },
+        ],
+      }),
+    );
+    await writeFile(join(root, "probe.html"), probe);
+    const { project, resources } = openProject(root);
+    const first = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    const workers = [first];
+    try {
+      const captures = [];
+      for (let i = 0; i < 12; i++) captures.push(await first.capture(i));
+      assert.ok(
+        captures[0].equals(captures[1]),
+        "depth must be independent of draw order",
+      );
+      const frames = captures.map((b) => PNG.sync.read(b).data);
+      const rgb = (frame, x, y) =>
+        Array.from(
+          frames[frame].subarray((192 * y + x) * 4, (192 * y + x) * 4 + 3),
+        );
+      const red = (frame, x, y = 96) => rgb(frame, x, y)[0];
+      assert.ok(red(0, 96) > 240 && rgb(0, 96, 96)[2] === 0);
+      assert.ok(rgb(0, 133, 96)[2] > 240);
+      assert.deepEqual(rgb(11, 96, 96), [18, 9, 23]);
+      assert.deepEqual(rgb(6, 96, 96), [0, 0, 0]);
+      // The sphere cannot cover either wall sample. Only the light can move its shadow.
+      assert.ok(
+        red(2, 50) > 100 && red(3, 50) < 30 && red(5, 50) > 100,
+        JSON.stringify([red(2, 50), red(3, 50), red(5, 50)]),
+      );
+      assert.ok(red(5, 142) < 30 && red(3, 142) > 100);
+      const changed = frames[3].filter(
+        (v, i) => Math.abs(v - frames[4][i]) > 3,
+      ).length;
+      assert.ok(changed > 100, "PCF softness must affect the shadow edge");
+      assert.ok(red(7, 96) > 240 && red(7, 108) > 200 && red(7, 96, 108) < 20);
+      assert.ok(red(8, 96) > 240 && red(8, 108) < 20 && red(8, 96, 108) > 200);
+      assert.ok(red(9, 96) < red(7, 96) - 50);
+      assert.ok(red(10, 96, 103) > red(7, 96, 103) + 3);
+      const second = await createBrowserRenderer(
+        project,
+        resources,
+        browserOptions(),
+      );
+      workers.push(second);
+      for (const [l, r] of [
+        [5, 10],
+        [0, 7],
+        [8, 4],
+        [3, 11],
+        [5, 0],
+        [11, 10],
+      ]) {
+        const pair = await Promise.all([first.capture(l), second.capture(r)]);
+        for (const [i, f] of [l, r].entries())
+          assert.ok(
+            pair[i].equals(captures[f]),
+            "seek " + f + " on worker " + i,
+          );
+      }
+    } finally {
+      await Promise.all(workers.map((w) => w.close()));
+      for (const w of workers) assert.equal(w.isConnected(), false);
+    }
+  },
+);
+
+test(
+  "scene cleanup runs all live callbacks in reverse order on a cut, an error and final close",
+  { timeout: 50000 },
+  async (t) => {
+    const { project, resources } = await loadDemo("mixed");
+    resources.set("/scenes/rings.html", {
+      contentType: "text/html",
+      body: `<script>
+ const bridge=window.zimotion;
+ bridge.onFrame(({frame})=>{if(frame===3)throw Error("draw-bad")});
+ const off=bridge.onDispose(()=>{throw Error("unregistered")});
+ off();off();
+ bridge.onDispose(()=>{throw Error("cleanup-a")});
+ bridge.onDispose(async()=>{await Promise.resolve();throw Error("cleanup-b")});
+ </script>`,
+    });
+    const worker = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    t.after(() => worker.close());
+    const validate = (err) => {
+      assert.match(String(err), /cleanup-b.*cleanup-a/s);
+      assert.doesNotMatch(String(err), /unregistered/);
+      return true;
+    };
+    const before = await worker.capture(24);
+    await assert.rejects(worker.capture(10), validate);
+    await worker.capture(10);
+    await assert.rejects(worker.capture(27), (e) => {
+      assert.match(String(e), /draw-bad/);
+      return validate(e);
+    });
+    assert.ok(before.equals(await worker.capture(24)));
+    await assert.rejects(worker.close(), validate);
+    assert.equal(worker.isConnected(), false);
+    await worker.close();
+  },
+);
+
+test(
+  "a pending scene destructor cannot leave a browser alive indefinitely",
+  { timeout: 30000 },
+  async (t) => {
+    const { project, resources } = await loadDemo("html");
+    resources.set("/scenes/rings.html", {
+      contentType: "text/html",
+      body: `<script>
+ window.zimotion.onFrame(()=>{});
+ window.zimotion.onDispose(()=>new Promise(()=>{}));
+ </script>`,
+    });
+    const worker = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    t.after(() => worker.close());
+    await worker.capture(0);
+    await assert.rejects(worker.close(), /Scene disposal timed out/);
+    assert.equal(worker.isConnected(), false);
+  },
+);

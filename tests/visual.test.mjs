@@ -1,0 +1,395 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  colorRamp,
+  contrastRatio,
+  oklch,
+  mixColor,
+  linearToSrgb,
+  srgbToLinear,
+  particleField,
+  perspectiveCamera,
+  randomChannel,
+  spring,
+  springTrack,
+  gradePixels,
+  sphere,
+  surface,
+  sweep,
+} from "../dist/packages/core/src/index.js";
+const time = (frame, fpsNumerator = 30, fpsDenominator = 1) => ({
+  frame,
+  fpsNumerator,
+  fpsDenominator,
+});
+const near = (actual, expected, error = 1e-9) =>
+  assert.ok(
+    Math.abs(actual - expected) < error,
+    actual + " is not within " + error + " of " + expected,
+  );
+test("color ramps preserve endpoints and gray, handle hue wraps and avoid fringes with transparent stops", () => {
+  for (let i = 0; i < 256; i++)
+    near(linearToSrgb(srgbToLinear(i / 255)), i / 255);
+  assert.equal(contrastRatio("#000", "#fff"), 21);
+  assert.equal(contrastRatio("#fe0082", "#fe0082"), 1);
+  near(contrastRatio("#777", "#fff"), 4.478, 0.001);
+  assert.equal(oklch(0.627955, 0.25768, 29.234), "#ff0000");
+  assert.equal(oklch(0.5, 0, 14), "#636363");
+  assert.equal(oklch(0.5, 0.95, 49), oklch(0.5, 0.95, 409));
+  assert.equal(
+    mixColor("#000", "#fff", 0.5, { space: "linear-srgb" }),
+    "#bcbcbc",
+  );
+  assert.equal(mixColor("#000", "#fff", 0.5), "#636363");
+  assert.equal(mixColor("#f00", "#00f", 0.5), "#8c53a2");
+  for (const space of ["oklab", "oklch", "linear-srgb"]) {
+    assert.equal(mixColor("#f000", "#00f", 0.5, { space }), "#0000ff80");
+    assert.equal(mixColor("#fff", "#0000", 0.25, { space }), "#ffffffbf");
+    assert.equal(mixColor("#0f00", "#00f0", 0.2, { space }), "#00000000");
+  }
+  assert.notEqual(
+    mixColor("#f00", "#00f", 0.5, { space: "oklch", hue: "longer" }),
+    mixColor("#f00", "#00f", 0.5, { space: "oklch" }),
+  );
+  const colors = colorRamp([
+    { at: 0.1, color: "#012" },
+    { at: 0.7, color: "#FCD8" },
+    { at: 0.9, color: "#123AbC" },
+  ]);
+  assert.deepEqual([1, -1, 0.7, 0.7].map(colors), [
+    "#123abc",
+    "#001122",
+    "#ffccdd88",
+    "#ffccdd88",
+  ]);
+  assert.throws(() => contrastRatio("#0001", "#fff"), /opaque/);
+  assert.throws(() => colorRamp(["red", "#abc"]), /RGB/);
+  assert.throws(() => colors(NaN), /progress/);
+  assert.throws(
+    () =>
+      colorRamp([
+        { at: 0, color: "#000" },
+        { at: 0, color: "#fff" },
+      ]),
+    /increase/,
+  );
+  assert.throws(() => oklch(1, -1, 20), /chroma/);
+});
+
+test("spring retargeting preserves velocity and position for any damping, fractional rate and seek order", () => {
+  for (const dampingRatio of [0, 0.2, 0.999999999, 1, 1.000000001, 1.9, 30]) {
+    const options = { dampingRatio, velocity: -0.8, frequency: 2.7, from: 0.1 };
+    const first = springTrack([{ frame: 0, value: 1 }], options);
+    const retarget = springTrack(
+      [
+        { frame: 0, value: 1 },
+        { frame: 8, value: -0.5 },
+      ],
+      options,
+    );
+    assert.deepEqual(first(time(8)), retarget(time(8)));
+    const previous = first(time(8));
+    const next = spring(time(3), {
+      ...options,
+      from: previous.value,
+      velocity: previous.velocity,
+      to: -0.5,
+    });
+    assert.deepEqual(retarget(time(11)), next);
+    const ordered = [0, 3, 4, 8, 11, 13, 1000].map((f) => retarget(time(f)));
+    assert.deepEqual(
+      [1000, 11, 0, 8, 11].map((f) => retarget(time(f))),
+      [6, 4, 0, 3, 4].map((i) => ordered[i]),
+    );
+    const fine = (f) => first(time(f, 1000000));
+    const d = (fine(200001).value - fine(199999).value) * 500000;
+    near(d, fine(200000).velocity, 1e-6);
+    near(first(time(24, 24)).value, first(time(60, 60)).value);
+    near(
+      first(time(24, 24000, 1001)).value,
+      first(time(30, 30000, 1001)).value,
+    );
+    if (dampingRatio > 0) near(first(time(3000)).value, 1, 1e-7);
+  }
+  assert.deepEqual(spring(time(3), { startFrame: 4 }), {
+    value: 0,
+    velocity: 0,
+  });
+  assert.ok(spring(time(7), { dampingRatio: 0.25 }).value > 1);
+  assert.throws(() => spring(time(0), { dampingRatio: -1 }), /damping/);
+  assert.throws(
+    () =>
+      springTrack([
+        { frame: 0, value: 1 },
+        { frame: 0, value: 2 },
+      ]),
+    /increase/,
+  );
+});
+
+test("particles sample named random channels and analytic trajectories in 3D without stepping hidden state", () => {
+  const spawn = (i, rand) => ({
+    startFrame: i,
+    lifeFrames: 61,
+    position: [1, 2, rand("z")],
+    velocity: [2, 4, 0],
+    acceleration: [0, -10],
+    drag: i === 1 ? 2 : i === 2 ? 1e-10 : 0,
+  });
+  const field = particleField({ count: 3, seed: "repeat", spawn });
+  const flipped = particleField({
+    count: 3,
+    seed: "repeat",
+    spawn: (i, r) => {
+      r("other");
+      return spawn(i, r);
+    },
+  });
+  const point = field.at(0, time(30));
+  assert.deepEqual(point.position, [3, 1, randomChannel("repeat", 0, "z")]);
+  assert.deepEqual(point.velocity, [2, -6, 0]);
+  assert.equal(point.progress, 0.5);
+  assert.equal(field.at(0, time(60)).progress, 1);
+  assert.equal(field.at(0, time(61)), undefined);
+  assert.deepEqual(
+    field.sample(time(0)).map((it) => it.index),
+    [0],
+  );
+  assert.deepEqual(
+    field.sample(time(1)).map((it) => it.index),
+    [0, 1],
+  );
+  for (const f of [60, 25, 0, 30, 3, 25, 63])
+    assert.deepEqual(field.sample(time(f)), flipped.sample(time(f)));
+  near(field.at(1, time(31)).position[0], 1 + (1 - Math.exp(-2)));
+  near(field.at(1, time(31)).velocity[0], 2 * Math.exp(-2));
+  near(field.at(2, time(32)).position[1], 1);
+  assert.notEqual(randomChannel("seed", 1, "a"), randomChannel("seed", 1, "b"));
+  assert.throws(() => field.at(3, time(0)), /index/);
+  assert.throws(
+    () =>
+      particleField({
+        count: 1,
+        seed: "x",
+        spawn: () => ({ lifeFrames: 200, velocity: [1e308, 1] }),
+      }).at(0, time(90)),
+    /finite/,
+  );
+  assert.throws(
+    () =>
+      particleField({
+        count: 1,
+        seed: "test",
+        spawn: () => ({ lifeFrames: 0 }),
+      }),
+    /lifeFrames/,
+  );
+});
+
+test("a perspective camera projects orientation, depth, clipping and distance into each output", () => {
+  const params = {
+    width: 400,
+    height: 200,
+    eye: [0, 0, 10],
+    fov: 90,
+    near: 0.1,
+    far: 50,
+  };
+  const project = perspectiveCamera(params);
+  const center = project([0, 0, 0]);
+  assert.deepEqual([center.x, center.y, center.depth], [200, 100, 10]);
+  near(center.scale, 10);
+  near(project([1, 1, 0]).x, 210);
+  near(project([1, 1, 0]).y, 90);
+  near(project([1, 1, 5]).scale, 20);
+  assert.equal(project([1, 1, 10]), undefined);
+  assert.equal(project([1, 1, -50]), undefined);
+  const shifted = perspectiveCamera({ ...params, eye: [10, 0, 0] });
+  near(shifted([0, 1, 1]).x, 190);
+  assert.throws(
+    () => perspectiveCamera({ ...params, up: [0, 0, 1] }),
+    /camera/,
+  );
+  assert.throws(() => perspectiveCamera({ ...params, fov: 180 }), /field/);
+});
+
+function buffer(width, height, rgba) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let k = 0; k < data.length; k += 4) data.set(rgba, k);
+  return { width, height, data };
+}
+test("multiscale light keeps clear and dark pixels clean, diffuses emissive details, and repeats seeded grain", () => {
+  for (const [w, h] of [
+    [1, 1],
+    [9, 1],
+    [1, 7],
+    [7, 11],
+    [192, 128],
+  ]) {
+    const dark = buffer(w, h, [15, 31, 23, 255]),
+      copy = structuredClone(dark);
+    gradePixels(dark, { bloom: 1 });
+    assert.deepEqual(dark, copy);
+    const transparent = buffer(w, h, [255, 255, 255, 0]),
+      empty = structuredClone(transparent);
+    gradePixels(transparent, { bloom: 1, threshold: 0 });
+    assert.deepEqual(transparent, empty);
+  }
+  const input = buffer(155, 123, [0, 0, 0, 0]);
+  for (let y = 56; y <= 65; y++)
+    for (let x = 72; x <= 81; x++)
+      input.data.set([255, 165, 12, 255], (y * input.width + x) * 4);
+  const unchanged = structuredClone(input);
+  gradePixels(input);
+  assert.deepEqual(input, unchanged);
+  gradePixels(input, { bloom: 1.2, levels: 5, threshold: 0.2 });
+  const pixel = (x, y = 60) =>
+    input.data.slice((y * input.width + x) * 4, (y * input.width + x) * 4 + 4);
+  assert.equal(pixel(75)[3], 255);
+  assert.ok(pixel(84)[3] > pixel(91)[3]);
+  assert.ok(pixel(91)[3] > pixel(140)[3]);
+  assert.ok(pixel(84)[0] > pixel(84)[1] && pixel(84)[1] > pixel(84)[2]);
+  const monochrome = buffer(9, 9, [255, 16, 58, 255]);
+  gradePixels(monochrome, { bloom: 0.8, saturation: 0, grain: 0.02 });
+  assert.equal(monochrome.data[0], monochrome.data[1]);
+  assert.equal(monochrome.data[0], monochrome.data[2]);
+  const middle = buffer(9, 9, [128, 128, 128, 255]);
+  gradePixels(middle, { exposure: 1, vignette: 1 });
+  assert.ok(middle.data[4 * (4 * 9 + 4)] > 170);
+  assert.ok(middle.data[0] < 110);
+  const noisy = (seed) => {
+    const v = buffer(17, 13, [90, 90, 90, 255]);
+    gradePixels(v, { grain: 0.1, seed });
+    return v;
+  };
+  assert.deepEqual(noisy("a"), noisy("a"));
+  assert.notDeepEqual(noisy("a"), noisy("b"));
+  assert.throws(() => gradePixels(input, { levels: 1.5 }), /integer/);
+  assert.throws(() => gradePixels(input, { threshold: -1 }), /threshold/);
+  assert.throws(() => gradePixels({ ...input, width: 8 }), /RGBA/);
+});
+
+function atVertex(mesh, i, j, nv) {
+  const start = ((nv + 1) * i + j) * 8;
+  return Array.from(mesh.vertices.slice(start, start + 8));
+}
+test("parametric patches expose winding, normals, UVs, stable polar seams and reject malformed input", () => {
+  const plane = surface({
+    uSegments: 2,
+    vSegments: 1,
+    point: (u, v) => [2 * u, 3 * v, 4],
+  });
+  assert.deepEqual(atVertex(plane, 1, 1, 1), [1, 3, 4, 0, 0, 1, 0.5, 1]);
+  assert.deepEqual(
+    Array.from(plane.indices),
+    [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5],
+  );
+  for (const segments of [4, 5, 12, 37]) {
+    const ball = sphere(0.71, segments);
+    const n = Math.ceil(segments / 2);
+    for (let i = 0; i <= segments; i++)
+      for (let j = 0; j <= n; j++) {
+        const vertex = atVertex(ball, i, j, n);
+        const [x, y, z, a, b, c] = vertex;
+        near(Math.hypot(x, y, z), 0.71, 1e-6);
+        near(Math.hypot(a, b, c), 1, 1e-6);
+        near(x * a + y * b + z * c, 0.71, 1e-6);
+        if (i === segments)
+          assert.deepEqual(
+            vertex.slice(0, 6),
+            atVertex(ball, 0, j, n).slice(0, 6),
+          );
+      }
+  }
+  const tip = surface({
+    wrapU: true,
+    uSegments: 16,
+    vSegments: 5,
+    point: (u, v) => [
+      Math.cos(u * Math.PI * 2) * v,
+      Math.sin(u * Math.PI * 2) * v,
+      v,
+    ],
+  });
+  assert.deepEqual(
+    atVertex(tip, 16, 0, 5).slice(0, 6),
+    atVertex(tip, 0, 0, 5).slice(0, 6),
+  );
+  assert.throws(() => surface({ point: () => [0, 2, 0] }), /Degenerate/);
+  assert.throws(() => surface({ point: () => [0, Infinity, 0] }), /finite/);
+  assert.throws(() => surface({ point: () => [1e75, 0, 0] }), /Float32/);
+  assert.throws(
+    () => surface({ point: (u, v) => [u, v, 0], normal: () => [0, 0, 0] }),
+    /normal/,
+  );
+  assert.throws(
+    () => surface({ uSegments: 1024, vSegments: 1024 }),
+    /Too many/,
+  );
+  assert.throws(() => sphere(0), /radius/);
+});
+test("transported sweep sections rotate, stay orthogonal and close both UV seams under a full twist", () => {
+  const line = (t) => [0, 0, 2 * t];
+  const bars = sweep({
+    path: line,
+    segments: 4,
+    sides: 8,
+    up: [1, 0, 0],
+    radius: 2,
+    aspect: 0.25,
+    twist: Math.PI / 2,
+  });
+  const pos = (i, j) => atVertex(bars, i, j, 8);
+  near(pos(0, 0)[0], 2);
+  near(pos(0, 2)[1], -0.5);
+  near(pos(4, 0)[1], 2);
+  near(pos(2, 4)[0], -Math.SQRT2, 1e-6);
+  near(pos(4, 0)[2], 2);
+  for (const axis of [(t) => [0, t, 0], (t) => [t, 0, 0], line]) {
+    const wire = sweep({ path: axis, segments: 1, sides: 16 });
+    for (let i = 0; i < wire.vertices.length; i += 8) {
+      const [x, y, z, a, b, c] = wire.vertices.slice(i, i + 6);
+      near(x * a + y * b + z * c, 0.1, 1e-6);
+    }
+  }
+  const path = (t) => [
+    Math.cos(t * 2 * Math.PI),
+    Math.sin(t * 2 * Math.PI),
+    0.3 * Math.sin(6 * Math.PI * t),
+  ];
+  const spec = {
+    path,
+    closed: true,
+    segments: 160,
+    sides: 30,
+    twist: (t) => 2 * Math.PI * t,
+    radius: (t) => 0.2 + 0.09 * Math.cos(6 * Math.PI * t),
+    aspect: 0.33,
+  };
+  const mesh = sweep(spec);
+  assert.equal(mesh.vertices.length, 4991 * 8);
+  assert.equal(mesh.indices.length, 9600 * 3);
+  assert.ok(mesh.indices.every((i) => i < 4991));
+  for (let i = 0; i <= 160; i++) {
+    for (let j = 0; j <= 30; j++) {
+      const v = atVertex(mesh, i, j, 30);
+      near(Math.hypot(...v.slice(3, 6)), 1, 1e-6);
+      if (i === 160 || j === 30)
+        assert.deepEqual(
+          v.slice(0, 6),
+          atVertex(mesh, i % 160, j % 30, 30).slice(0, 6),
+        );
+    }
+  }
+  assert.deepEqual(sweep(spec), mesh);
+  assert.throws(() => sweep({ path: line, closed: true }), /coincide/);
+  assert.throws(() => sweep({ ...spec, twist: 1 }), /matching/);
+  assert.throws(() => sweep({ ...spec, radius: (t) => 1 + t }), /matching/);
+  assert.throws(() => sweep({ path: line, up: [0, 0, 1] }), /nonparallel/);
+  assert.throws(() => sweep({ path: () => [0, 0, 0] }), /distinct/);
+  assert.throws(
+    () => sweep({ path: (t) => [Math.abs(t - 0.5), 0, 0], segments: 4 }),
+    /zero tangent/,
+  );
+  assert.throws(() => sweep({ path: line, aspect: 0 }), /positive/);
+});

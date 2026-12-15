@@ -1,19 +1,12 @@
 import type { FrameContext } from "../../core/src/clock.js";
 
-export type FrameData = Omit<FrameContext, "random">;
-type FrameHandler = (context: FrameContext) => void | Promise<void>;
-
-declare global {
-  interface Window {
-    zimotion: {
-      readonly version: 1;
-      onFrame(handler: FrameHandler): void;
-      setFrame(data: FrameData): Promise<void>;
-      getContext(): FrameContext;
-      waitUntilReady(): Promise<void>;
-    };
-  }
-}
+import type {
+  FrameData,
+  FrameHandler,
+  DisposeHandler,
+  FrameBridge,
+} from "../../core/src/scene.js";
+export type { FrameData } from "../../core/src/scene.js";
 
 // Runs before scene code in the browser. Every dependency enters via arguments or browser APIs.
 export function installBridge(
@@ -51,6 +44,11 @@ export function installBridge(
 
   const handlers: FrameHandler[] = [];
   let current: FrameContext | undefined;
+  const cleanup = new Set<DisposeHandler>();
+  let disposed = false;
+  const ensureOpen = () => {
+    if (disposed) throw new Error("Scene has been disposed");
+  };
 
   function checkAnimationsAndMedia() {
     if (document.getAnimations().length > 0) {
@@ -81,12 +79,44 @@ export function installBridge(
   Object.defineProperty(window, "zimotion", {
     value: Object.freeze({
       version: 1 as const,
+      onDispose(handler: DisposeHandler) {
+        ensureOpen();
+        if (typeof handler !== "function")
+          throw new TypeError("Expected a cleanup handler");
+        cleanup.add(handler);
+        return () => {
+          cleanup.delete(handler);
+        };
+      },
+      async dispose() {
+        if (disposed) return;
+        disposed = true;
+        handlers.length = 0;
+        const closing = [...cleanup].reverse();
+        cleanup.clear();
+        const failures: unknown[] = [];
+        for (const callback of closing) {
+          try {
+            await callback();
+          } catch (error) {
+            failures.push(error);
+          }
+        }
+        current = undefined;
+        if (failures.length)
+          throw new AggregateError(
+            failures,
+            "Scene cleanup failed: " + failures.map(String).join(", "),
+          );
+      },
       onFrame(handler: FrameHandler) {
+        ensureOpen();
         if (current)
           throw new Error("Register frame handlers before the first frame");
         handlers.push(handler);
       },
       async setFrame(data: FrameData) {
+        ensureOpen();
         current = Object.freeze({
           ...data,
           ...(data.inputs && { inputs: Object.freeze(data.inputs) }),
@@ -109,6 +139,6 @@ export function installBridge(
         return current;
       },
       waitUntilReady,
-    }),
+    } satisfies FrameBridge),
   });
 }

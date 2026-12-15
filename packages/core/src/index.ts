@@ -21,3 +21,8 @@ export * from "./canvas.js";
 export * from "./audio.js";
 export * from "./pcm.js";
 export * from "./media.js";
+export * from "./color.js";
+export * from "./dynamics.js";
+export * from "./light.js";
+export * from "./geometry.js";
+export * from "./stage.js";

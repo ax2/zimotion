@@ -8,6 +8,7 @@
 | 谁要用、要做成什么样 | [愿景](01-PRODUCT-VISION.md) · [PRD](02-PRD.md) · [竞品研究](12-COMPETITIVE-RESEARCH.md) |
 | 如何让 Agent 编写任意程序并批量交付 | [程序创作与验收](14-PROGRAM-AUTHORING.md) · [接口决策](../adr/029-program-outputs.md) |
 | 如何导入素材并让画面响应混音 | [素材与声音](15-MEDIA.md) · [全局时基](../adr/033-audio-timeline.md) |
+| 如何控制形体、质感、灯光和动力学 | [视觉编程](16-VISUAL-TOOLS.md) · [运动与后期](../adr/035-visual-primitives.md) · [曲面与灯光](../adr/036-parametric-surfaces.md) |
 | 图片和视频怎样才算好 | [同题设计与评审卡](13-ART-DIRECTION.md) · [风格系统](04-VISUAL-SYSTEM.md) · [五类作品](05-SHOWCASE-BENCHMARKS.md) |
 | 如何实现与回归 | [技术设计](03-TDD.md) · [ADR](10-ADR-REGISTER.md) · [质量计划](11-QUALITY-TEST-PLAN.md) · [M0 实测](../M0.md) |
 | 怎么组织工作 | [路线图](07-ROADMAP.md) · [任务编号](08-TASKS.md) · [工程规范](../../AGENTS.md) · [创作提示](06-PROMPT-COOKBOOK.md) |

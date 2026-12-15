@@ -147,6 +147,7 @@ jobs:
         run: |
           mkdir -p output
           node examples/program/acceptance.mjs output/program
+          node examples/program/surfaces.mjs output/surfaces --render
           node scripts/zimotion.mjs create output/concepts --title "万物有声" --subtitle "夜间音乐会"
       - uses: actions/upload-artifact@v4
         with:
@@ -162,3 +163,12 @@ jobs:
             output/program/quality/**/quality.json
             output/program/quality/**/contact-sheet.png
             output/concepts/**
+            output/surfaces/source.zim/**
+            output/surfaces/guide.zim/**
+            output/surfaces/guide.png
+            output/surfaces/production-*/*.png
+            output/surfaces/production-*/index.html
+            output/surfaces/production-*/production.json
+            output/surfaces/production-*/portrait/job-*/attempt-*/result/render.mp4
+            output/surfaces/quality/**/quality.json
+            output/surfaces/quality/**/contact-sheet.png

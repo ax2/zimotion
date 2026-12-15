@@ -1,0 +1,107 @@
+# 用程序控制色彩、形体、动作和光
+
+这些接口在场景 SDK v1 中。单张封面、横幅、信息图、产品转台和长片可以自由组合相同的组件。将构图与动作写进自己的 TS 函数或 HTML 模块，数据与题材留在工程内。使用这些模块无需外部模型、着色器包或额外服务。
+
+## 先建立形体，再做光
+
+从[通用程序](14-PROGRAM-AUTHORING.md)起步。替换新工程中 `scenes/main.ts` 的内容，再运行 `produce`。这段程序把两个参数映射到空间中的点，因此改变 `point` 函数便能更换全部几何。改成单帧时，角度仍有明确定义。
+
+```ts
+import { defineCanvas } from "/@zimotion/v1/canvas.js";
+import { surface } from "/@zimotion/v1/geometry.js";
+import { createStage } from "/@zimotion/v1/stage.js";
+import { spring } from "/@zimotion/v1/dynamics.js";
+import { mixColor } from "/@zimotion/v1/color.js";
+import { applyLight } from "/@zimotion/v1/light.js";
+
+const stage = createStage({ width: innerWidth, height: innerHeight });
+const sheet = surface({
+  uSegments: 96, vSegments: 64,
+  point(u, v) {
+    const x = 2 * u - 1, y = 2 * v - 1;
+    return [x, y, 0.26 * Math.sin(5 * x + 2 * y) + 0.35 * x * y];
+  },
+});
+
+export default defineCanvas((ctx, frame) => {
+  const { view, progress } = frame;
+  const turn = spring(frame, { from: -0.7, to: 0.2, frequency: 0.85, dampingRatio: 0.62 });
+  const fov = 360 / Math.PI * Math.atan(0.42 * view.height / view.short);
+  ctx.fillStyle = "#080f22";
+  ctx.fillRect(0, 0, view.width, view.height);
+  ctx.drawImage(stage.render({
+    camera: { eye: [0, 0, 4], fov },
+    objects: [{
+      geometry: sheet, rotation: [-0.38, turn.value, 0.3],
+      material: {
+        color: mixColor("#163880", "#276ea3", progress), endColor: "#ae92fe",
+        roughness: 0.23, metalness: 0.68, iridescence: 0.36,
+      },
+    }],
+    reflectors: [{ direction: [1, 1, 1], size: [0.8, 0.09], rotation: progress, intensity: 7 }],
+    shadow: { radius: 2.2 },
+  }), 0, 0);
+  applyLight(ctx, { bloom: 0.65, threshold: 0.6, grain: 0.01 });
+});
+```
+
+在 HTML 中，用 `<script type="module">` 导入相同模块。在 `window.zimotion.onFrame` 内读取当前帧，把 `stage.render(world)` 返回的透明画布放入 DOM 或用 `drawImage` 合成。普通 HTML 回调拿到的是 FrameContext，宽高用实际视口读取。只有 `defineCanvas` 额外提供 `view` 和 `progress`。TS 入口默认导出 `defineCanvas` 或 `defineScene`。
+
+## 色彩与后期
+
+| 模块 | 关键接口 | 选择方法 |
+|---|---|---|
+| [color](../../packages/core/src/color.ts) | `colorRamp(stops, options)(t)`、`mixColor(a, b, t, options)` | 用默认 Oklab 控制渐变的中间色。沿色相环过渡用 `{ space: "oklch", hue: "shorter" }`，光能混合用 `linear-srgb`。 |
+| color | `oklch(L, C, hue, alpha?)`、`contrastRatio(a,b)` | 以度数指定色相。明度和透明度为 0–1。输出 sRGB，超色域时压缩色度。对比度测两种不透明实色，渐变和照片需在字形附近检查实际背景。 |
+| [light](../../packages/core/src/light.ts) | `applyLight(ctx, options)`、`gradePixels({ data, width, height }, options)` | 就地更新整张 2D 画布或 RGBA8 像素。高光、半透明边缘按线性光能混合。先处理光源层，再叠加需要清晰阅读的内容。 |
+
+渐变输入为至少两个十六进制颜色，或递增的 `{at, color}` 节点。支持 3、4、6、8 位。节点位置为 0–1，超过首尾则保持端点。用 `shorter`、`longer`、`increasing`、`decreasing` 指定色相路径。不要把光照、材质和文字压成一条通用色带。
+
+- `bloom` 取 0–8，默认关闭。`threshold` 为 0–1，控制进入柔光的高亮。`levels` 为 1–10 的整数，越大则光扩散得越远。局部柔光适合边缘，大范围柔光要为暗部留下层次。
+- `exposure` 为 -10 至 10 档。`saturation` 取 0–4。`vignette` 与 `grain` 取 0–1。固定 `seed` 可使相同画幅的颗粒固定在屏幕坐标，需动态颗粒时按整数帧显式改变种子。
+- 这里处理的是标准动态范围显示色。CPU 会读写每个像素，高分辨率预览可缩小整层、限制作用区域或把光源单独绘制到较小画布。已损失的高光细节无法由辉光恢复。
+
+## 动作与空间
+
+从 `/@zimotion/v1/dynamics.js` 导入。时间对象直接使用回调中的帧。每次求值只依赖目标帧和输入，切镜、反向定位、多个 Worker 渲染不会交换状态。
+
+| 问题 | 接口 | 约定 |
+|---|---|---|
+| 动画需要重量感 | `spring(frame, {from, to, startFrame, velocity, frequency, dampingRatio})` | 返回位置 `value` 和每秒速度 `velocity`。固有频率以 Hz 计。阻尼比小于 1 有回弹，等于 1 临界，大于 1 过阻尼。 |
+| 动作中途变向 | `springTrack([{frame, value}, ...], options)(frame)` | 目标帧严格递增。目标变化时沿用位置和速度。首个目标前维持初始位置。 |
+| 为每个对象固定相位 | `randomChannel(seed, index, "phase")` | 用不同名称分别控制大小、相位和色彩。新增一项随机属性不会改变已有通道。 |
+| 两维和三维粒子 | `particleField({count, seed, spawn})` | `spawn(i, random)` 返回单个粒子的初值。用 `field.sample(frame)` 获取活跃粒子，或用 `field.at(i, frame)` 查询一项。 |
+| 让图形跟随空间坐标 | `perspectiveCamera({width, height, eye, target, fov})(point)` | 返回 `x, y, depth, scale`，深度越界返回 `undefined`。横纵超出画面时仍保留投影，便于处理入画与出画。 |
+
+粒子使用 `startFrame` 和 `lifeFrames` 指定半开区间，`position`、`velocity`、`acceleration` 用两维或三维向量，`drag` 为非负线性阻力系数。位置和速度按秒解析求解。以 `p.progress` 控制大小、尾迹或消隐。绘制、遮挡和混合由场景决定。上限十万粒子，不能据此推断实时速度。碰撞、约束、流体等有历史依赖的模拟需单独设计。
+
+## 几何、材质和相机
+
+从 `/@zimotion/v1/geometry.js` 生成几何，从 `/@zimotion/v1/stage.js` 创建渲染器。每个活动场景通常只需一个 Stage。函数在创建时分配 WebGL2 上下文，随后每帧明确给出相机和物体。静态几何在回调外生成，同帧的多个实例共用同一个几何对象即可。拓扑随时间变化的曲面可按帧重建。
+
+- `surface` 在单位正方形采样。参数 `wrapU`、`wrapV` 把相应维度首尾焊接，UV 仍从 0 变化至 1。可用 `normal(u,v)` 给出解析法线。若需硬边，分别创建两片曲面。每片最多 1,048,576 个顶点。
+- `sweep` 沿 `path(u)` 运输椭圆截面。`radius`、`aspect` 可为数值或位置函数。`twist` 是累计扭转弧度，也可用函数指定每处的角度。`up` 决定起点朝向。`closed: true` 需要首尾一致、截面匹配且扭转相差整数圈。开口曲线不封盖。
+- `sphere(radius, segments)` 采用解析法线。也可以直接提供 `Geometry`，顶点为交错的 Float32 位置、法线、UV 共 8 个分量，三角索引为 Uint32。非有限数据、全零法线、越界索引会报错。
+- 世界为右手坐标，Y 朝上。相机从 `eye` 看向 `target`，默认瞄准原点，`fov` 是垂直视角度数。按短边保留构图时将半视角正切乘以 `height/short`。物体先沿局部轴缩放，依次绕 X、Y、Z 旋转，再平移。比例必须为正。
+- 材质的 `color` 和 `endColor` 为不透明颜色，沿 U 方向变化。在闭合处要检查首尾色差。`metalness`、`roughness`、`iridescence` 范围 0–1。`emission` 取 0–128，可提亮自身，无法照亮邻物。掠射彩色效果为可控近似。
+- `lights` 为最多四盏方向光，方向从表面指向光源，可调整 `color`、`intensity` 和 `spread`。省略会使用默认布光，空数组关闭直接光。`sky` 和 `ground` 决定环境光，画布的空白处仍透明。若需纯黑无光，同时将环境光改为黑色。
+- `reflectors` 为最多四块不可见的矩形反射板。用 `direction` 指定中心方向，`size` 给出单位距离处的半宽和半高。`rotation` 为弧度。可以做长条、短点和侧面的边缘高光，粗糙表面反射更宽更弱。反射板只控制镜面高光。
+- `shadow` 默认关闭。启用后第一盏灯产生投影。让 `center` 和 `radius` 包住投影物与接收面。过大将降低阴影精度。`softness` 从 0 至 2，以阴影贴图纹素计。`shadowSize` 在创建时传入，取 32–4096，默认 1024。每个物体可分别关闭 `castShadow` 或 `receiveShadow`。
+
+Stage 使用深度缓冲、微表面光照和阴影贴图。覆盖不透明曲面，提供透明画布合成。当前未提供折射、全局照明、模型文件导入、离线路径追踪或跨显卡一致性保证。程序可继续自行编写 WebGL2。
+
+## 清理与核验
+
+调用 `stage.dispose()` 提前释放资源，多次调用安全。正常切镜、结束与捕获失败时，Frame Bridge 自动清理。其他资源使用 `/@zimotion/v1/scene.js` 的 `onDispose(callback)`，注册顺序与清理顺序相反，返回注销函数。清理失败会报告错误，浏览器上下文仍会关闭。清理总等待时间上限为每个场景 3 秒。
+
+在仓库或已构建的 WorkBuddy 快照中执行以下验收。每次使用新目录。省略 `--render` 可只测试静帧和逆序定位。
+
+```powershell
+node --test tests/visual.test.mjs
+node --test --test-concurrency=1 tests/visual-render.test.mjs
+node examples/program/surfaces.mjs output/check-geometry --render
+```
+
+[HTML 独立测试](../../tests/visual-render.test.mjs) 直接测量遮挡、移动投影、反射板旋转、粗糙度、光扩散、两台 Worker 与清理异常。[TS 验收程序](../../examples/program/surface.ts) 验证闭合缠绕曲线、三种比例和音频响应。脚本输出 `production`、`comparison`、`video`、`quality` 等路径。实际对照关闭反射板，不改源码。抽样匹配只覆盖报告列出的帧。完整观感仍按[评审卡](13-ART-DIRECTION.md)比较。
+
+[色彩、运动与镜头处理的依据](../adr/035-visual-primitives.md) · [几何、光照与资源生命周期](../adr/036-parametric-surfaces.md)

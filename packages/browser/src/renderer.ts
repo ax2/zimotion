@@ -57,13 +57,14 @@ function policyForResources(resources: Resources): string {
     : scenePolicy;
 }
 
-async function withFrameTimeout<T>(operation: Promise<T>): Promise<T> {
+async function withFrameTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs = frameTimeoutMs,
+  message = "Scene frame handler or resource timed out",
+): Promise<T> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    timeout = setTimeout(
-      () => reject(new Error("Scene frame handler or resource timed out")),
-      frameTimeoutMs,
-    );
+    timeout = setTimeout(() => reject(new Error(message)), timeoutMs);
   });
   try {
     return await Promise.race([operation, deadline]);
@@ -283,6 +284,35 @@ export async function createBrowserRenderer(
   let busy = false;
   let closed = false;
 
+  async function closeScene(scene: ScenePage) {
+    try {
+      if (browser.isConnected() && !scene.page.isClosed())
+        await withFrameTimeout(
+          scene.page.evaluate(() => window.zimotion.dispose()),
+          3000,
+          "Scene disposal timed out after 3000ms",
+        );
+    } finally {
+      await scene.context.close();
+    }
+  }
+
+  async function releaseScenes() {
+    const tasks = Array.from(active.values(), closeScene);
+    active.clear();
+    if (compositor) tasks.push(compositor.context().close());
+    compositor = undefined;
+    const results = await Promise.allSettled(tasks);
+    const failures = results.flatMap((item) =>
+      item.status === "rejected" ? [item.reason as unknown] : [],
+    );
+    if (failures.length)
+      throw new AggregateError(
+        failures,
+        "Scene release failed: " + failures.map(String).join(", "),
+      );
+  }
+
   return {
     chromiumVersion: browser.version(),
     isConnected: () => browser.isConnected(),
@@ -307,8 +337,8 @@ export async function createBrowserRenderer(
         const paths = new Set(layers.map((layer) => layer.path));
         for (const [key, scenePage] of active) {
           if (!paths.has(key)) {
-            await scenePage.context.close();
             active.delete(key);
+            await closeScene(scenePage);
           }
         }
         const buffers: { png: string; clip: Clip }[] = [];
@@ -359,13 +389,17 @@ export async function createBrowserRenderer(
         );
       } catch (error) {
         try {
-          await Promise.all(
-            [...active.values()].map((scenePage) => scenePage.context.close()),
+          await releaseScenes();
+        } catch (cleanupError) {
+          throw new AggregateError(
+            [error, cleanupError],
+            "Cannot capture frame " +
+              frame +
+              ": " +
+              String(error) +
+              ". " +
+              String(cleanupError),
           );
-        } finally {
-          active.clear();
-          await compositor?.context().close();
-          compositor = undefined;
         }
         throw new Error(`Cannot capture frame ${frame}: ${String(error)}`, {
           cause: error,
@@ -375,8 +409,13 @@ export async function createBrowserRenderer(
       }
     },
     async close() {
+      if (closed) return;
       closed = true;
-      await browser.close();
+      try {
+        await releaseScenes();
+      } finally {
+        await browser.close();
+      }
     },
   };
 }

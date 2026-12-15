@@ -2,7 +2,7 @@
 
 ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编写 TypeScript、HTML/CSS 和着色器，在同一份工程里定义输入数据、时间、构图与输出。换题材可以直接重写场景，换文案或尺寸只需调整已公开的参数。支持本地无 Key 渲染、源文件改稿、素材导入、批量 PNG、帧序列、WAV 混音和有声 MP4。
 
-[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [素材与声音](docs/design/15-MEDIA.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
+[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
 
 ## 快速开始
 
@@ -29,6 +29,8 @@ pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
 默认 `produce` 只做静态图和视频样张，`--render` 会启动正式视频作业。CLI 加 `--wait` 后依次完成视频，预览页可直接播放已校验的成片。用多次 `--variant ID` 选一部分输出。将参数保存到 JSON，使用 `--data inputs.json` 生成另一版，原件保持不变。输入名、类型和自定义 ID 都从 `check` 返回的工程信息读取。[完整示例和参数](docs/design/14-PROGRAM-AUTHORING.md)
 
 ### 使用自己的素材和声轨
+
+用[视觉编程接口](docs/design/16-VISUAL-TOOLS.md)自定义颜色、镜头、弹簧、粒子、缠绕路径、曲面、金属质感、反射板、投影和辉光。TS 和 HTML 共用同一套模块。几何函数、摄影机和光照可独立替换。运行 `node examples/program/surfaces.mjs output/check-geometry --render` 验证独立程序改稿、文档代码、不同画幅、静帧和成片一致性。
 
 通过 `asset` 把已获许可的图片、字体、JSON 或录音导入新工程，自动生成内容摘要。已声明的 v2 声轨支持跨镜头混音。逐帧读取 `audio.rms`、`audio.peak` 和 `audio.cues` 即可用实际声音驱动画面。用 `mix` 导出局部或完整的 WAV，`render` 和 `produce --render` 自动检查声画输出。无声旧项目继续只输出视频流。[完整步骤和无素材试音](docs/design/15-MEDIA.md)
 
