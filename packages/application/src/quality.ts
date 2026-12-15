@@ -84,7 +84,9 @@ interface SeekWarning {
   maxChannelDelta: number;
 }
 
-function difference(a: Buffer, b: Buffer) {
+export function difference(a: Buffer, b: Buffer) {
+  if (a.length !== b.length || a.length % 4)
+    throw new RangeError("Expected equally sized RGBA samples");
   let changedPixels = 0,
     maxChannelDelta = 0;
   for (let i = 0; i < a.length; i += 4) {

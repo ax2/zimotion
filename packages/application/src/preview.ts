@@ -8,6 +8,7 @@ import type { Project } from "../../core/src/project.js";
 import type { TextObserver } from "../../browser/src/text-bounds.js";
 import { createBrowserRenderer } from "../../browser/src/renderer.js";
 import { assertVideoSize } from "../../browser/src/encoder.js";
+import { openReviewedProgram, type SnapshotOptions } from "./revision.js";
 import { activeOutput, openProgram } from "./project.js";
 import type { ProgramOptions } from "../../core/src/outputs.js";
 import type { ProjectSnapshot } from "./project.js";
@@ -61,7 +62,7 @@ export function inspectSnapshot(snapshot: ProjectSnapshot, frame: number) {
   return { ...info, ...(audio && { audio }) };
 }
 
-function selectedFrames(project: Project, frames: readonly number[]) {
+export function selectedFrames(project: Project, frames: readonly number[]) {
   const clock = createFrameClock(project.fps, project.durationFrames);
   const unique = [...new Set(frames)].sort((a, b) => a - b);
   for (const frame of unique) clock.seek(frame);
@@ -159,10 +160,10 @@ export async function snapshotProject(
   output: string,
   frame: number | undefined = undefined,
   browser: BrowserOptions = {},
-  options: ProgramOptions = {},
+  options: SnapshotOptions = {},
 ) {
   assertOutputOutsideProject(directory, output);
-  const snapshot = openProgram(directory, options);
+  const snapshot = await openReviewedProgram(directory, options);
   return {
     schemaVersion: 1 as const,
     ...(await renderImage(

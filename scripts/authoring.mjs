@@ -14,6 +14,8 @@ import {
   readSourceRevision,
   activeOutput,
   produceProject,
+  exploreProject,
+  readProgramChoices,
   readProgramInputs,
   inspectSnapshot,
   mixProject,
@@ -111,10 +113,25 @@ export async function executeAuthoring(operation, v, limits = {}) {
           : v.changes,
         v.destination,
       );
+    case "explore":
+      return exploreProject(
+        v.project,
+        typeof v.choices === "string"
+          ? await readProgramChoices(v.choices)
+          : v.choices,
+        v.output,
+        {
+          variants: v.variants,
+          frames: v.frames,
+          baseSha256: v.baseSha256,
+          browser,
+        },
+      );
     case "produce":
       return produceProject(v.project, v.output, {
         ...options,
         variants: v.variants,
+        baseSha256: v.baseSha256,
         render: v.render,
         wait: v.wait,
         workers: v.workers,
@@ -162,7 +179,10 @@ export async function executeAuthoring(operation, v, limits = {}) {
       return { schemaVersion: 1, projectVersion, ...info };
     }
     case "snapshot":
-      return snapshotProject(v.project, v.output, v.frame, browser, options);
+      return snapshotProject(v.project, v.output, v.frame, browser, {
+        ...options,
+        baseSha256: v.baseSha256,
+      });
     case "quality":
       return checkVisualQuality(v.project, v.output, v.frames, browser, {
         ...options,

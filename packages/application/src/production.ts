@@ -5,17 +5,19 @@ import type { ProjectOutput, ProgramInputs } from "../../core/src/clock.js";
 import { parseInputs } from "../../core/src/outputs.js";
 import { AuthoringError } from "./diagnostics.js";
 import { assertOutputOutsideProject, parseJson, publishFile } from "./files.js";
-import { openProgram, selectSnapshot } from "./project.js";
+import { selectSnapshot } from "./project.js";
 import type { ProjectSnapshot } from "./project.js";
 import { renderImage } from "./image.js";
 import type { BrowserOptions } from "./preview.js";
-import { paintThumbnail } from "./thumbnail.js";
+import { proofSheet } from "./thumbnail.js";
+import { openReviewedProgram } from "./revision.js";
 import { startSnapshotJob, waitForJob } from "./job-client.js";
 import type { JobStatus } from "./jobs.js";
 import { checkWorkers } from "./render.js";
 
 export type ProductionOptions = {
   readonly variants?: readonly string[];
+  readonly baseSha256?: string;
   readonly inputs?: ProgramInputs;
   readonly browser?: BrowserOptions;
   readonly render?: boolean;
@@ -39,7 +41,10 @@ export async function readProgramInputs(data: unknown): Promise<ProgramInputs> {
   }
 }
 
-function specs({ project }: ProjectSnapshot, options: ProductionOptions) {
+export function productionSpecs(
+  { project }: ProjectSnapshot,
+  options: ProductionOptions,
+) {
   if (project.schemaVersion !== 2 || !project.outputs)
     throw new AuthoringError(
       "OUTPUTS_REQUIRED",
@@ -80,45 +85,55 @@ interface Proof extends ProjectOutput {
 }
 
 function gallery(directory: string, items: Proof[]) {
-  const parts = items.map(({ id, width, height, kind, frame, job }) => {
-    // ids are safe basenames from parseProject. No user copy or source code is injected.
-    const video =
-      job?.phase === "succeeded" && job.output?.video
-        ? relative(directory, job.output.video).split(sep).join("/")
-        : undefined;
-    const link = video ?? id + ".png";
-    const content = video
-      ? '<video controls playsinline preload="none" poster="' +
+  const parts = items.map(
+    ({ id, width, height, kind, frame, job }, ordinal) => {
+      // ids are safe basenames from parseProject. No user copy or source code is injected.
+      const video =
+        job?.phase === "succeeded" && job.output?.video
+          ? relative(directory, job.output.video).split(sep).join("/")
+          : undefined;
+      const link = video ?? id + ".png";
+      const content = video
+        ? '<video controls playsinline preload="none" poster="' +
+          id +
+          '.png" src="' +
+          link +
+          '"></video>'
+        : '<a href="' +
+          link +
+          '"><img alt="' +
+          id +
+          '" src="' +
+          link +
+          '"></a>';
+      const label = video
+        ? "MP4"
+        : kind === "image"
+          ? "PNG"
+          : job
+            ? "视频作业已提交"
+            : "视频样帧";
+      return (
+        "<figure>" +
+        content +
+        "<figcaption>" +
+        String(ordinal + 1).padStart(2, "0") +
+        '　<a href="' +
         id +
-        '.png" src="' +
-        link +
-        '"></video>'
-      : '<a href="' + link + '"><img alt="' + id + '" src="' + link + '"></a>';
-    const label = video
-      ? "MP4"
-      : kind === "image"
-        ? "PNG"
-        : job
-          ? "视频作业已提交"
-          : "视频样帧";
-    return (
-      "<figure>" +
-      content +
-      '<figcaption><a href="' +
-      id +
-      '.png">' +
-      id +
-      "</a>　" +
-      width +
-      " × " +
-      height +
-      "　" +
-      label +
-      "　#" +
-      frame +
-      "</figcaption></figure>"
-    );
-  });
+        '.png">' +
+        id +
+        "</a>　" +
+        width +
+        " × " +
+        height +
+        "　" +
+        label +
+        "　#" +
+        frame +
+        "</figcaption></figure>"
+      );
+    },
+  );
   return (
     '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src \'self\' file:; media-src \'self\' file:; style-src \'unsafe-inline\'"><title>ZiMotion · 输出预览</title>' +
     "<style>body{background:#15161a;color:#efede6;margin:4vw;font:16px/1.6 system-ui,sans-serif}h1{font-size:22px;font-weight:480}main{display:grid;gap:3vw;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}figure{margin:0}img,video{display:block;object-fit:contain;background:#101114;width:100%;max-height:68vh}figcaption{padding:12px 0;color:#cdcac5;font-size:14px}a{color:#ffcf8e;text-underline-offset:4px}</style>" +
@@ -128,37 +143,14 @@ function gallery(directory: string, items: Proof[]) {
   );
 }
 
-function proofSheet(items: ProjectOutput[]) {
-  const columns = Math.min(3, Math.ceil(Math.sqrt(items.length)));
-  const cell = items.length === 1 ? 700 : 410;
-  const sheet = new PNG({
-    width: columns * cell,
-    height: Math.ceil(items.length / columns) * cell,
-  });
-  sheet.data.fill(Buffer.from([21, 22, 26, 255]));
-  return {
-    add(index: number, image: Buffer) {
-      const input = PNG.sync.read(image);
-      const scale = (cell - 12) / Math.max(input.width, input.height);
-      const width = Math.max(1, Math.round(input.width * scale));
-      const height = Math.max(1, Math.round(input.height * scale));
-      const x = (index % columns) * cell + Math.floor((cell - width) / 2);
-      const y =
-        Math.floor(index / columns) * cell + Math.floor((cell - height) / 2);
-      paintThumbnail(sheet, input, x, y, width, height);
-    },
-    bytes: () => PNG.sync.write(sheet),
-  };
-}
-
 export async function produceProject(
   directory: string,
   output: string,
   options: ProductionOptions = {},
 ) {
   assertOutputOutsideProject(directory, output);
-  const source = openProgram(directory, options);
-  const selected = specs(source, options);
+  const source = await openReviewedProgram(directory, options);
+  const selected = productionSpecs(source, options);
   const snapshots = selected.map(({ id }) =>
     selectSnapshot(source, { variant: id }),
   );
@@ -179,7 +171,7 @@ export async function produceProject(
         spec.frame,
         options.browser,
       );
-      preview.add(index, await readFile(image.path));
+      preview.add(index, PNG.sync.read(await readFile(image.path)));
       results.push({ ...spec, path: image.path, bytes: image.bytes });
     }
     await publishFile(sheet, preview.bytes());

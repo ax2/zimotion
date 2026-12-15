@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none';img-src 'self' file:;style-src 'unsafe-inline';script-src 'sha256-__SCRIPT_DIGEST__';base-uri 'none';form-action 'none'"
+    />
+    <title>方案对比 · ZiMotion</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --canvas: #101216;
+        --raised: #191d23;
+        --line: #333841;
+        --ink: #f0f3f6;
+        --muted: #a9b1bd;
+        --accent: #9eedd4;
+        --mint: #243b38;
+        --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+        --depth: clamp(290px, 54vh, 840px);
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          14px/1.55 system-ui,
+          "Microsoft YaHei",
+          sans-serif;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+      }
+      header > div,
+      main {
+        width: min(1660px, 94%);
+        margin: auto;
+      }
+      header > div,
+      .tools,
+      .identity,
+      .line,
+      .action,
+      .segment,
+      button,
+      a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      header > div {
+        height: 66px;
+      }
+      strong {
+        font-weight: 650;
+      }
+      h1,
+      h2,
+      p,
+      figure {
+        margin: 0;
+      }
+      h1 {
+        font-size: 15px;
+        font-weight: 550;
+        color: #d5dae2;
+        border-left: 1px solid #4c525d;
+        padding-left: 17px;
+        margin-left: 7px;
+      }
+      h2 {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .identity {
+        font-weight: 760;
+        font-size: 19px;
+        letter-spacing: -0.45px;
+      }
+      .identity:before {
+        content: "";
+        height: 17px;
+        width: 8px;
+        margin: 0 3px;
+        border-left: 5px solid var(--accent);
+        border-right: 5px solid var(--accent);
+        transform: skew(-25deg);
+      }
+      code,
+      .index,
+      .stats {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+      header code {
+        margin-left: auto;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(292px, 25vw, 365px);
+        gap: 30px;
+        padding: 22px 0 48px;
+        align-items: start;
+      }
+      section,
+      aside {
+        min-width: 0;
+      }
+      select,
+      button,
+      a {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        min-width: 0;
+      }
+      button,
+      select,
+      a {
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--raised);
+        padding: 0 12px;
+        height: 37px;
+        justify-content: center;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      button:hover,
+      a:hover,
+      select:hover {
+        background: #262b32;
+        border-color: #586474;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      select {
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+      .tools {
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .tools label {
+        color: var(--muted);
+      }
+      #variant {
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+      .segment {
+        gap: 2px;
+        padding: 3px;
+        border-radius: 8px;
+        background: #080a0d;
+        border: 1px solid #292d34;
+        margin-left: auto;
+      }
+      .segment button {
+        border: 0;
+        background: transparent;
+        height: 30px;
+        font-size: 13px;
+        color: #b3b9c3;
+      }
+      .segment button[aria-pressed="true"] {
+        background: #30363f;
+        color: var(--ink);
+      }
+      .segment button:hover {
+        color: var(--ink);
+      }
+      .tools a {
+        font-size: 13px;
+        gap: 6px;
+      }
+      #stage {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--depth);
+        overflow: hidden;
+        border-radius: 9px;
+        background: #08090c;
+        border: 1px solid #282c31;
+      }
+      #comparison {
+        position: relative;
+        display: flex;
+        width: min(100%, calc(var(--depth) * var(--ratio)));
+        isolation: isolate;
+        --divider: 50%;
+      }
+      #comparison.pair {
+        width: min(100%, calc(2 * var(--depth) * var(--ratio) + 8px));
+        gap: 8px;
+      }
+      .picture {
+        position: relative;
+        width: 100%;
+        aspect-ratio: var(--ratio);
+        flex: none;
+      }
+      .picture img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      #comparison.pair .picture {
+        width: calc(50% - 4px);
+      }
+      #comparison.wipe .left {
+        position: absolute;
+        inset: 0;
+        clip-path: inset(0 calc(100% - var(--divider)) 0 0);
+        z-index: 1;
+      }
+      #comparison.single .left,
+      #comparison:not(.wipe) .handle,
+      #comparison:not(.wipe) input {
+        display: none;
+      }
+      .handle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: var(--divider);
+        width: 2px;
+        transform: translateX(-1px);
+        background: #fff;
+        box-shadow: 0 0 5px #0006;
+        z-index: 2;
+        pointer-events: none;
+      }
+      .handle:before {
+        content: "‹ ›";
+        font: 700 21px/1 var(--mono);
+        display: grid;
+        place-items: center;
+        white-space: pre;
+        letter-spacing: -2px;
+        position: absolute;
+        left: 1px;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        background: #fff;
+        color: #171b21;
+        width: 40px;
+        height: 40px;
+        box-shadow: 0 2px 14px #0005;
+      }
+      #divider {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        appearance: none;
+        opacity: 0;
+        cursor: ew-resize;
+        z-index: 3;
+        touch-action: pan-y;
+      }
+      #divider::-webkit-slider-thumb {
+        appearance: none;
+        width: 1px;
+        height: 100%;
+      }
+      #divider:focus-visible + .handle:before {
+        outline: 4px solid #0d7257;
+        outline-offset: 2px;
+      }
+      #caption {
+        padding: 10px 0 18px;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 13px;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      #caption bdi {
+        overflow-wrap: anywhere;
+      }
+      #caption span {
+        min-width: 0;
+      }
+      .index {
+        font-size: 12px;
+        font-weight: 650;
+        border-radius: 4px;
+        padding: 2px 6px;
+        margin-right: 5px;
+        color: #d1d9e5;
+        background: #303843;
+      }
+      .candidate .index,
+      .candidate.index {
+        color: var(--accent);
+        background: var(--mint);
+      }
+      #caption .candidate {
+        color: var(--accent);
+      }
+      .frames {
+        display: flex;
+        padding: 14px 0;
+        gap: 10px;
+        align-items: center;
+        border-top: 1px solid var(--line);
+      }
+      .frames label {
+        color: var(--muted);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      #frames {
+        display: flex;
+        gap: 7px;
+        overflow: auto;
+        padding: 5px;
+      }
+      #frames button {
+        font: 13px var(--mono);
+        height: 32px;
+        padding: 0 10px;
+        flex-shrink: 0;
+      }
+      #frames button[aria-pressed="true"] {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--mint);
+      }
+      #rail {
+        display: flex;
+        gap: 12px;
+        overflow-x: auto;
+        padding: 5px 3px 14px;
+      }
+      #rail button {
+        display: block;
+        height: auto;
+        padding: 4px;
+        text-align: left;
+        flex: 0 0 clamp(126px, 12vw, 184px);
+        width: clamp(126px, 12vw, 184px);
+        border: 1px solid transparent;
+        border-radius: 9px;
+        background: transparent;
+      }
+      #rail button[aria-pressed="true"] {
+        color: var(--accent);
+        border-color: var(--accent);
+        background: #142b27;
+      }
+      #rail button:hover {
+        background: #232b32;
+      }
+      #rail img {
+        display: block;
+        object-fit: contain;
+        width: 100%;
+        height: 84px;
+        background: #07080a;
+        border-radius: 5px;
+      }
+      #rail bdi {
+        display: block;
+        font-size: 13px;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        padding: 9px 5px 5px;
+      }
+      aside {
+        padding: 6px 0 12px 25px;
+        border-left: 1px solid var(--line);
+      }
+      aside h2 {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 400;
+      }
+      .action {
+        gap: 7px;
+        margin: 17px 0;
+        flex-wrap: wrap;
+        position: relative;
+      }
+      .action label {
+        display: flex;
+        align-items: center;
+        flex: 1 0 100%;
+        min-width: 0;
+      }
+      .action .index {
+        margin-right: 9px;
+      }
+      .action select {
+        flex: 1;
+        width: 0;
+      }
+      #swap {
+        position: absolute;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        height: 37px;
+        width: 37px;
+        padding: 0;
+        font-size: 20px;
+      }
+      .action label {
+        padding-right: 45px;
+      }
+      #metric {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        flex-wrap: wrap;
+        border-top: 1px solid var(--line);
+        padding: 18px 0 6px;
+      }
+      .stats {
+        font-size: 22px;
+        font-weight: 600;
+        color: var(--accent);
+        line-height: 1.2;
+      }
+      #changes {
+        margin: 20px 0;
+      }
+      #changes > div {
+        border-top: 1px solid var(--line);
+        padding: 11px 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 4px 12px;
+      }
+      #changes code {
+        font-size: 13px;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+        grid-column: 1/-1;
+      }
+      #changes bdi {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+      }
+      #changes bdi:last-child {
+        color: var(--accent);
+      }
+      #save {
+        background: var(--accent);
+        border: 0;
+        color: #0b2b21;
+        font-weight: 680;
+        height: 43px;
+      }
+      #save:hover {
+        background: #baffea;
+      }
+      details {
+        margin-top: 14px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      summary {
+        cursor: pointer;
+      }
+      details p {
+        margin: 9px 0;
+      }
+      details code {
+        display: block;
+        color: #dce4ea;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        border: 1px solid var(--line);
+        padding: 9px;
+        border-radius: 6px;
+        user-select: all;
+      }
+      #missing {
+        margin: 10px 0;
+        color: #ffbb85;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 1050px) {
+        main {
+          gap: 18px;
+        }
+        .tools {
+          gap: 8px;
+        }
+        .tools > label {
+          display: none;
+        }
+        .tools a {
+          padding: 0 8px;
+        }
+        .segment button {
+          padding: 0 9px;
+        }
+        aside {
+          padding-left: 14px;
+        }
+        :root {
+          --depth: clamp(240px, 45vw, 480px);
+        }
+      }
+      @media (max-width: 860px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 12px;
+        }
+        aside {
+          padding: 20px 0 12px;
+          border: 0;
+          border-top: 1px solid var(--line);
+        }
+        :root {
+          --depth: clamp(240px, 58vw, 480px);
+        }
+        .tools > label {
+          display: block;
+        }
+        #rail img {
+          height: 68px;
+        }
+        header > div {
+          height: 56px;
+        }
+      }
+      @media (max-width: 550px) {
+        header code {
+          font-size: 11px;
+        }
+        .identity {
+          font-size: 16px;
+        }
+        h1 {
+          font-size: 13px;
+          margin-left: 0;
+          padding-left: 10px;
+        }
+        main {
+          padding-top: 15px;
+        }
+        #variant {
+          min-width: 0;
+          flex: 1;
+        }
+        .tools > a {
+          margin-left: auto;
+        }
+        .tools > label {
+          display: none;
+        }
+        .segment {
+          order: 3;
+          flex-basis: 100%;
+        }
+        .segment button {
+          flex: 1;
+        }
+        .tools {
+          margin-bottom: 10px;
+        }
+        #caption {
+          padding: 10px 0;
+        }
+        #caption > span {
+          max-width: 47%;
+          font-size: 12px;
+        }
+        .frames {
+          padding: 5px 0 8px;
+        }
+        :root {
+          --depth: clamp(250px, 74vw, 420px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="identity">ZiMotion</div>
+        <h1>方案对比</h1>
+        <code id="version"></code>
+      </div>
+    </header>
+    <main>
+      <section aria-label="画面">
+        <div class="tools">
+          <label for="variant">画幅</label>
+          <select aria-label="画幅与尺寸" id="variant"></select>
+          <div class="segment" role="group" aria-label="比较方式">
+            <button data-mode="wipe" aria-pressed="true">滑动对比</button>
+            <button data-mode="pair" aria-pressed="false">并排</button>
+            <button data-mode="single" aria-pressed="false">单张 B</button>
+          </div>
+          <a id="original" target="_blank" rel="noopener"
+            >原图 B <span aria-hidden="true">↗</span></a
+          >
+        </div>
+        <div id="stage">
+          <div id="comparison" class="wipe">
+            <figure class="picture left">
+              <img id="a-image" alt="原图 A" />
+            </figure>
+            <figure class="picture right">
+              <img id="b-image" alt="原图 B" />
+            </figure>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value="50"
+              id="divider"
+              aria-label="画面 A 显示比例"
+            />
+            <span class="handle"></span>
+          </div>
+        </div>
+        <p id="missing" role="alert" hidden>
+          无法读取图片。请将页面和同目录的 PNG、JSON 文件一起保留。
+        </p>
+        <div id="caption" class="line">
+          <span><span class="index">A</span> <bdi id="a-caption"></bdi></span
+          ><span class="candidate"
+            ><span class="index">B</span> <bdi id="b-caption"></bdi
+          ></span>
+        </div>
+        <div class="frames">
+          <label>采样帧</label>
+          <div id="frames" role="group" aria-label="采样帧"></div>
+        </div>
+        <div id="rail" aria-label="选择 B 方案"></div>
+      </section>
+      <aside aria-label="参数检查">
+        <h2>比较方案 <span id="count" class="sub"></span></h2>
+        <div class="action">
+          <label
+            ><span class="index">A</span
+            ><select id="a" aria-label="参考方案 A"></select
+          ></label>
+          <label
+            ><span class="index candidate">B</span
+            ><select id="b" aria-label="候选方案 B"></select
+          ></label>
+          <button id="swap" title="交换 A 和 B" aria-label="交换 A 和 B">
+            ⇅
+          </button>
+        </div>
+        <div id="metric" role="status">
+          <span class="stats" id="percent"></span
+          ><span class="sub" id="description"></span>
+        </div>
+        <p class="sub" id="metric-info"></p>
+        <div id="changes"></div>
+        <a id="save" download
+          >下载 B 的参数 <span aria-hidden="true">↓</span></a
+        >
+        <details>
+          <summary>复现选中帧或正式出片</summary>
+          <p>
+            在 ZiMotion 目录运行。请将 idea.zim
+            和参数文件名换成本机路径。源码有变化时请重新选稿。
+          </p>
+          <p>仅生成当前 B 帧</p>
+          <code id="reproduce"></code>
+          <p id="delivery"></p>
+          <code id="command"></code>
+        </details>
+      </aside>
+    </main>
+    <noscript
+      >请启用本地页面脚本或查看同目录的 overview.png 和 explore.json。</noscript
+    >
+    <script type="application/json" id="metadata">
+      __PROOF_DATA__
+    </script>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const { choices, samples, baseSha256 } = JSON.parse(
+        $("metadata").textContent,
+      );
+      const variants = [...new Set(samples.map((s) => s.id))];
+      function addOption(select, value, label) {
+        const option = document.createElement("option");
+        option.value = String(value);
+        option.textContent = label;
+        select.append(option);
+      }
+      function el(tag, text) {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        return element;
+      }
+      function pair(n) {
+        return String(n).padStart(2, "0");
+      }
+      function message(value) {
+        return value === "" ? "（空文本）" : String(value);
+      }
+      for (const item of variants) {
+        const sample = samples.find((s) => s.id === item);
+        addOption(
+          $("variant"),
+          item,
+          item + " · " + sample.width + " × " + sample.height,
+        );
+      }
+      for (const choice of choices) {
+        for (const side of ["a", "b"])
+          addOption($(side), choice.index, choice.label);
+      }
+      $("version").textContent = baseSha256.slice(0, 10);
+      $("version").title = baseSha256;
+      $("count").textContent =
+        choices.length + " 组 · " + samples.length + " 张";
+      let a = 1,
+        b = 2,
+        frame = samples[0].frame;
+      const modes = [...document.querySelectorAll("[data-mode]")];
+      function mode(name) {
+        $("comparison").className = name;
+        for (const button of modes)
+          button.setAttribute(
+            "aria-pressed",
+            String(name === button.dataset.mode),
+          );
+      }
+      for (const button of modes)
+        button.addEventListener("click", () => mode(button.dataset.mode));
+      function divider() {
+        $("comparison").style.setProperty(
+          "--divider",
+          $("divider").value + "%",
+        );
+        $("divider").setAttribute(
+          "aria-valuetext",
+          "A " + $("divider").value + "%",
+        );
+      }
+      $("divider").addEventListener("input", divider);
+      $("divider").addEventListener("dblclick", () => {
+        $("divider").value = "50";
+        divider();
+      });
+      function current(index) {
+        return samples.find(
+          (s) =>
+            s.choice === index &&
+            s.id === $("variant").value &&
+            s.frame === frame,
+        );
+      }
+      function setImage(image, item, alt) {
+        image.onerror = () => {
+          $("missing").hidden = false;
+        };
+        image.alt = alt;
+        if (image.getAttribute("src") !== item.path) image.src = item.path;
+      }
+      // Local files may have separate opaque origins. Keep downloads in this
+      // document's origin using the exact JSON serialized by the producer.
+      const downloads = choices.map((choice) =>
+        URL.createObjectURL(
+          new Blob([JSON.stringify(choice.inputs, null, 2) + "\n"], {
+            type: "application/json",
+          }),
+        ),
+      );
+      const tiles = choices.map((choice) => {
+        const button = el("button", "");
+        const image = document.createElement("img");
+        const label = el("bdi", "");
+        button.append(image, label);
+        button.title = choice.label;
+        button.addEventListener("click", () => {
+          if (choice.index === a) a = b;
+          b = choice.index;
+          render();
+        });
+        $("rail").append(button);
+        return { choice, button, image, label };
+      });
+      function render() {
+        const ca = choices[a - 1],
+          cb = choices[b - 1],
+          sa = current(a),
+          sb = current(b);
+        $("a").value = String(a);
+        $("b").value = String(b);
+        $("comparison").style.setProperty(
+          "--ratio",
+          String(sa.width / sa.height),
+        );
+        $("a-caption").textContent = ca.label;
+        $("b-caption").textContent = cb.label;
+        setImage($("a-image"), sa, ca.label);
+        setImage($("b-image"), sb, cb.label);
+        $("original").href = sb.path;
+        $("save").href = downloads[b - 1];
+        $("save").download = cb.data;
+        const flags =
+          " --data " +
+          cb.data +
+          " --variant " +
+          sb.id +
+          " --base-sha256 " +
+          baseSha256;
+        $("reproduce").textContent =
+          "pnpm zimotion snapshot idea.zim proof-" +
+          pair(sb.number) +
+          "-copy.png --frame " +
+          frame +
+          flags;
+        const video = sb.kind === "video";
+        $("delivery").textContent = video
+          ? "生成该画幅的完整视频和预设样张"
+          : "按该规格的预设帧生成图片";
+        $("command").textContent =
+          "pnpm zimotion produce idea.zim delivery" +
+          flags +
+          (video ? " --render --wait" : "");
+        for (const item of $("frames").children)
+          item.setAttribute(
+            "aria-pressed",
+            String(Number(item.value) === frame),
+          );
+        for (const { choice, button, image, label } of tiles) {
+          const sample = current(choice.index);
+          setImage(image, sample, "");
+          label.textContent = pair(sample.number) + " · " + choice.label;
+          button.setAttribute("aria-pressed", String(choice.index === b));
+        }
+        const reference = a === 1 ? sb : b === 1 ? sa : undefined;
+        if (reference) {
+          const ratio =
+            (100 * reference.changedPixels) / (sa.width * sa.height);
+          $("percent").textContent =
+            ratio === 0
+              ? "0%"
+              : ratio < 0.01
+                ? "<0.01%"
+                : Number(ratio.toFixed(2)) + "%";
+          $("description").textContent = "像素发生变化";
+          $("metric-info").textContent =
+            reference.changedPixels.toLocaleString("zh-CN") +
+            " 个像素 · 最大通道差 " +
+            reference.maxChannelDelta +
+            " / 255";
+        } else {
+          $("percent").textContent =
+            sa.sha256 === sb.sha256 ? "文件相同" : "文件不同";
+          $("description").textContent = "当前帧";
+          $("metric-info").textContent =
+            "选择首组作为对照，可查看像素差异比例。";
+        }
+        $("changes").replaceChildren();
+        for (const [key, value] of Object.entries(cb.inputs)) {
+          if (ca.inputs[key] === value) continue;
+          const row = document.createElement("div");
+          row.append(
+            el("code", key),
+            el("bdi", message(ca.inputs[key])),
+            el("bdi", message(value)),
+          );
+          $("changes").append(row);
+        }
+        if (!$("changes").children.length)
+          $("changes").append(el("p", "两组参数相同"));
+      }
+      function refreshFrames() {
+        const visible = samples.filter(
+          (s) => s.id === $("variant").value && s.choice === 1,
+        );
+        if (!visible.some((s) => s.frame === frame)) frame = visible[0].frame;
+        $("frames").replaceChildren();
+        for (const sample of visible) {
+          const button = el(
+            "button",
+            "#" + String(sample.frame).padStart(4, "0"),
+          );
+          button.value = String(sample.frame);
+          button.addEventListener("click", () => {
+            frame = sample.frame;
+            render();
+          });
+          $("frames").append(button);
+        }
+        render();
+      }
+      $("variant").addEventListener("change", refreshFrames);
+      $("swap").addEventListener("click", () => {
+        [a, b] = [b, a];
+        render();
+      });
+      $("a").addEventListener("change", () => {
+        const index = Number($("a").value);
+        if (b === index) b = a;
+        a = index;
+        render();
+      });
+      $("b").addEventListener("change", () => {
+        const index = Number($("b").value);
+        if (a === index) a = b;
+        b = index;
+        render();
+      });
+      divider();
+      refreshFrames();
+    </script>
+  </body>
+</html>

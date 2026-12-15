@@ -8,6 +8,7 @@ import {
   AuthoringError,
   diagnostic,
 } from "../dist/packages/application/src/v1.js";
+import choicesSchema from "../dist/packages/application/src/choices-v1.schema.json" with { type: "json" };
 import commands from "../dist/packages/application/src/authoring-v1.schema.json" with { type: "json" };
 import creative from "../dist/packages/application/src/creative-v1.schema.json" with { type: "json" };
 import revision from "../dist/packages/application/src/revision-v1.schema.json" with { type: "json" };
@@ -28,8 +29,10 @@ const tools = {
     "Compile whole-file TS or HTML changes into a new project without running them. Pass changes as a v1 object or a workspace path. Inspect code before any render.",
   create:
     "Start with a title. Return inline wide/square proofs, editable cover and film projects, a plan and an offline selection page in a new directory. Choose both, bloom or tide. Render full films separately.",
+  explore:
+    "Render 2–12 labelled input sets against one project snapshot, up to 24 full-size samples across variants and frames. Accept a local comparison JSON path or an inline v1 object. Compare registered pixels offline and pass a selected data file and baseSha256 to produce.",
   produce:
-    "Produce named image outputs and video proof frames from one v2 program. Pass input overrides with data. Set render to start background video jobs and use zimotion_jobs to check them.",
+    "Produce named image outputs and video proof frames from one v2 program. Pass input overrides with data and optionally baseSha256 from explore. Set render to start background video jobs and use zimotion_jobs to check them.",
   init: "Create an editable project in a new or empty directory. Defaults to mixed TS/HTML.",
   edit: "Write a revised plan to a new JSON file. Use shot-1, shot-2, etc. Supply a changed title or caption. Closing titles also update the brief.",
   build:
@@ -48,7 +51,7 @@ const tools = {
   preview:
     "Write an offline HTML preview of selected frames or shot boundaries.",
   snapshot:
-    "Save one frame as a new PNG. Images up to 4 MiB are also returned inline.",
+    "Save one frame as a new PNG. Optionally require a matching baseSha256 from explore. Images up to 4 MiB are also returned inline.",
   export:
     "Export editable sources and declared assets to a new directory. include paths are project-relative.",
   render:
@@ -70,6 +73,20 @@ function inputSchema(operation) {
   if (operation === "jobs") {
     properties.action = {
       enum: properties.action.enum.filter((action) => action !== "wait"),
+    };
+  }
+  if (properties.choices) {
+    const {
+      type,
+      properties: fields,
+      required,
+      additionalProperties,
+    } = choicesSchema;
+    properties.choices = {
+      anyOf: [
+        properties.choices,
+        { type, properties: fields, required, additionalProperties },
+      ],
     };
   }
   if (properties.changes) {
@@ -168,6 +185,7 @@ async function call(root, operation, args) {
       "plan",
       "data",
       "changes",
+      "choices",
       "project",
       "input",
       "licenseFile",
@@ -177,7 +195,7 @@ async function call(root, operation, args) {
       "destination",
     ]) {
       if (
-        (key === "data" || key === "changes") &&
+        (key === "data" || key === "changes" || key === "choices") &&
         typeof values[key] !== "string"
       )
         continue;
@@ -201,7 +219,9 @@ async function call(root, operation, args) {
     const images =
       operation === "create"
         ? data.looks.map((item) => item.preview)
-        : operation === "quality" || operation === "produce"
+        : operation === "quality" ||
+            operation === "produce" ||
+            operation === "explore"
           ? [data.sheet]
           : operation === "snapshot" || operation === "cover"
             ? [data.path]

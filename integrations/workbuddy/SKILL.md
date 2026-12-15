@@ -53,6 +53,12 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 通过 MCP 可用 `zimotion_source` 取得 baseSha256，`zimotion_revise` 提交完整的新场景文件到新目录。通过 `zimotion_produce` 传 variants 和 data 取样，或传 render 为 true 在后台渲染。遇到 SOURCE_STALE 重新读取源码，保留用户已做的改动。只在用户希望先选风格或验收内置模板时，使用 `node $zi create concepts --title "万物有声"` 或 `zimotion_create`。每个方向从 `project.zim` 继续。
 
+## 从同一份程序选稿
+
+用户需要比较多组参数时，按 `docs/design/18-COMPARE-INPUTS.md` 准备 choices.json，基于工程实际输入和可用画幅执行 `node $zi explore idea.zim choices.json selection --variant wide --variant portrait` 或 `zimotion_explore`。2–12 组，总计不超过 24 张。建议先看总览，再用离线页或指定 PNG 检查关键帧。说明哪项输入影响哪一处，按目标判断，不能把变化像素数量当作审美评分。
+
+交接时保留完整参数文件和源码摘要。选中的 `choices[i].data` 可给 `snapshot` 或 `produce` 的 `--data`，同时传 `--base-sha256`。前者加 `--frame` 可复现选定帧，后者使用规格预设，成片加 `--render --wait`。仅交付选稿时不要直接编码所有方案。
+
 ## 查 SDK 和审阅改稿
 
 按 `docs/design/17-ASSISTED-AUTHORING.md` 操作。直接用 `node $zi sdk` 或 `zimotion_sdk` 列出当前版本的真实接口。用 `context` 或 `zimotion_context` 取得所选活动文件、当前声明与基准摘要，只请求任务所需内容。WorkBuddy 本身可以改写程序，不需要另调模型。请勿自动调用可能付费且将源码发往外部的 `draft`。用户明确需要时，先核实所选内容与模型。

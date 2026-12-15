@@ -8,6 +8,8 @@ import { objectWithKeys } from "../../core/src/validation.js";
 import { AuthoringError, assertAuthoringActive } from "./diagnostics.js";
 import { assertOutputOutsideProject, parseJson } from "./files.js";
 import schema from "./revision-v1.schema.json" with { type: "json" };
+import type { ProgramOptions } from "../../core/src/outputs.js";
+import { openProgram, selectSnapshot } from "./project.js";
 import { collectSources, publishSources } from "./source-export.js";
 
 export interface SourceRevision {
@@ -104,8 +106,23 @@ export async function authoredProject(directory: string, expected?: string) {
     entries,
     names,
     project: snapshot.project,
+    snapshot,
     baseSha256,
   };
+}
+
+export interface SnapshotOptions extends ProgramOptions {
+  readonly baseSha256?: string;
+}
+
+// Keep the source check and rendering on the same read of the authored tree.
+export async function openReviewedProgram(
+  directory: string,
+  options: SnapshotOptions,
+) {
+  if (options.baseSha256 === undefined) return openProgram(directory, options);
+  const { snapshot } = await authoredProject(directory, options.baseSha256);
+  return selectSnapshot(snapshot, options);
 }
 
 export function selectedSourceText(

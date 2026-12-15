@@ -19,6 +19,8 @@ for (const name of [
   "creative-v1.schema.json",
   "revision-v1.schema.json",
   "preview.html",
+  "choices-v1.schema.json",
+  "explore.html",
 ]) {
   await copyFile(
     new URL("../packages/application/src/" + name, import.meta.url),

@@ -1,3 +1,12 @@
+export {
+  exploreProject,
+  readProgramChoices,
+  parseProgramChoices,
+  type InputChoice,
+  type ProgramChoices,
+  type ChoiceSample,
+  type ExploreOptions,
+} from "./explore.js";
 export { compareProgramSources, type SourceChange } from "./source-diff.js";
 export { getSceneSdk } from "./scene-sdk.js";
 export {
@@ -15,6 +24,7 @@ export {
   reviseProgram,
   readSourceRevision,
   type SourceRevision,
+  type SnapshotOptions,
 } from "./revision.js";
 export {
   produceProject,

@@ -79,9 +79,12 @@ function label(
   frame: number,
   warning: boolean,
   scale: number,
+  ordinal = false,
 ) {
-  const color = warning ? 0xffab62ff : 0xdcdedfff;
-  for (const character of "#" + String(frame).padStart(4, "0")) {
+  const color = ordinal ? 0x92e5ceff : warning ? 0xffab62ff : 0xdcdedfff;
+  for (const character of ordinal
+    ? String(frame).padStart(2, "0")
+    : "#" + String(frame).padStart(4, "0")) {
     const rows = glyph[character]!;
     for (const [j, bits] of rows.entries())
       for (let i = 0; i < 5; i++)
@@ -134,5 +137,96 @@ export function contactSheet(
       label(sheet, x, y + h + 8, frame, warning, size);
     },
     png: () => PNG.sync.write(sheet),
+  };
+}
+
+/** Rows share a height, preserving mixed image proportions without cropping.
+ * A comparison keeps the alternatives for one output together, in order. */
+export function proofSheet(
+  items: readonly { width: number; height: number }[],
+  groupSize?: number,
+) {
+  if (!items.length || items.length > 24)
+    throw new RangeError("Use 1–24 proof images");
+  if (
+    groupSize !== undefined &&
+    (!Number.isInteger(groupSize) ||
+      groupSize < 1 ||
+      items.length % groupSize !== 0)
+  )
+    throw new RangeError("Invalid proof group size");
+  const aspects = items.map(({ width, height }) =>
+    Math.max(0.5, Math.min(2.35, width / height)),
+  );
+  const total = aspects.reduce((a, b) => a + b);
+  const target = Math.sqrt(total * 1.55);
+  const rows: { start: number; aspects: number[]; sum: number }[] = [];
+  const group = groupSize ?? items.length;
+  for (let start = 0; start < items.length; start += group) {
+    const chunk = aspects.slice(start, start + group);
+    const sum = chunk.reduce((a, b) => a + b);
+    const count = Math.min(
+      group,
+      Math.max(Math.ceil(group / 6), Math.round(sum / target)),
+    );
+    for (let j = 0; j < count; j++) {
+      const a = Math.round((j * group) / count),
+        b = Math.round(((j + 1) * group) / count);
+      const part = chunk.slice(a, b);
+      rows.push({
+        start: start + a,
+        aspects: part,
+        sum: part.reduce((p, q) => p + q),
+      });
+    }
+  }
+  const gap = 10,
+    footer = 26;
+  const ratio = rows.reduce((n, row) => n + 1 / row.sum, 0);
+  const width = Math.floor(
+    Math.min(
+      1360,
+      items.length === 1 ? 720 : 1120 + items.length * 8,
+      Math.sqrt(2700000 / ratio),
+    ),
+  );
+  const boxes: { x: number; y: number; width: number; height: number }[] = [];
+  let y = gap;
+  for (const row of rows) {
+    const height = Math.max(
+      1,
+      Math.floor((width - gap * (row.aspects.length + 1)) / row.sum),
+    );
+    let x = gap;
+    for (const [k, aspect] of row.aspects.entries()) {
+      const w = Math.max(1, Math.round(height * aspect));
+      boxes[row.start + k] = { x, y, width: w, height };
+      x += w + gap;
+    }
+    y += height + footer + gap;
+  }
+  const sheet = new PNG({ width, height: y });
+  sheet.data.fill(Buffer.from([19, 21, 26, 255]));
+  return {
+    add(index: number, image: PNG) {
+      const box = boxes[index];
+      if (!box) throw new RangeError("Unknown proof index");
+      const scale = Math.min(
+        box.width / image.width,
+        box.height / image.height,
+      );
+      const w = Math.max(1, Math.round(image.width * scale)),
+        h = Math.max(1, Math.round(image.height * scale));
+      paintThumbnail(
+        sheet,
+        image,
+        box.x + Math.floor((box.width - w) / 2),
+        box.y + Math.floor((box.height - h) / 2),
+        w,
+        h,
+      );
+      label(sheet, box.x, box.y + box.height + 7, index + 1, false, 2, true);
+    },
+    bytes: () => PNG.sync.write(sheet),
   };
 }
