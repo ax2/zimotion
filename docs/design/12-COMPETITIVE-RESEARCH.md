@@ -47,3 +47,7 @@ Remotion 现有[编程 Agent 入门](https://www.remotion.dev/docs/agents/)、[A
 ## 字幕与创作程序
 
 [Remotion 字幕流程](https://www.remotion.dev/docs/captions/)包括导入、转写、样式、编辑和导出，[字幕分组接口](https://www.remotion.dev/docs/captions/create-tiktok-style-captions)便于组织逐词画面。这些是对标能力。ZiMotion 先降低两个常见任务的成本。给已有程序加字幕只需导入一次，不需要把每一镜改成同一种场景。需要字幕触发粒子、相机、排印时，TS 和 HTML 都拿到按全局帧定位的实际文字与词时间。抽样覆盖和导出损失单独报告。自动转写、人工编辑工具和不同语言的易读性仍需验证。[本机使用范围](19-CAPTIONS.md)
+
+## 已有视频进入创作程序
+
+[Remotion Video](https://www.remotion.dev/docs/media/video)支持组件化播放、速率、音高与预览尺寸控制，提供解码回退机制。[OffthreadVideo](https://www.remotion.dev/docs/offthreadvideo)也是在程序中用现成素材的重要路径。应以“创作者能否快速挑到想要的画面、知道时间和声音如何对应、移到另一台机器后复现”为对照。ZiMotion 将低成本选片与完整导入分开。按源序号查看总览，按摘要选片，在任意场景里读回已核实的画面。代价是需要预处理并保存序列，长镜头、音高保持和实时预览仍有差距。[首版范围与验收](20-VIDEO.md)

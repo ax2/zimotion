@@ -22,6 +22,7 @@ export * from "./audio.js";
 export * from "./captions.js";
 export * from "./pcm.js";
 export * from "./media.js";
+export * from "./video.js";
 export * from "./color.js";
 export * from "./dynamics.js";
 export * from "./light.js";

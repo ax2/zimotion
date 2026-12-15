@@ -650,7 +650,7 @@
             "minLength": 1
           },
           "minItems": 1,
-          "maxItems": 14,
+          "maxItems": 15,
           "uniqueItems": true,
           "x-flag": "module"
         }
@@ -701,7 +701,7 @@
             "minLength": 1
           },
           "minItems": 1,
-          "maxItems": 14,
+          "maxItems": 15,
           "uniqueItems": true,
           "x-flag": "module"
         }
@@ -767,7 +767,7 @@
             "minLength": 1
           },
           "minItems": 1,
-          "maxItems": 14,
+          "maxItems": 15,
           "uniqueItems": true,
           "x-flag": "module"
         }
@@ -1047,6 +1047,129 @@
         }
       },
       "required": ["schemaVersion", "operation", "project", "output", "id"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["project", "input", "destination"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "video-import"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "\\S"
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "\\S"
+        },
+        "baseSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "base-sha256"
+        },
+        "licenseFile": {
+          "type": "string",
+          "minLength": 1,
+          "x-flag": "license-file"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 150000
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 150000
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+        },
+        "audio": {
+          "type": "boolean"
+        },
+        "inputSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "input-sha256"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "project",
+        "input",
+        "destination",
+        "id",
+        "source",
+        "license"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["input", "output"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "video-info"
+        },
+        "input": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inputSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "input-sha256"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 149999
+          },
+          "minItems": 1,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "x-flag": "frame"
+        }
+      },
+      "required": ["schemaVersion", "operation", "input", "output"]
     }
   ]
 }

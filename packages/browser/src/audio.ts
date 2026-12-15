@@ -25,7 +25,7 @@ export function mixerFor(
   });
 }
 
-function waveHeader(samples: number) {
+export function waveHeader(samples: number) {
   const header = Buffer.alloc(44);
   header.write("RIFF");
   header.writeUInt32LE(36 + samples * 4, 4);

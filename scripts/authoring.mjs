@@ -7,6 +7,8 @@ import {
   createOpenAIProgramProvider,
   initProject,
   importAsset,
+  importVideo,
+  inspectVideo,
   importCaptions,
   exportCaptions,
   checkProject,
@@ -85,6 +87,32 @@ export async function executeAuthoring(operation, v, limits = {}) {
         id: v.id,
         baseSha256: v.baseSha256,
       });
+    case "video-info":
+      return withCancellation((signal) =>
+        inspectVideo(v.input, v.output, {
+          frames: v.frames,
+          inputSha256: v.inputSha256,
+          ffmpeg: process.env.ZIMOTION_FFMPEG,
+          signal,
+        }),
+      );
+    case "video-import":
+      return withCancellation((signal) =>
+        importVideo(v.project, v.input, v.destination, {
+          inputSha256: v.inputSha256,
+          id: v.id,
+          source: v.source,
+          license: v.license,
+          licenseFile: v.licenseFile,
+          baseSha256: v.baseSha256,
+          start: v.start,
+          end: v.end,
+          width: v.width,
+          audio: v.audio,
+          ffmpeg: process.env.ZIMOTION_FFMPEG,
+          signal,
+        }),
+      );
     case "asset":
       return importAsset(v.project, v.input, v.destination, {
         id: v.id,

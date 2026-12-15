@@ -149,6 +149,7 @@ jobs:
           node examples/program/acceptance.mjs output/program
           node examples/program/compare.mjs output/comparison
           node examples/program/surfaces.mjs output/surfaces --render
+          node examples/program/video.mjs output/surfaces output/video
           node examples/program/captions.mjs output/surfaces/source.zim output/captions
           node scripts/zimotion.mjs sdk --module canvas --module stage > output/surfaces/sdk.json
           node scripts/zimotion.mjs context output/surfaces/base.zim --instruction "Review the composition and its output sizes" --file zimotion.json --file scenes/main.ts > output/surfaces/context.json
@@ -159,6 +160,13 @@ jobs:
           name: program-acceptance
           if-no-files-found: error
           path: |
+            output/video/overview.png
+            output/video/detail.png
+            output/video/verified.json
+            output/video/program.zim/**
+            output/video/html.zim/**
+            output/video/production-*/*.png
+            output/video/production-*/portrait/job-*/attempt-*/result/render.mp4
             output/captions/*.vtt
             output/captions/*.srt
             output/captions/overlay.zim/**

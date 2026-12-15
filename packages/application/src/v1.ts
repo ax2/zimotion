@@ -1,4 +1,10 @@
 export {
+  importVideo,
+  type ImportVideoOptions,
+  inspectVideo,
+  type InspectVideoOptions,
+} from "./import-video.js";
+export {
   importCaptions,
   exportCaptions,
   type CaptionOptions,

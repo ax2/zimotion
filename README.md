@@ -2,7 +2,7 @@
 
 ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编写 TypeScript、HTML/CSS 和着色器，在同一份工程里定义输入数据、时间、构图与输出。换题材可以直接重写场景，换文案或尺寸只需调整已公开的参数。支持本地无 Key 渲染、源文件改稿、素材导入、批量 PNG、帧序列、WAV 混音和有声 MP4。
 
-[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [同帧选稿](docs/design/18-COMPARE-INPUTS.md) · [字幕与文字排版](docs/design/19-CAPTIONS.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
+[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [同帧选稿](docs/design/18-COMPARE-INPUTS.md) · [字幕与文字排版](docs/design/19-CAPTIONS.md) · [视频选片](docs/design/20-VIDEO.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
 
 ## 快速开始
 
@@ -37,6 +37,10 @@ pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
 用[视觉编程接口](docs/design/16-VISUAL-TOOLS.md)自定义颜色、镜头、弹簧、粒子、缠绕路径、曲面、金属质感、反射板、投影和辉光。TS 和 HTML 共用同一套模块。几何函数、摄影机和光照可独立替换。运行 `node examples/program/surfaces.mjs output/check-geometry --render` 验证独立程序改稿、文档代码、不同画幅、静帧和成片一致性。
 
 通过 `asset` 把已获许可的图片、字体、JSON 或录音导入新工程，自动生成内容摘要。已声明的 v2 声轨支持跨镜头混音。逐帧读取 `audio.rms`、`audio.peak` 和 `audio.cues` 即可用实际声音驱动画面。用 `mix` 导出局部或完整的 WAV，`render` 和 `produce --render` 自动检查声画输出。无声旧项目继续只输出视频流。[完整步骤和无素材试音](docs/design/15-MEDIA.md)
+
+### 从已有视频中挑选素材
+
+用 `pnpm zimotion video-info my-shot.mp4 overview.png` 生成带源帧编号的总览图。用 `video-import` 指定起止帧、真实来源和许可，可以提取同期声。新工程内的索引可在海报中取一帧，或通过 `loadVideo` 和 `paintVideo` 按时间变速、倒放或循环。支持本地 MP4、MOV、WebM 的短镜头子集，每次至多 600 帧。需本机 FFmpeg，输入须可信且有使用权限。[选片、版本核对、两种场景代码和限制](docs/design/20-VIDEO.md)
 
 ### 字幕与动态文字
 

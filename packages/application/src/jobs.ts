@@ -16,7 +16,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseProject } from "../../core/src/project.js";
-import type { Resource } from "../../browser/src/renderer.js";
+import { prepareResources, restoreResources } from "./snapshot-resources.js";
 import { assertOutputOutsideProject } from "./files.js";
 import { activeOutput, openProgram } from "./project.js";
 import type { ProgramOptions } from "../../core/src/outputs.js";
@@ -121,14 +121,8 @@ export function createSnapshotJob(
   checkWorkers(workers);
   if (activeOutput(project)?.kind === "image")
     throw new RangeError("Use snapshot or produce for an image output");
-  const snapshot = JSON.stringify({
-    project,
-    resources: [...resources].map(([path, { contentType, body }]) => ({
-      path,
-      contentType,
-      data: Buffer.from(body).toString("base64"),
-    })),
-  });
+  const store = prepareResources(resources);
+  const snapshot = JSON.stringify({ project, ...store.index });
   const definition: Definition = {
     schemaVersion: 1,
     id: randomUUID(),
@@ -142,6 +136,7 @@ export function createSnapshotJob(
   const name = "job-" + definition.id;
   if (
     !publish(parent, name, (temp) => {
+      store.write?.(temp);
       writeFileSync(join(temp, "snapshot.json"), snapshot, { flag: "wx" });
       write(join(temp, "job.json"), definition);
     })
@@ -171,17 +166,11 @@ function loadSnapshot(
     !Array.isArray(input.resources)
   )
     throw new Error("Invalid job snapshot");
-  const resources = new Map<string, Resource>();
-  for (const { path, contentType, data } of input.resources) {
-    if (
-      typeof path !== "string" ||
-      typeof contentType !== "string" ||
-      typeof data !== "string" ||
-      resources.has(path)
-    )
-      throw new Error("Invalid snapshot resource");
-    resources.set(path, { contentType, body: Buffer.from(data, "base64") });
-  }
+  const resources = restoreResources(
+    directory,
+    "storage" in input ? input.storage : undefined,
+    input.resources,
+  );
   return { project, resources };
 }
 

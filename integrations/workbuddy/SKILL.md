@@ -65,6 +65,12 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 新稿先用 `node $zi diff idea.zim revised.zim changes.html` 或 `zimotion_diff` 读源码改动，检查 `digestOnly` 指出的未展开文件。该命令不执行场景。待审工程和旧版本分开保存。浏览器渲染前复核所有变动，确认可信后再用 `quality`、`produce` 和 `review` 核对画面。不要从静态编译推断程序安全、图像质量或交付完成。
 
+## 从已有视频选片
+
+按 `docs/design/20-VIDEO.md`，只对本机可信且已授权的素材使用 `node $zi video-info my-shot.mp4 overview.png` 或 `zimotion_video_info`。查看带编号的 PNG，需要更细时使用多次 `--frame` 选点。缩略图只证明采样位置。确定片段后使用 `video-import` 或 `zimotion_video_import` 写入新工程。按显示序号指定 `--start` 和 `--end`，含起点、不含终点。填写真实来源和许可，带上选片返回的 `--input-sha256` 与工程的 `--base-sha256`。遇到 `VIDEO_STALE` 重新核实源片，切勿猜测授权。
+
+读取 `asset.path` 交给 `loadVideo`。静帧用 `frame(n)`，影片用 `at(f)` 或 `paintVideo`。根据 `projectFrames` 设计镜头。需要同期声时显式传 `--audio`，用 `audio.path` 加入 v2 音轨，检查有效采样数。改变画面速度、反放或循环后必须另行处理声音。用 `quality --verify-seek` 和实际成片验证。每次导入最多 600 帧，大画面先缩短范围或显式缩小宽度。需 FFmpeg。原生 HTML 视频元素仍受限。
+
 ## 导入字幕和编写文字动效
 
 从 `docs/design/19-CAPTIONS.md` 取得实际语法。用 `node $zi caption-import idea.zim dialog.vtt spoken.zim --id voice --language zh-Hans` 给可用的 v2 工程导入已获许可的纯文本 SRT/VTT。默认叠加到所有输出。需要无字幕封面、逐词动画或自定义字体时选 `--mode scene`，从 `captions.cues` 读全局时间对应的文字。无逐词时间不要虚构。用 `node $zi caption-export spoken.zim timed.vtt --id voice` 输出可继续编辑的字幕。MCP 对应 `zimotion_caption_import`、`zimotion_caption_export`。

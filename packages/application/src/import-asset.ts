@@ -53,7 +53,7 @@ function invalid(message: string): never {
   );
 }
 
-async function load(file: string) {
+export async function readAssetFile(file: string) {
   const info = await lstat(file);
   if (!info.isFile() || !info.size || info.size > maxBytes)
     invalid("Expected a regular file of 1 byte to 256 MiB");
@@ -114,13 +114,13 @@ async function convertAudio(
         ...(options.signal && { signal: options.signal }),
       },
     );
-    return await load(wave);
+    return await readAssetFile(wave);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 }
 
-function completeFrames(samples: number, fps: Fps, limit: number) {
+export function completeFrames(samples: number, fps: Fps, limit: number) {
   let low = 0,
     high = limit;
   while (low < high) {
@@ -218,6 +218,36 @@ function inspect(bytes: Buffer, ext: string, fps: Fps, duration: number) {
   return {};
 }
 
+export function validateCredits(source: string, license: string) {
+  for (const label of [source, license])
+    if (typeof label !== "string" || !label.trim() || [...label].length > 1024)
+      invalid("Supply a source and license of at most 1024 characters");
+}
+
+export async function addLicenseNotice(
+  files: Map<string, Buffer>,
+  folder: string,
+  license: string,
+  licenseFile?: string,
+) {
+  let credit = license;
+  if (licenseFile !== undefined) {
+    if (!/\.(?:txt|md)$/iu.test(licenseFile))
+      invalid("Use a UTF-8 text license in .txt or .md format");
+    const notice = await readAssetFile(licenseFile);
+    if (
+      notice.length > 256 * 1024 ||
+      notice.includes(0) ||
+      !new TextDecoder("utf-8", { fatal: true }).decode(notice).trim()
+    )
+      invalid("Use a nonempty UTF-8 license up to 256 KiB");
+    const sidecar = folder + "LICENSE.txt";
+    files.set(sidecar, notice);
+    credit += " (see " + sidecar + ")";
+  }
+  return credit;
+}
+
 export async function importAsset(
   directory: string,
   input: string,
@@ -246,9 +276,7 @@ export async function importAsset(
     path.toLowerCase() === manifest
   )
     invalid("Unsupported format or nonportable asset id");
-  for (const label of [source, license])
-    if (typeof label !== "string" || !label.trim() || [...label].length > 1024)
-      invalid("Supply a source and license of at most 1024 characters");
+  validateCredits(source, license);
   const { files, names, project, entries, baseSha256 } = await authoredProject(
     directory,
     options.baseSha256,
@@ -263,22 +291,13 @@ export async function importAsset(
     entries.some((entry) => entry.id.toLowerCase() === id.toLowerCase())
   )
     invalid("Asset id or path is already in use: " + id);
-  let credit = license;
-  if (options.licenseFile !== undefined) {
-    if (!/\.(?:txt|md)$/iu.test(options.licenseFile))
-      invalid("Use a UTF-8 text license in .txt or .md format");
-    const notice = await load(options.licenseFile);
-    if (
-      notice.length > 256 * 1024 ||
-      notice.includes(0) ||
-      !new TextDecoder("utf-8", { fatal: true }).decode(notice).trim()
-    )
-      invalid("Use a nonempty UTF-8 license up to 256 KiB");
-    const sidecar = folder + "LICENSE.txt";
-    files.set(sidecar, notice);
-    credit += " (see " + sidecar + ")";
-  }
-  const raw = await load(input);
+  const credit = await addLicenseNotice(
+    files,
+    folder,
+    license,
+    options.licenseFile,
+  );
+  const raw = await readAssetFile(input);
   const bytes = convert ? await convertAudio(raw, original, options) : raw;
   options.signal?.throwIfAborted();
   const details = inspect(bytes, ext, project.fps, project.durationFrames);

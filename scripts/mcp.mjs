@@ -21,6 +21,10 @@ const tools = {
     "Add one permitted UTF-8 .srt or .vtt subtitle track to a NEW v2 project. Supply id, optional language and overlay (default burned into all frames) or scene (program-controlled). Distinct cue times required. Pass baseSha256 to check the source version.",
   "caption-export":
     "Write the selected v2 caption track to a new .srt or .vtt file. Use check for track ids. Choose VTT for word timings.",
+  "video-info":
+    "Preview a trusted and authorized local MP4, MOV or WebM on a numbered contact sheet at a new PNG path. Supply 1–24 unique source frame ordinals or omit for 9 evenly spaced samples. Use the returned inputSha256 with video_import.",
+  "video-import":
+    "Import a trusted and authorized local MP4, MOV or WebM segment in a NEW project. Use source frame ordinals [start,end), max 600, optional width limit and audio extraction. FFmpeg checks timing and decoded images. Use the returned asset.path with the video SDK. Requires truthful source and license. Provide baseSha256 and inputSha256 when available.",
   asset:
     "Add a permitted local still, font, JSON or PCM16 WAV and its source and license to a NEW project. Pass licenseFile for a required attribution text. Never guess permission. Pass the current baseSha256 when available. convert explicitly runs local FFmpeg on MP3, FLAC or WAV.",
   sdk: "List public scene modules, or pass modules to read the installed TypeScript signatures and their dependencies. No project, model or network needed.",
@@ -226,7 +230,8 @@ async function call(workspace, operation, args) {
         ? data.looks.map((item) => item.preview)
         : operation === "quality" ||
             operation === "produce" ||
-            operation === "explore"
+            operation === "explore" ||
+            operation === "video-info"
           ? [data.sheet]
           : operation === "snapshot" || operation === "cover"
             ? [data.path]
@@ -290,7 +295,8 @@ try {
       "Usage: node scripts/mcp.mjs <existing-workspace-directory>",
     );
   const configured = resolve(workspace);
-  const root = realpathSync(configured);
+  // Match fs.promises.realpath and expand Windows 8.3 directory names.
+  const root = realpathSync.native(configured);
   serveStdio(() => server({ root, configured }), {
     onerror: (error) => console.error(error.message),
   });

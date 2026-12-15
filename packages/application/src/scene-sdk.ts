@@ -19,6 +19,10 @@ const catalog = new Map<string, string | null>([
   ["light", "Linear-light glow, exposure, grain, saturation and vignetting"],
   ["assets", "Portable asset identifiers, manifest and URL validation"],
   ["media", "Declared image and font loading, image placement"],
+  [
+    "video",
+    "Read verified local video frames by ordinal or timestamp, with rational playback, reverse, hold and looping",
+  ],
   ["animation", "Keyframes with easing"],
   [
     "clock",
