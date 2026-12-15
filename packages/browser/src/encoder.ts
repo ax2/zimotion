@@ -5,14 +5,23 @@ import { promisify } from "node:util";
 import { parseProject } from "../../core/src/project.js";
 import type { Project } from "../../core/src/project.js";
 
+import { mixerFor, writeWave } from "./audio.js";
+import { validateAudioReports } from "./audio-report.js";
+import type { Resources } from "./renderer.js";
+
 const run = promisify(execFile);
 
-function validateVideoPackets(report: string, project: Project) {
+function validateVideoPackets(
+  report: string,
+  project: Project,
+  hasAudio: boolean,
+) {
   const lines = report.trim().split(/\r?\n/u);
   const mediaTypes = lines.filter((line) => line.startsWith("#media_type "));
   const timeBase = /^#tb 0: ([1-9]\d*)\/([1-9]\d*)$/mu.exec(report);
   if (
-    mediaTypes.length !== 1 ||
+    mediaTypes.length !== (hasAudio ? 2 : 1) ||
+    (hasAudio && mediaTypes[1] !== "#media_type 1: audio") ||
     mediaTypes[0] !== "#media_type 0: video" ||
     !lines.includes("#codec_id 0: h264") ||
     !lines.includes(`#dimensions 0: ${project.width}x${project.height}`) ||
@@ -20,7 +29,7 @@ function validateVideoPackets(report: string, project: Project) {
     !timeBase[2]
   ) {
     throw new Error(
-      "Expected a single H.264 video stream with the project dimensions",
+      "Expected the project H.264 video dimensions and declared stream count",
     );
   }
 
@@ -37,7 +46,7 @@ function validateVideoPackets(report: string, project: Project) {
   // H.264 packets can arrive in decode order. Validate each presentation time by frame index.
   const seen = new Set<bigint>();
   for (const line of lines) {
-    if (line.startsWith("#")) continue;
+    if (line.startsWith("#") || (hasAudio && /^\s*1,/u.test(line))) continue;
     const packet = /^\s*0,\s*-?\d+,\s*(\d+),\s*(\d+),/u.exec(line);
     if (!packet?.[1] || !packet[2])
       throw new Error(`Invalid video packet report: ${line}`);
@@ -86,14 +95,18 @@ export async function encodeMp4(
   outputFile: string,
   ffmpeg = "ffmpeg",
   signal?: AbortSignal,
+  resources: Resources = new Map(),
 ) {
   signal?.throwIfAborted();
   const project = parseProject(input);
   assertVideoSize(project);
+  const mixer = mixerFor(project, resources);
 
   const output = resolve(outputFile);
   const directory = await mkdtemp(join(dirname(output), ".zimotion-encode-"));
   const video = join(directory, "video.mp4");
+  const silent = mixer ? join(directory, "silent.mp4") : video;
+  const wave = join(directory, "mix.wav");
   const { numerator, denominator } = project.fps;
   const base = ["-hide_banner", "-loglevel", "error", "-nostdin"];
   const subprocess = { windowsHide: true, ...(signal && { signal }) };
@@ -115,12 +128,48 @@ export async function encodeMp4(
         "libx264",
         "-pix_fmt",
         "yuv420p",
-        "-movflags",
-        "+faststart",
-        video,
+        ...(!mixer ? ["-movflags", "+faststart"] : []),
+        silent,
       ],
       subprocess,
     );
+
+    const mix = mixer
+      ? await writeWave(mixer, wave, 0, mixer.samples, signal)
+      : undefined;
+    if (mix) {
+      // A separate mux pass prevents a video frame limit from truncating
+      // the tail of the second input. Copy the encoded picture verbatim.
+      const help = await run(ffmpeg, [...base, "-h", "muxer=mp4"], subprocess);
+      const timescale = help.stdout.includes("-movie_timescale")
+        ? ["-movie_timescale", String(mix.sampleRate)]
+        : [];
+      await run(
+        ffmpeg,
+        [
+          ...base,
+          "-i",
+          silent,
+          "-i",
+          wave,
+          "-map",
+          "0:v:0",
+          "-map",
+          "1:a:0",
+          "-c:v",
+          "copy",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          ...timescale,
+          "-movflags",
+          "+faststart",
+          video,
+        ],
+        subprocess,
+      );
+    }
 
     const { stdout } = await run(
       ffmpeg,
@@ -138,7 +187,31 @@ export async function encodeMp4(
       ],
       { ...subprocess, maxBuffer: 32 * 1024 * 1024 },
     );
-    const stream = validateVideoPackets(stdout, project);
+    const stream = validateVideoPackets(stdout, project, Boolean(mix));
+    let audio;
+    if (mix) {
+      const decoded = await run(
+        ffmpeg,
+        [
+          ...base,
+          "-xerror",
+          "-i",
+          video,
+          "-map",
+          "0:a:0",
+          "-c:a",
+          "pcm_s16le",
+          "-f",
+          "framecrc",
+          "pipe:1",
+        ],
+        { ...subprocess, maxBuffer: 32 * 1024 * 1024 },
+      );
+      audio = {
+        ...mix,
+        ...validateAudioReports(stdout, decoded.stdout, mix.samples),
+      };
+    }
     await run(
       ffmpeg,
       [...base, "-xerror", "-i", video, "-map", "0:v:0", "-f", "null", "-"],
@@ -147,7 +220,7 @@ export async function encodeMp4(
 
     signal?.throwIfAborted();
     await rename(video, output);
-    return stream;
+    return { ...stream, ...(audio && { audio }) };
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

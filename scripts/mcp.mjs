@@ -16,6 +16,8 @@ import { executeAuthoring } from "./authoring.mjs";
 
 // Opt in per operation. Provider calls and blocking job waits stay CLI-only.
 const tools = {
+  asset:
+    "Add a permitted local still, font, JSON or PCM16 WAV and its source and license to a NEW project. Pass licenseFile for a required attribution text. Never guess permission. Pass the current baseSha256 when available. convert explicitly runs local FFmpeg on MP3, FLAC or WAV.",
   source:
     "Inspect a program and read one active authored file, without rendering. File is project-relative. Use the returned baseSha256 for revise.",
   revise:
@@ -32,8 +34,9 @@ const tools = {
     "Render a wide or square WeChat cover with a title, optional subtitle, style and effect. Returns the PNG inline up to 4 MiB.",
   check:
     "Validate a project and optionally capture selected zero-based frames.",
+  mix: "Save the project mix as a new stereo PCM16 WAV. Optional start and exclusive end are global frame indexes. Maximum 60 seconds per call. Returns audio inline up to 4 MiB.",
   inspect:
-    "Locate a frame's shot, visible layers and source frames. Defaults to frame 0.",
+    "Locate a frame's shot, visible layers, source frames, active sound cues and audio levels. Defaults to frame 0.",
   quality:
     "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Use verifySeek to compare reverse access. Returns warnings, an offline preview, and a contact sheet labelled by global frame (inline up to 4 MiB).",
   review:
@@ -162,6 +165,8 @@ async function call(root, operation, args) {
       "data",
       "changes",
       "project",
+      "input",
+      "licenseFile",
       "revision",
       "directory",
       "output",
@@ -181,8 +186,14 @@ async function call(root, operation, args) {
       if (Object.hasOwn(values, key))
         values[key] = workspacePath(root, values[key]);
     }
-    const data = await executeAuthoring(operation, values);
+    const data = await executeAuthoring(operation, values, { mixSeconds: 60 });
     const result = response(data);
+    if (operation === "mix" && statSync(data.path).size <= 4 * 1024 * 1024)
+      result.content.push({
+        type: "audio",
+        mimeType: "audio/wav",
+        data: await readFile(data.path, "base64"),
+      });
     const images =
       operation === "create"
         ? data.looks.map((item) => item.preview)

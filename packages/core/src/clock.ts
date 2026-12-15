@@ -12,7 +12,21 @@ export interface ProjectOutput {
   readonly frame: number;
 }
 
+export interface FrameAudio {
+  readonly globalFrame: number;
+  readonly startSample: number;
+  readonly endSample: number;
+  readonly peak: number;
+  readonly rms: number;
+  readonly cues: readonly {
+    readonly id: string;
+    readonly frame: number;
+    readonly durationFrames: number;
+  }[];
+}
+
 export interface FrameContext {
+  readonly audio?: FrameAudio;
   readonly inputs?: ProgramInputs;
   readonly output?: ProjectOutput;
   readonly frame: number;

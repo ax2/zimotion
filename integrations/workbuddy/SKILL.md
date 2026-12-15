@@ -52,6 +52,12 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 通过 MCP 可用 `zimotion_source` 取得 baseSha256，`zimotion_revise` 提交完整的新场景文件到新目录。通过 `zimotion_produce` 传 variants 和 data 取样，或传 render 为 true 在后台渲染。遇到 SOURCE_STALE 重新读取源码，保留用户已做的改动。只在用户希望先选风格或验收内置模板时，使用 `node $zi create concepts --title "万物有声"` 或 `zimotion_create`。每个方向从 `project.zim` 继续。
 
+## 用户素材和声音
+
+用 `node $zi asset <工程> <本地文件> <新工程> --id <ID> --source <实际来源> --license <实际许可>` 导入已获授权的图片、字体、数据或录音。需要时用 `--license-file` 带上许可正文。MP3、FLAC 和其他采样率 WAV 可以显式使用 `--convert`。MCP 对应 `zimotion_asset`。从新工程再读一次 `source`，根据 `asset.path` 在程序中加载。不要猜测素材权属。
+
+按快照中的 `docs/design/15-MEDIA.md` 给 v2 工程的 `audio` 编排全局声轨。用 `node $zi inspect <工程> --frame 37` 查看电平与事件，`node $zi mix <工程> listen.wav` 试听。MCP 的 `zimotion_mix` 支持不超过 60 秒的选段。检查 `clippedSamples`、最终 `stream.audio` 及实际声画。如果项目没有声轨，按无声交付说明。
+
 ## 兼容性验收
 
 在当前测试目录通过统一入口创建、检查和导出。默认工程第 24 帧从 TS 切换为 HTML。预览成功后打开 `page` 指向的本地页面；导出成片时使用 `output.video`。CLI 失败时读取 stderr 的 `location` 和 `hint`。

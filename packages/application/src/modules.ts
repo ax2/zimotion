@@ -14,6 +14,8 @@ const sdkModules = [
   "scene",
   "layout",
   "canvas",
+  "assets",
+  "media",
   "animation",
   "clock",
   "motion",

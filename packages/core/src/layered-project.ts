@@ -1,3 +1,5 @@
+import { parseAudio } from "./audio.js";
+import type { AudioClip } from "./audio.js";
 import { createFrameClock } from "./clock.js";
 import type { FrameContext, ProgramInputs, ProjectOutput } from "./clock.js";
 import { parseInputs, parseOutputs, selectedOutput } from "./outputs.js";
@@ -38,6 +40,7 @@ export interface SceneGroup extends SceneDefinition {
 }
 export interface ProjectV2 extends ProjectDimensions {
   readonly schemaVersion: 2;
+  readonly audio?: readonly AudioClip[];
   readonly inputs?: ProgramInputs;
   readonly outputs?: readonly ProjectOutput[];
   readonly selectedOutput?: string;
@@ -134,7 +137,7 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
       "scenes",
       "shots",
     ],
-    ["inputs", "outputs", "selectedOutput"],
+    ["inputs", "outputs", "selectedOutput", "audio"],
   );
   if (input.schemaVersion !== 2)
     throw new TypeError("Expected schemaVersion 2");
@@ -217,6 +220,9 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
     checked.add(scene.id);
   }
   for (const scene of scenes) visit(scene);
+  const audio = Object.hasOwn(input, "audio")
+    ? parseAudio(input.audio, dimensions.fps, dimensions.durationFrames)
+    : undefined;
   const inputs = Object.hasOwn(input, "inputs")
     ? parseInputs(input.inputs)
     : undefined;
@@ -238,6 +244,7 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
     ...dimensions,
     scenes,
     shots,
+    ...(audio && { audio }),
     ...(inputs && { inputs }),
     ...(outputs && { outputs }),
     ...(selected && { selectedOutput: selected.id }),

@@ -1,3 +1,4 @@
+import { mixerFor } from "./audio.js";
 import { chromium } from "playwright";
 import type { Browser, BrowserContext, Page } from "playwright";
 import {
@@ -194,6 +195,7 @@ async function captureScene(
     fpsDenominator,
     timeSeconds,
     durationFrames,
+    ...(context.audio && { audio: context.audio }),
     ...(context.inputs && { inputs: context.inputs }),
     ...(context.output && { output: context.output }),
   };
@@ -266,6 +268,7 @@ export async function createBrowserRenderer(
   const project = parseProject(input);
   const timeline = createLayerTimeline(project);
   const resources = new Map(declaredResources);
+  const mixer = mixerFor(project, resources);
   const browser = await chromium.launch({
     env: chromiumEnvironment(),
     // Keep the M0 2D raster path consistent between browser workers.
@@ -292,6 +295,7 @@ export async function createBrowserRenderer(
       busy = true;
       try {
         const { layers } = timeline.seek(frame);
+        const audio = mixer?.frame(frame);
         // A sole uncropped layer can be captured directly on Chromium's white
         // background. This also preserves v1 PNG bytes after manifest migration.
         const clip = layers.length === 1 ? layers[0]?.clip : undefined;
@@ -317,7 +321,7 @@ export async function createBrowserRenderer(
             }
             const { png, canvas } = await captureScene(
               scenePage,
-              context,
+              audio ? { ...context, audio } : context,
               !direct,
               observeText ? clip : undefined,
             );

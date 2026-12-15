@@ -1,3 +1,4 @@
+import { mixerFor } from "../../browser/src/audio.js";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { parseAssetManifest } from "../../core/src/assets.js";
@@ -94,6 +95,17 @@ export function openProject(
         contentType: asset.mimeType,
       });
     }
+  }
+  try {
+    mixerFor(project, resources);
+  } catch (error) {
+    throw new AuthoringError(
+      "AUDIO_INVALID",
+      "zimotion.json",
+      String(error),
+      "Check the declared audio/wav asset, sample rate, channels, offset and duration.",
+      { cause: error },
+    );
   }
   compileModules(read, [...modules], resources, declaredScripts);
   return { project, resources };

@@ -105,6 +105,7 @@ export async function renderSnapshot(
         options.video,
         options.ffmpeg,
         options.signal,
+        resources,
       )
     : undefined;
   return { chromium, restored, stream };

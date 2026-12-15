@@ -198,11 +198,11 @@ Pipeline：
 
 ## 9. Audio / Subtitle / Assets
 
-音频使用离线可控管线，多轨、增益自动化、ducking、裁剪、偏移、同步。Web Audio 可用于预览。
+v2 可选 `audio` 使用全局帧边界，在 48 kHz 时基上按绝对偏移分块混合。只向场景发送该帧电平、采样边界与活动事件。离线 PCM、静帧、作业和逐帧检查共用混音器。成片可包含 AAC，先核对 H.264 展示时间和 AAC 有效区间，再完整解码两路。已覆盖增益、声道平衡、淡入淡出、裁剪与偏移，动态压低背景声和响度归一化后续验证。[ADR-033](../adr/033-audio-timeline.md)
 
-字幕采用 startFrame/endFrame，支持 SRT/VTT，中文排版需测试字体、换行、标点和安全区。
+字幕扩展计划采用 startFrame/endFrame 并引入 SRT/VTT，中文排版需测试字体、换行、标点和安全区。
 
-Asset Manifest 记录 ID、类型、路径、MIME、哈希、来源、授权、时长/分辨率、处理状态和依赖。AI 生成素材必须固定落地后参与正式渲染。
+Asset Manifest v1 记录 ID、路径、MIME、内容摘要、来源和授权。导入服务随结果另附音频采样信息。分辨率、处理状态与依赖属于后续扩展。生成式素材需固化成工程内文件后参与正式渲染。[ADR-034](../adr/034-import-assets.md)
 
 ## 10. Graphics / 3D
 

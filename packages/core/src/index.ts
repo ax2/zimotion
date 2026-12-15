@@ -18,3 +18,6 @@ export * from "./scene.js";
 export * from "./timeline.js";
 export * from "./layout.js";
 export * from "./canvas.js";
+export * from "./audio.js";
+export * from "./pcm.js";
+export * from "./media.js";

@@ -90,6 +90,14 @@ export function installBridge(
         current = Object.freeze({
           ...data,
           ...(data.inputs && { inputs: Object.freeze(data.inputs) }),
+          ...(data.audio && {
+            audio: Object.freeze({
+              ...data.audio,
+              cues: Object.freeze(
+                data.audio.cues.map((cue) => Object.freeze(cue)),
+              ),
+            }),
+          }),
           ...(data.output && { output: Object.freeze(data.output) }),
           random: (seed: string) => randomAtFrame(data.frame, seed),
         });

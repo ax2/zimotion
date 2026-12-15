@@ -75,34 +75,49 @@ export async function readSourceRevision(file: string) {
   return parseRevision(parseJson(await readFile(file), file));
 }
 
-async function base(directory: string) {
+export async function authoredProject(directory: string, expected?: string) {
   const { files, snapshot } = await collectSources(directory);
   const assets = new Set<string>();
   const manifest = files.get("assets/manifest.json");
-  if (manifest)
-    for (const { path } of parseAssetManifest(
-      parseJson(manifest, "assets/manifest.json"),
-    ).assets)
-      assets.add(path.toLowerCase());
+  const entries = manifest
+    ? parseAssetManifest(parseJson(manifest, "assets/manifest.json")).assets
+    : [];
+  for (const { path } of entries) assets.add(path.toLowerCase());
   const names = [...files.keys()].sort();
   const hash = createHash("sha256");
   for (const path of names) {
     const digest = createHash("sha256").update(files.get(path)!).digest("hex");
     hash.update(JSON.stringify([path, digest]));
   }
+  const baseSha256 = hash.digest("hex");
+  if (expected !== undefined && expected !== baseSha256)
+    throw new AuthoringError(
+      "SOURCE_STALE",
+      "baseSha256",
+      "The source changed since the revision was prepared",
+      "Read source again and reconcile the changes against the current version.",
+    );
   return {
     files,
     assets,
+    entries,
     names,
     project: snapshot.project,
-    baseSha256: hash.digest("hex"),
+    baseSha256,
   };
 }
 
 // No ad hoc path reads. Only return active authored text from the compiled
 // dependency graph, excluding asset bytes and the host SDK.
 export async function readProgramSource(directory: string, file?: string) {
-  const { files, names, assets, project, baseSha256 } = await base(directory);
+  const {
+    files,
+    names,
+    assets,
+    entries: declared,
+    project,
+    baseSha256,
+  } = await authoredProject(directory);
   const available = names.filter(
     (path) => editable(path) && !assets.has(path.toLowerCase()),
   );
@@ -115,6 +130,7 @@ export async function readProgramSource(directory: string, file?: string) {
     baseSha256,
     project,
     files: entries,
+    ...(declared.length && { assets: declared }),
   };
   if (file === undefined) return result;
   if (!available.includes(file))
@@ -132,14 +148,10 @@ export async function reviseProgram(
 ) {
   assertOutputOutsideProject(directory, destination);
   const request = parseRevision(changes);
-  const { files, names, assets, baseSha256 } = await base(directory);
-  if (baseSha256 !== request.baseSha256)
-    throw new AuthoringError(
-      "SOURCE_STALE",
-      "baseSha256",
-      "The source changed since the revision was prepared",
-      "Read source again and reconcile the changes against the current version.",
-    );
+  const { files, names, assets, baseSha256 } = await authoredProject(
+    directory,
+    request.baseSha256,
+  );
   const changed: string[] = [];
   for (const { path, text } of request.files) {
     const key = path.toLowerCase();

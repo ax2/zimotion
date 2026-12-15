@@ -87,7 +87,10 @@
       "additionalProperties": false,
       "required": ["frames", "chromium"],
       "properties": {
-        "chromium": { "type": "string", "minLength": 1 },
+        "chromium": {
+          "type": "string",
+          "minLength": 1
+        },
         "stream": {
           "type": "object",
           "additionalProperties": false,
@@ -101,13 +104,85 @@
             "time_base"
           ],
           "properties": {
-            "codec_name": { "const": "h264" },
-            "width": { "type": "integer", "minimum": 1 },
-            "height": { "type": "integer", "minimum": 1 },
-            "avg_frame_rate": { "type": "string" },
-            "nb_read_frames": { "type": "integer", "minimum": 1 },
-            "duration_ts": { "type": "string" },
-            "time_base": { "type": "string" }
+            "codec_name": {
+              "const": "h264"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "avg_frame_rate": {
+              "type": "string"
+            },
+            "nb_read_frames": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "duration_ts": {
+              "type": "string"
+            },
+            "time_base": {
+              "type": "string"
+            },
+            "audio": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "codec_name": {
+                  "const": "aac"
+                },
+                "sampleRate": {
+                  "const": 48000
+                },
+                "channels": {
+                  "const": 2
+                },
+                "samples": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "primingSamples": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "packetEndSample": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "decodedSamples": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "pcmSha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "peakBeforeClipping": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "clippedSamples": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "codec_name",
+                "sampleRate",
+                "channels",
+                "samples",
+                "primingSamples",
+                "packetEndSample",
+                "decodedSamples",
+                "pcmSha256",
+                "peakBeforeClipping",
+                "clippedSamples"
+              ]
+            }
           }
         },
         "frames": {

@@ -166,6 +166,14 @@
     },
     "selectedOutput": {
       "$ref": "#/$defs/outputName"
+    },
+    "audio": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/audioClip"
+      }
     }
   },
   "$defs": {
@@ -280,6 +288,95 @@
             "type": "boolean"
           }
         ]
+      }
+    },
+    "audioClip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "startFrame", "endFrame", "source"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "startFrame": {
+          "$ref": "#/$defs/frame"
+        },
+        "endFrame": {
+          "$ref": "#/$defs/positive"
+        },
+        "gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "pan": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "fadeInFrames": {
+          "$ref": "#/$defs/frame"
+        },
+        "fadeOutFrames": {
+          "$ref": "#/$defs/frame"
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "path"],
+              "properties": {
+                "kind": {
+                  "const": "wav"
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "startSample": {
+                  "$ref": "#/$defs/frame"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "frequency"],
+              "properties": {
+                "kind": {
+                  "const": "tone"
+                },
+                "frequency": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 22000
+                },
+                "endFrequency": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 22000
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "seed"],
+              "properties": {
+                "kind": {
+                  "const": "noise"
+                },
+                "seed": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        }
       }
     }
   },

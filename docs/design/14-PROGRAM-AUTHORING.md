@@ -42,7 +42,7 @@ pnpm zimotion produce idea.zim output/proofs
 ```ts
 import { defineCanvas, fitText } from "/@zimotion/v1/canvas.js";
 
-export default defineCanvas((c, { view, inputs, progress, output }) => {
+export default defineCanvas((c, { view, inputs, progress, output, audio }) => {
   const { safe, width, height, short } = view;
   const value = Number(inputs?.fraction);
   if (!(value >= 0 && value <= 1)) throw new RangeError("fraction must be 0..1");
@@ -50,15 +50,20 @@ export default defineCanvas((c, { view, inputs, progress, output }) => {
   c.fillStyle = "#08182a";
   c.fillRect(0, 0, width, height);
   c.fillStyle = "#ffb945";
+  c.shadowColor = "#ffc046";
+  c.shadowBlur = 24 * Math.min(1, (audio?.rms ?? 0) * 5);
   const distance = value * (1 - (1 - phase) ** 3);
   if (width > height) c.fillRect(0, height * 0.93, width * distance, height * 0.07);
   else c.fillRect(0, height * (1 - distance), width * 0.05, height * distance);
+  c.shadowBlur = 0;
   c.fillStyle = "#fff6de";
   const copy = String(inputs?.headline) +
     (inputs?.details ? " " + Math.round(value * 100) + "%" : "");
   fitText(c, copy, safe, { family: "system-ui, sans-serif", min: 14, max: Math.floor(short * 0.2) });
 });
 ```
+
+可选的 `audio` 让高光随混音变化。具体用法见[素材与声音](15-MEDIA.md)。
 
 `defineCanvas` 在每次调用前重置 2D 上下文。帧上下文还包含 `frame`、`timeSeconds`、`durationFrames`、帧率和 `random(seed)`。帧时间是所属场景的局部时间，`progress` 在多帧场景中从 0 到 1，单帧时为 0。用帧号驱动状态，不依赖上一次调用。需要 WebGL、自定义分层或 DOM 时可用 `/@zimotion/v1/scene.js` 的 `defineScene`。
 
@@ -94,6 +99,6 @@ pnpm zimotion produce idea.zim output/final --data inputs.json --render --worker
 | CLI、MCP、TS、HTML 同一份参数 | 同一测试以 511×389 图片、290×476 分数帧率短片对照目标帧，检查误写和越界 | 真实模型与不同创作宿主分别记录，不能用协议测试代替 |
 | 设计表达上限 | [光影与线刻程序](../../tests/artwork-render.test.mjs)覆盖双方向、倒序、切镜和局部编辑 | [视觉评审](13-ART-DIRECTION.md)要求独立受众、声音和最终解码对照 |
 
-运行 `node examples/program/acceptance.mjs output/custom-review` 会从本文读取 JSON 和 TypeScript，生成独立新目录，检查原稿、两种尺寸的改稿像素、六个逆序定位点、180 帧成片和第 149 帧的编码前原图。动画在半程后定格，采样提示 `repeated_sample` 符合此程序的设计。对其他程序应逐项确认重复画面是否符合意图。
+运行 `node examples/program/acceptance.mjs output/custom-review` 会从本文读取 JSON 和 TypeScript，合并[声音指南](15-MEDIA.md)中的合成声轨，生成独立新目录，检查原稿、两种尺寸的改稿像素、六个逆序定位点、180 帧成片、混音摘要和第 149 帧的编码前原图。动画在半程后定格，采样提示 `repeated_sample` 符合此程序的设计。对其他程序应逐项确认重复画面是否符合意图。
 
 直接对标同类工具应固定任务、模型、工具版本与设备。先做陌生题材任务，再做同一题材质量对比。记录首次可看输出时间、失败诊断次数、源代码改动量、重复排版工作、相邻镜头影响及受众偏好。没有同条件实测时不发布领先结论。

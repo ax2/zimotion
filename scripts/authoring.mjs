@@ -1,6 +1,7 @@
 import {
   AuthoringError,
   initProject,
+  importAsset,
   checkProject,
   openProgram,
   readProgramSource,
@@ -9,7 +10,8 @@ import {
   activeOutput,
   produceProject,
   readProgramInputs,
-  inspectFrame,
+  inspectSnapshot,
+  mixProject,
   previewProject,
   reviewProject,
   checkVisualQuality,
@@ -45,12 +47,28 @@ async function completed(directory) {
     );
   return result;
 }
-export async function executeAuthoring(operation, v) {
+export async function executeAuthoring(operation, v, limits = {}) {
   const options = {
     ...(v.data !== undefined && { inputs: await readProgramInputs(v.data) }),
     ...(v.variant !== undefined && { variant: v.variant }),
   };
   switch (operation) {
+    case "asset":
+      return importAsset(v.project, v.input, v.destination, {
+        id: v.id,
+        source: v.source,
+        license: v.license,
+        licenseFile: v.licenseFile,
+        baseSha256: v.baseSha256,
+        convert: v.convert,
+        ffmpeg: process.env.ZIMOTION_FFMPEG,
+      });
+    case "mix":
+      return mixProject(v.project, v.output, {
+        start: v.start,
+        end: v.end,
+        maxSeconds: limits.mixSeconds,
+      });
     case "source":
       return readProgramSource(v.project, v.file);
     case "revise":
@@ -110,10 +128,10 @@ export async function executeAuthoring(operation, v) {
         browser,
       });
     case "inspect": {
-      const { project } = openProgram(v.project, options);
-      const { schemaVersion: projectVersion, ...info } = inspectFrame(
-        project,
-        v.frame ?? activeOutput(project)?.frame ?? 0,
+      const snapshot = openProgram(v.project, options);
+      const { schemaVersion: projectVersion, ...info } = inspectSnapshot(
+        snapshot,
+        v.frame ?? activeOutput(snapshot.project)?.frame ?? 0,
       );
       return { schemaVersion: 1, projectVersion, ...info };
     }

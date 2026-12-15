@@ -1,3 +1,5 @@
+import { audioTimeline } from "../../core/src/audio.js";
+import { mixerFor } from "../../browser/src/audio.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { createFrameClock } from "../../core/src/clock.js";
@@ -51,6 +53,12 @@ export function inspectFrame(project: Project, frame: number) {
     schemaVersion: project.schemaVersion,
     ...describe(createLayerTimeline(project), frame),
   };
+}
+
+export function inspectSnapshot(snapshot: ProjectSnapshot, frame: number) {
+  const info = inspectFrame(snapshot.project, frame);
+  const audio = mixerFor(snapshot.project, snapshot.resources)?.frame(frame);
+  return { ...info, ...(audio && { audio }) };
 }
 
 function selectedFrames(project: Project, frames: readonly number[]) {
@@ -134,6 +142,9 @@ export async function checkProject(
       .length,
     target,
     ...(project.schemaVersion === 2 && {
+      ...(project.audio && {
+        audio: audioTimeline({ ...project, audio: project.audio }),
+      }),
       ...(project.inputs && { inputs: project.inputs }),
       ...(project.outputs && { outputs: project.outputs }),
       ...(project.selectedOutput && { selectedOutput: project.selectedOutput }),

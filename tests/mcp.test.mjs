@@ -37,6 +37,7 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
   assert.deepEqual(
     tools.map((tool) => tool.name).sort(),
     [
+      "asset",
       "build",
       "check",
       "cover",
@@ -46,6 +47,7 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
       "init",
       "inspect",
       "jobs",
+      "mix",
       "preview",
       "produce",
       "quality",
@@ -100,6 +102,18 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
     ["build", { plan: "link/plan.json", destination: "a.zim" }],
     ["build", { plan: "plan.json", destination: "../escape" }],
     ["snapshot", { project: ".", output: "../escape.png" }],
+    ["mix", { project: ".", output: "../escape.wav" }],
+    [
+      "asset",
+      {
+        project: ".",
+        input: "link/input.wav",
+        destination: "copy.zim",
+        id: "song",
+        source: "generated",
+        license: "MIT",
+      },
+    ],
     [
       "review",
       {

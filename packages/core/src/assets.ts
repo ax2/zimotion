@@ -90,3 +90,7 @@ export function isProjectFilePath(path: string): boolean {
         !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(part),
     );
 }
+
+export function resourceUrl(path: string): string {
+  return new URL(path, "http://zimotion.invalid/").pathname;
+}

@@ -3,6 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   initProject,
+  mixProject,
   readProgramSource,
   reviseProgram,
   produceProject,
@@ -19,16 +20,23 @@ const guide = await readFile(
   new URL("../../docs/design/14-PROGRAM-AUTHORING.md", import.meta.url),
   "utf8",
 );
-function example(language) {
+const media = await readFile(
+  new URL("../../docs/design/15-MEDIA.md", import.meta.url),
+  "utf8",
+);
+function example(language, document = guide) {
   const fence = String.fromCharCode(96).repeat(3);
-  const body = guide
+  const body = document
     .replaceAll("\r\n", "\n")
     .split(fence + language + "\n")[1]
     ?.split(fence)[0];
   assert.ok(body, "Missing " + language + " example");
   return body;
 }
-const overrides = JSON.parse(example("json"));
+const overrides = {
+  ...JSON.parse(example("json")),
+  ...JSON.parse(example("json", media)),
+};
 const code = example("ts");
 await mkdir(dirname(root), { recursive: true });
 await mkdir(root);
@@ -52,6 +60,8 @@ await reviseProgram(
   project,
 );
 assert.equal((await readProgramSource(source)).baseSha256, baseSha256);
+const mix = await mixProject(project, join(root, "score.wav"));
+assert.equal(mix.clippedSamples, 0);
 const browser = browserOptions();
 const first = await produceProject(project, root, {
   browser,
@@ -66,6 +76,8 @@ assert.deepEqual(
 const film = first.outputs.find((item) => item.id === "mobile");
 assert.equal(film.job.phase, "succeeded");
 assert.equal(film.job.output.stream.nb_read_frames, 180);
+assert.equal(film.job.output.stream.audio.samples, 288000);
+assert.equal(film.job.output.stream.audio.pcmSha256, mix.pcmSha256);
 assert.ok(
   (await readFile(film.path)).equals(
     await readFile(join(film.job.output.frames, "000149.png")),
@@ -93,6 +105,8 @@ console.log(
     project,
     production: first.report,
     video: film.job.output.video,
+    mix,
+    audio: film.job.output.stream.audio,
     changed: changed.report,
     quality: quality.report,
     seek: quality.seek,

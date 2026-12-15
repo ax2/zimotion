@@ -154,6 +154,7 @@ jobs:
           if-no-files-found: error
           path: |
             output/program/custom.zim/**
+            output/program/score.wav
             output/program/production-*/*.png
             output/program/production-*/index.html
             output/program/production-*/production.json

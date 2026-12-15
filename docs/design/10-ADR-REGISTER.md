@@ -119,3 +119,8 @@ M2 的本地 stdio 工具复用作者服务和作业目录，支持外部 Agent 
 - [030 · 逐帧设计工具](../adr/030-frame-design-tools.md)把布局、画布和文字适配开放给任意场景。
 - [031 · 源码改稿](../adr/031-agent-source-revision.md)允许外部 Agent 以具体版本为基础提交代码。
 - [032 · 逆序检查](../adr/032-verify-seek.md)提供可选的顺序依赖证据。
+
+## ADR-033、034 · 用户素材和声音
+
+- [033 · 音频时间轴](../adr/033-audio-timeline.md)定义分数帧率采样、逐帧混音响应、WAV 和 AAC 验证。
+- [034 · 导入素材](../adr/034-import-assets.md)定义本地导入、新目录发布、转码和随附许可。

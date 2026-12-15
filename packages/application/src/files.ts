@@ -69,13 +69,18 @@ export function parseJson(bytes: Buffer, path: string): unknown {
   }
 }
 
-export function resourceUrl(path: string): string {
-  return new URL(path, "http://zimotion.invalid/").pathname;
-}
+export { resourceUrl } from "../../core/src/assets.js";
 
 export async function publishFile(
   destination: string,
   contents: Buffer | string,
+) {
+  return publishGeneratedFile(destination, (file) => writeFile(file, contents));
+}
+
+export async function publishGeneratedFile(
+  destination: string,
+  generate: (file: string) => Promise<void>,
 ) {
   const path = resolve(destination);
   const parent = dirname(path);
@@ -83,7 +88,7 @@ export async function publishFile(
   const staging = await mkdtemp(join(parent, ".zimotion-file-"));
   try {
     const file = join(staging, "content");
-    await writeFile(file, contents);
+    await generate(file);
     // Publish complete bytes in one operation on filesystems with hard links.
     try {
       await link(file, path);

@@ -1,3 +1,5 @@
+export { importAsset, type ImportAssetOptions } from "./import-asset.js";
+export { mixProject, type MixOptions } from "./mix.js";
 export {
   readProgramSource,
   reviseProgram,
@@ -17,6 +19,7 @@ export {
   previewProject,
   snapshotProject,
   inspectFrame,
+  inspectSnapshot,
 } from "./preview.js";
 export type {
   BrowserOptions,

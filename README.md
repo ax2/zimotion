@@ -1,12 +1,12 @@
 # ZiMotion
 
-ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编写 TypeScript、HTML/CSS 和着色器，在同一份工程里定义输入数据、时间、构图与输出。换题材可以直接重写场景，换文案或尺寸只需调整已公开的参数。支持本地无 Key 渲染、源文件改稿、批量 PNG、帧序列和 MP4。
+ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编写 TypeScript、HTML/CSS 和着色器，在同一份工程里定义输入数据、时间、构图与输出。换题材可以直接重写场景，换文案或尺寸只需调整已公开的参数。支持本地无 Key 渲染、源文件改稿、素材导入、批量 PNG、帧序列、WAV 混音和有声 MP4。
 
-[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
+[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [素材与声音](docs/design/15-MEDIA.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
 
 ## 快速开始
 
-需要 Node.js 24.12 或更新版本、pnpm 11.28.5 和 Chromium。导出视频时还需要支持 `libx264` 的 FFmpeg，可从 PATH 查找或通过 `ZIMOTION_FFMPEG` 指定。
+需要 Node.js 24.12 或更新版本、pnpm 11.28.5 和 Chromium。导出视频时还需要支持 `libx264` 的 FFmpeg，有声导出还需 `aac` 编码器，可从 PATH 查找或通过 `ZIMOTION_FFMPEG` 指定。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -27,6 +27,10 @@ pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
 ```
 
 默认 `produce` 只做静态图和视频样张，`--render` 会启动正式视频作业。CLI 加 `--wait` 后依次完成视频，预览页可直接播放已校验的成片。用多次 `--variant ID` 选一部分输出。将参数保存到 JSON，使用 `--data inputs.json` 生成另一版，原件保持不变。输入名、类型和自定义 ID 都从 `check` 返回的工程信息读取。[完整示例和参数](docs/design/14-PROGRAM-AUTHORING.md)
+
+### 使用自己的素材和声轨
+
+通过 `asset` 把已获许可的图片、字体、JSON 或录音导入新工程，自动生成内容摘要。已声明的 v2 声轨支持跨镜头混音。逐帧读取 `audio.rms`、`audio.peak` 和 `audio.cues` 即可用实际声音驱动画面。用 `mix` 导出局部或完整的 WAV，`render` 和 `produce --render` 自动检查声画输出。无声旧项目继续只输出视频流。[完整步骤和无素材试音](docs/design/15-MEDIA.md)
 
 ### 从 AI 助手交接代码
 
@@ -162,6 +166,8 @@ pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --s
 | 工具 | 示例参数 | 结果 |
 |---|---|---|
 | `zimotion_source` | `{"project":"idea.zim","file":"scenes/main.ts"}` | 读取基准 SHA、工程、活动源文件和指定模块文本 |
+| `zimotion_asset` | `{"project":"idea.zim","input":"photo.png","destination":"media.zim","id":"photo","source":"自摄","license":"本项目可用"}` | 录入实际来源和许可，返回新工程与项目内路径 |
+| `zimotion_mix` | `{"project":"scored.zim","output":"clip.wav","start":0,"end":60}` | 按全局帧取声轨选段，4 MiB 内附 WAV |
 | `zimotion_revise` | `{"project":"idea.zim","changes":"changes.json","destination":"revised.zim"}` | 也可传变更集对象，验证后写入新工程 |
 | `zimotion_produce` | `{"project":"idea.zim","output":"proofs","variants":["wide","portrait"],"data":{"title":"新标题"}}` | 从同一程序批量出图，传 render 为 true 可启动视频作业 |
 | `zimotion_create` | `{"directory":"concepts","title":"万物有声"}` | 可选模板提案与横方对照图 |
