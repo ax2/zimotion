@@ -26,7 +26,7 @@
 
 ## 3. 模块结构
 
-目前代码分为 core、browser、application 和 mcp，CLI 位于 scripts。创作方案由 Application 验证并编译到 v2 工程，样式由随引擎发布的受控源文件实现。静态图和短片共用 FrameClock、浏览器和资源屏障。分镜中的说明文字仅供交接，实际视觉行为由已校验的参数决定。以下列表是未来职责拆分草案。
+目前代码分为 core、browser、application，CLI 和 MCP 入口位于 scripts。创作方案由 Application 验证并编译到 v2 工程，样式由随引擎发布的受控源文件实现。静态图和短片共用 FrameClock、浏览器和资源屏障。分镜中的说明文字仅供交接，实际视觉行为由已校验的参数决定。以下列表是未来职责拆分草案。
 
 ```text
 apps/cli

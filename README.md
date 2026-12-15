@@ -42,23 +42,6 @@ node $zi render delivery.zim jobs --wait
 
 命令成功向 stdout 输出 v1 JSON，错误向 stderr 输出带 `code`、`location`、`message` 和 `hint` 的诊断。退出码 0 为成功，1 为执行错误，2 为参数错误。Node 调用者可从构建目录的 `dist/packages/application/src/v1.js` 导入同一服务及对应的类型声明。[公共服务入口](packages/application/src/v1.ts) · [命令参数 Schema](packages/application/src/authoring-v1.schema.json) · [诊断 Schema](packages/application/src/diagnostic-v1.schema.json)
 
-### 外部 Agent 与本地 MCP
-
-安装并构建后，为可信工程准备一个独立的空工作目录。支持 MCP stdio 的宿主可以用以下配置，两个路径换成本机绝对路径。使用 Node 直接启动，保持 stdout 只传协议消息。
-
-```json
-{
-  "mcpServers": {
-    "zimotion": {
-      "command": "node",
-      "args": ["D:/work/zimotion/scripts/zimotion-mcp.mjs", "--workspace", "D:/projects/film-workspace"]
-    }
-  }
-}
-```
-
-工具参数使用工作目录内带 `/` 的相对路径。先让 Agent 用 `zimotion_build` 传入分镜 JSON，接着用 `zimotion_preview` 检查至多 16 帧，或用 `zimotion_snapshot` 查看单帧。需要改稿时写到新目录。`zimotion_render` 返回作业 ID，重连后可用 `zimotion_job` 查询、取消和恢复。小于等于 4 MiB 的 PNG 会同时传给宿主。只在授权的可信工程目录启动，避免无关私有文件。该入口本身无需模型凭证。[十个工具与边界](docs/adr/022-local-mcp.md) · [交接测试](tests/mcp-render.test.mjs)
-
 ### 回归与基准
 
 开发检查使用 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm test:render`。固定环境比较帧时使用 Playwright 锁定的 Chromium 发行版。
@@ -78,6 +61,12 @@ node $zi render delivery.zim jobs --wait
 
 ## 开发
 
+### 在多台电脑上接续开发
+
+每台电脑使用独立检出和功能分支。开工时先看 `git status -sb`，再用 `git fetch origin` 更新远端引用。从最新的 `origin/main` 创建分支，例如 `git switch -c feature/shot-review origin/main`。要在另一台电脑继续同一任务，先推送该分支，再在另一台电脑跟踪它。不同任务按包或文件分工，共享接口的变更先写 ADR。
+
+新检出需要按快速开始安装和构建。提交前按 [AGENTS.md](AGENTS.md) 安装本机 WorkBuddy 同步钩子。切换到另一台电脑的提交后，可用 `node scripts/sync-workbuddy.mjs` 刷新快照，用 `node scripts/sync-workbuddy.mjs --check` 验证版本。合并前核对远端更新并运行受影响的测试。工程源码和素材可通过导出交接，正在执行的作业和帧缓存留在原机。
+
 ### 从分镜生成展览片头
 
 使用 `build` 从创作简报、素材计划和分镜生成 v2 工程。以下示例全部在本地完成：
@@ -90,6 +79,73 @@ pnpm zimotion render output/afterlight.zim output/afterlight-jobs --workers 2 --
 ```
 
 有 OpenAI API 凭证时，可以用 `pnpm zimotion plan examples/m2/afterlight-request.json afterlight-plan.json --model MODEL_ID` 从创作请求取得同格式方案。`MODEL_ID` 使用账户中支持 Structured Outputs 的模型，凭证从 `OPENAI_API_KEY` 读取。外部 Agent 可以直接起草相同的 JSON。审看方案后，将它交给 `build`。第一套画面支持三种程序化图形和三套色板，横、竖、方分别排版。[样片和局部改稿](examples/m2/README.md) · [分镜 Schema](packages/application/src/creative-v1.schema.json) · [契约](docs/adr/021-creative-planning.md)
+
+### 只改第二镜的标题
+
+`edit` 从创作方案生成新方案。镜头按当前分镜顺序从 shot-1 编号，可用 inspect 核对。标题和说明至少改一项，落版标题同时更新简报标题。用新目录构建并审看改稿，手工修改过的工程源码需要另行合并。
+
+```sh
+pnpm zimotion edit examples/m2/afterlight-plan.json output/revised.json --shot shot-2 --title "折叠的光"
+pnpm zimotion build output/revised.json output/revised.zim
+pnpm zimotion preview output/revised.zim output/revised-review --frame 47 --frame 132 --frame 250
+```
+
+返回的 changes 列出前后文案。本例影响第 90 至 179 帧，endFrame 为 180。[单镜改稿约定](docs/adr/023-shot-edit.md)
+
+### 检查单个工程的画面
+
+```sh
+pnpm zimotion quality output/afterlight.zim output/quality --frame 132
+```
+
+每镜抽查首帧、中帧、末帧，可用多个 --frame 追加帧位，去重后最多 48 帧。打开 page 查看离线画面，report 指向 quality.json，列出各帧的 PNG 路径、像素指标和警告。warnings 中的 near_black、near_white、transparent、solid_color 分别提示近黑、近白、透明和纯色画面。repeated_sample 表示同镜头相邻两次抽样的像素完全一致，可用 previousFrame 定位上一次采样。结合分镜确认是否为有意的淡出或定格。抽样间隔内的运动仍需回看。[阈值与适用范围](docs/adr/025-quality.md)
+
+HTML 和 TypeScript 场景中的 DOM 文字和 Canvas 2D 绘字还会检查裁剪（text_clipped）、四边 5% 安全区（text_unsafe）和小于画面短边 2.5% 的字号（text_small）。按 layer、frame 和 example 定位问题。text_scan_limit 表示该层测量不完整。example.source 区分 dom 和 canvas，textLayers 中的 canvasLines 记录该层测得的 Canvas 绘字次数。本帧直接调用 fillText 和 strokeText 时按画布缩放和绘图变换估算边界。离屏转绘、后续擦除和复杂蒙版需另行核实。[DOM 检查](docs/adr/026-text-quality.md) · [Canvas 检查](docs/adr/027-canvas-quality.md)
+
+### 复查改稿影响的镜头
+
+保留原版和改稿版工程，用同一 Chromium 采集每个镜头的首帧、中帧和末帧。可追加想仔细对照的帧，合计最多 48 个不同帧。
+
+```sh
+pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --shot shot-2 --frame 132
+```
+
+命令成功表示生成了报告。读取返回的 verdict 判断抽样结果。target_only 表示只有目标镜头出现差异，unexpected_changes 表示其他镜头也出现了差异，no_visible_change 表示样本一致。before 和 after 分别指向离线预览，report 指向含图片路径、帧号和 SHA-256 的 review.json。未采样帧仍需按需复核。[复查契约](docs/adr/024-shot-review.md)
+
+### 从本地 MCP 客户端创作
+
+安装依赖并执行 `pnpm build` 后，可以在支持 stdio 的客户端中添加以下服务。将两个示例路径换成本机的脚本绝对路径和已创建的工作目录。工作目录只放准备交给 Agent 的可信工程、方案和作业。不要指向整个用户目录。
+
+```json
+{
+  "mcpServers": {
+    "zimotion": {
+      "command": "node",
+      "args": ["D:/work/zimotion/scripts/mcp.mjs", "D:/films/local"]
+    }
+  }
+}
+```
+
+客户端会启动服务并通过标准输入输出通信。把 `examples/m2/afterlight-plan.json` 复制到工作目录后，可以按下表调用工具。相对路径从工作目录开始解析，也可直接使用服务返回的工作区内绝对路径。
+
+| 工具 | 示例参数 | 结果 |
+|---|---|---|
+| `zimotion_init` | `{"directory":"mixed.zim"}` | 可选的 48 帧入门工程 |
+| `zimotion_build` | `{"plan":"afterlight-plan.json","destination":"film.zim"}` | 从方案文件或内嵌方案对象生成可编辑工程 |
+| `zimotion_edit` | `{"plan":"afterlight-plan.json","output":"revised.json","shot":"shot-2","title":"折叠的光"}` | 生成新方案，确认差异后再 build |
+| `zimotion_check` | `{"project":"film.zim","frames":[89,90]}` | 检查工程并采样切镜两侧 |
+| `zimotion_inspect` | `{"project":"film.zim","frame":90}` | 镜头、图层与源帧 |
+| `zimotion_preview` | `{"project":"film.zim","output":"review","frames":[47,132,250]}` | 离线预览页及 PNG |
+| `zimotion_quality` | `{"project":"film.zim","output":"quality","frames":[132]}` | 采样空白、纯色和重复画面，返回报告和预览 |
+| `zimotion_review` | `{"project":"film.zim","revision":"revised.zim","output":"reviews","shot":"shot-2","frames":[132]}` | 比较原版和改稿工程的抽样帧 |
+| `zimotion_snapshot` | `{"project":"film.zim","output":"cut.png","frame":132}` | PNG 路径，小于等于 4 MiB 时附图 |
+| `zimotion_cover` | `{"title":"万物有声","format":"square","style":"ink","output":"cover.png"}` | 公众号封面，沿用 PNG 附图规则 |
+| `zimotion_export` | `{"project":"film.zim","destination":"delivery.zim"}` | 独立可编辑副本 |
+| `zimotion_render` | `{"project":"delivery.zim","output":"jobs","workers":2}` | 后台作业，保存返回的 `directory` |
+| `zimotion_jobs` | `{"action":"status","directory":"上一步返回的目录"}` | 进度和终态，也可用 `cancel` 或 `resume` |
+
+所有工具都能在无 AI Key 环境运行。渲染视频时，让客户端能找到 FFmpeg，或为该服务设置 `ZIMOTION_FFMPEG`。检查、预览单次最多显式指定 24 帧。全帧预览和等待终态可使用 CLI。重连后按原目录继续查询，只有 `phase` 为 `succeeded` 才读取交付路径。工具会向客户端返回本地路径、诊断及指定的画面，请核对客户端的数据处理设置。[工作区和调用边界](docs/adr/022-local-mcp.md)
 
 ### 静态图片与公众号封面
 
@@ -223,7 +279,7 @@ const reveal = motion.sample("letter", 12, 2);
 - `packages/core` 提供 Project v1/v2、FrameClock、Timeline、动画组合和 TypeScript 场景接口。
 - `packages/browser` 提供 HTML Frame Bridge、Chromium 帧采集和 FFmpeg 编码验证。
 - `packages/application` 负责目录工程快照、TS 编译、静态图片、封面和成片输出。
-- `packages/mcp` 使用本地 stdio 连接外部 Agent 和应用服务。
+- `scripts/mcp.mjs` 使用本地 stdio 连接外部 Agent 和应用服务。
 - `examples/m0` 包含三个可运行的技术验证工程。
 - [产品与架构规划](docs/PROJECT-PLAN.md) 说明目标用户、工程模型、渲染架构和五类作品的验收方式。
 - [交付计划](docs/DELIVERY-PLAN.md) 列出 M1 工作包及直至 1.0 的退出条件。

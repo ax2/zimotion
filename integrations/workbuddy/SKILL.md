@@ -63,9 +63,17 @@ node $zi render afterlight.zim afterlight-jobs --workers 2 --wait
 
 ## 交接和视觉复核
 
-支持 MCP stdio 的宿主可以用 `node` 直接启动 `$engine/scripts/zimotion-mcp.mjs`，参数为 `--workspace` 和已有的专用工作目录绝对路径。仅打开可信工程。工具使用相对路径。用 `zimotion_build` 传入方案对象，`zimotion_snapshot` 取得实图，`zimotion_render` 提交后用 `zimotion_job` 查询。CLI 也能继续使用同一工程。仅需测试接入时，在快照根运行 `node --test tests/mcp.test.mjs tests/mcp-render.test.mjs`。
-
 正式交付先读快照下的 `docs/design/13-ART-DIRECTION.md`。按实际简报审阅小图、原图、首帧、动作峰值、切点两侧和落版。文案、主体遮挡或运动有问题时，在新目录改稿重做并复查相邻镜头。给出真实文件、提交 SHA、检查过的帧和未测项，区分视觉自审和独立观众意见。
+
+通过本地 MCP 接手时，使用支持 stdio 的客户端，命令为 `node`。第一个参数用 `Join-Path $engine "scripts/mcp.mjs"` 取得脚本绝对路径，第二个参数为单独创建的可信工作目录。只将授权使用的方案和工程放入该目录。给客户端配置与上面相同的 Chromium 和 FFmpeg 环境，无需模型凭证。
+
+调用 `zimotion_build` 构建工作目录中的方案文件或传入 v1 方案对象。封面可用 `zimotion_cover`。用 `zimotion_inspect` 复核镜头归属，调用 `zimotion_snapshot` 查看指定帧。提交 `zimotion_render` 后保存 `directory`，重连也可将它交给 `zimotion_jobs` 查询进度。只有确认 `phase` 为 `succeeded` 并核对预览和输出后，才交付成片。参数示例见快照 README 的“从本地 MCP 客户端创作”。
+
+单镜改稿可用 `node $zi edit afterlight-plan.json revised.json --shot shot-2 --title "折叠的光"` 或 zimotion_edit。先将原方案复制到测试工作目录。检查 changes 和半开帧区间，用新方案 build 新目录，再对照目标及前后镜头的预览。
+
+单工程检查使用 `node $zi quality afterlight.zim quality --frame 132` 或 zimotion_quality。查看 warnings 的镜头和帧号，打开 page 核实黑场、纯色和定格意图。遇到 text_clipped、text_unsafe、text_small 时，结合 layer 和 example 核对文字行框、字号及入场动画。通过 example.source 区分 DOM 和 Canvas 2D，结合 canvasLines 核对直接绘字的覆盖范围。报告采样范围和 textLayers 覆盖情况。
+
+改稿复查使用 `node $zi review afterlight.zim revised.zim reviews --shot shot-2 --frame 132` 或 zimotion_review。读取 verdict、targetFrames、unexpectedFrames，并打开 before 和 after 比较画面。报告仅覆盖列出的采样帧。
 
 ## 其他示例
 

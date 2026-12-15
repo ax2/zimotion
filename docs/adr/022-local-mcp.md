@@ -1,21 +1,30 @@
-# ADR-022 · 本地 MCP 创作与渲染
+# ADR-022 · 在指定工作区使用本地 MCP
 
-2026-12-15 · M2 · ZM-209 至 ZM-211、ZM-213 和 ZM-214。公共 SDK 负责人维护。
+2026-12-12 · M2 本地接入 · ZM-209、211，关联 ZM-210、214
 
-外部 Agent 使用本地 stdio 启动 ZiMotion，可提交同一份 v1 创作方案、打开和检查已存在的工程、显示一张实际 PNG、预览多个指定帧、导出源码并执行后台视频渲染。再交接给 CLI 或其他 Agent 时沿用 v2 工程和原有 Job 状态。使用官方 TypeScript SDK，验收覆盖 `2026-07-28` 与 `2025-11-25` 两种客户端协议。
+外部 Agent 应能接手一份本地方案，检查生成的工程，在指定帧查看实际画面，提交渲染并在重连后管理作业。依赖 [作者入口](020-authoring-cli.md)、[快照作业](019-render-jobs.md) 和 [创作方案](021-creative-planning.md)。本次只添加接入层与对应验证。工程模型、帧时钟、作业状态和公共服务由原模块维护。
 
-| 工具 | 行为 |
-|---|---|
-| `zimotion_init`、`zimotion_build` | 创建 TS、HTML 或 Mixed 工程，或接收 ADR-021 的内嵌创作方案并生成可编辑工程。编辑某一镜后用新目录重建。 |
-| `zimotion_check`、`zimotion_inspect` | 返回工程诊断、指定帧所属镜头和可见图层。 |
-| `zimotion_preview`、`zimotion_snapshot`、`zimotion_cover` | 导出指定帧的离线预览、单帧 PNG 或公众号封面。单张 PNG 在 4 MiB 内随结果返回，所有 PNG 都保留在工作区。 |
-| `zimotion_export` | 交付可移植的源工程和显式选择的项目内说明文件。 |
-| `zimotion_render`、`zimotion_job` | 提交即返回 v1 Job 状态及 ID。按 ID 查询、取消、恢复。后台进程独立于 MCP 连接，终态成功时给出已校验的产物路径。 |
+## 边界
 
-传输和参数适配层复用 Application v1 的操作与 JSON Schema。CLI 读取文件后把方案交给应用服务，MCP 直接传递同格式的内嵌 JSON。MCP 单次预览显式选帧，最多 16 帧。正式视频沿用现有 Job API。结果保留应用层的结构化成功结果及错误诊断，路径指向本机工作区。
+- 使用官方 TypeScript SDK 处理 stdio 传输、版本协商和工具发现。进程由本地客户端启动，显式传入一个已有的可信工作区。工具参数中的文件和目录须位于此目录内。拒绝越界路径及路径中的符号链接或目录联接。内部工程引用仍由目录加载器校验。工作区及作业数据由本机用户独占写入，路径检查不能防止其他进程并发替换文件。
+- 工具名为 `zimotion_` 加操作名，参数取自 [authoring v1](../../packages/application/src/authoring-v1.schema.json)。版本和操作名由服务端给定。调用 [Application v1](../../packages/application/src/v1.ts)，返回与 CLI 兼容的 JSON 及诊断。只开放显式列出的操作，新增 CLI 命令不会自动对 Agent 开放。
+- 首批开放 init、build、check、inspect、preview、snapshot、export、render、jobs。build 读取已经落盘的方案，snapshot 可将 PNG 交给客户端审看。render 立即返回作业信息，jobs 按目录查询、取消或恢复。全帧视频通过后台作业生成。等待终态、全帧播放页和对外付费的 plan 留在 CLI。
+- 不开网络端口，不新增模型调用或凭证配置，不提供任意文件读写和执行命令工具。客户端负责展示工具权限、取得用户同意。仅面向可信工程和本地协作，不作为多租户隔离环境。
 
-启动命令必须指定一个已存在的本地工作区。调用参数使用该目录下以 `/` 分隔的相对路径。路径检查拒绝绝对路径、越界路径、设备名称和符号链接，作业固定存入 `render-jobs/job-<UUID>`。工作区由启动者授权并独占写入，只打开已审查的可信本地工程。路径检查不提供任意脚本隔离，工作区内不放凭证或无关资料。Chromium 沿用已有的素材加载和权限边界。MCP 通过 stdio 提供服务，外部 Agent 在自己的宿主里处理模型调用，现有 `plan` 命令继续负责内置 Provider。
+## 实现和限制
 
-验收使用官方独立 MCP 客户端发现并调用工具。由外部客户端提交方案，修改单镜并对比实际帧，再提交视频作业，断开并重连后检查产物。将正式帧与单帧和预览相比较，检查失败诊断、路径约束、取消与恢复，以及无 AI Key 的流程。
+以 `node scripts/mcp.mjs <工作目录>` 启动。使用 [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) 的服务端 2.5.0，测试端使用同版客户端。二者许可证为 Apache-2.0，新增传递依赖使用 Apache-2.0、MIT 或 ISC。SDK 只在接入脚本和测试加载。工具发现和校验从 v1 参数定义生成，CLI 和 MCP 复用 [操作分发](../../scripts/authoring.mjs)。
 
-依赖为 [MCP TypeScript SDK](https://ts.sdk.modelcontextprotocol.io/v2/get-started/packages) 的 server 与仅用于测试和示例的 client，均锁定到 2.5.0，Apache-2.0。[stdio](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) 仅通过进程管道传输。前台服务与独立作业进程都只需本地文件、受控浏览器和编码器。宿主是否把结果交给远程模型由宿主决定。
+相对路径从工作目录解析。服务返回的工作区内绝对路径可直接再次使用。`export.include` 仍按工程内部相对路径解释。工作区检查在调用应用服务之前进行，内部引用和作业数据依赖原加载器与 ADR-019 的可信本机写入约定。请用单独的目录运行，不要放入私密资料或接收他人提供的作业目录。
+
+工具名或参数错误由 SDK 处理。执行失败使用 `isError` 和 v1 诊断，其中 `WORKSPACE_PATH` 指向被拒绝的路径。执行结果同时提供文本 JSON 和 `structuredContent`。检查和预览一次最多显式指定 24 帧，未指定时沿用 CLI 默认行为。单帧 PNG 不超过 4 MiB 时向客户端附带原图，较大的图片只返回文件信息。作业失败仍可通过 status 读取诊断，客户端关闭不会自动取消作业。
+
+## 验收
+
+[接口测试](../../tests/mcp.test.mjs)通过标准输入输出连接独立进程。核对工具清单、非法参数、工作区外的输入和输出、目录联接、错误后继续调用及既有目的地保护。《光的余响》对照应用服务生成的全部源文件，检查第 89、90 帧的镜头归属和导出副本。
+
+[渲染测试](../../tests/mcp-render.test.mjs)创建 Mixed 工程，取消作业，断开客户端并移走工程，重连后从原快照恢复并验证 48 帧 H.264。第 24 帧的 MCP 附图、磁盘 PNG、预览和正式序列逐字节比较。真实模型及第三方 Agent 的最终验收单独跟踪。
+
+## 2026-12-15 接口合并
+
+保留已发布的 `scripts/mcp.mjs <工作目录>`、工作区内绝对路径和 `zimotion_jobs` 的目录参数。新增 `zimotion_cover`，与 snapshot 共用 4 MiB 内嵌 PNG 上限。build 的 plan 也可传入符合 [Creative v1](../../packages/application/src/creative-v1.schema.json) 的对象。读取 JSON 文件和直接传入对象均经应用层校验。edit 继续以落盘方案为输入。客户端可直接调用 edit、review 和 quality，见 ADR-023 至 027。新增测试覆盖两种协议下的跨进程交接，服务端保留官方 SDK 版本协商。

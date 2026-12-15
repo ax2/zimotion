@@ -4,34 +4,14 @@ import { resolve } from "node:path";
 import {
   AuthoringError,
   diagnostic,
-  initProject,
-  checkProject,
-  openProject,
-  inspectFrame,
-  previewProject,
-  snapshotProject,
-  startRenderJob,
-  resumeRenderJob,
-  waitForJob,
-  cancelJob,
-  jobStatus,
-  exportProject,
-  createCover,
-  renderImage,
-  buildCreativeProject,
-  createOpenAIPlanningProvider,
-  planToFile,
-  readCreativeJson,
 } from "../dist/packages/application/src/v1.js";
+import { executeAuthoring } from "./authoring.mjs";
 import commands from "../dist/packages/application/src/authoring-v1.schema.json" with { type: "json" };
 
 const [operation = "help", ...args] = process.argv.slice(2);
 const command = commands.oneOf.find(
   (item) => item.properties.operation.const === operation,
 );
-const browser = process.env.ZIMOTION_CHROMIUM
-  ? { executablePath: process.env.ZIMOTION_CHROMIUM }
-  : {};
 
 function flags(spec) {
   const positional = spec["x-positionals"];
@@ -111,93 +91,6 @@ function parse(spec) {
     throw argumentError("Choose --all or repeated --frame");
   return values;
 }
-async function completed(directory) {
-  const result = await waitForJob(directory);
-  if (result.phase !== "succeeded")
-    throw new AuthoringError(
-      "JOB_" + result.phase.toUpperCase(),
-      result.directory,
-      result.diagnostic ?? "Job is " + result.phase,
-      "Inspect the job with jobs status, resolve its diagnostic and run jobs resume.",
-    );
-  return result;
-}
-async function execute(v) {
-  switch (operation) {
-    case "init":
-      return initProject(v.directory, v.template);
-    case "plan": {
-      const cancellation = new AbortController();
-      const cancel = () => cancellation.abort();
-      process.once("SIGINT", cancel);
-      try {
-        return await planToFile(
-          await readCreativeJson(v.request),
-          v.output,
-          createOpenAIPlanningProvider(v.model),
-          cancellation.signal,
-        );
-      } finally {
-        process.removeListener("SIGINT", cancel);
-      }
-    }
-    case "build":
-      return buildCreativeProject(
-        await readCreativeJson(v.plan),
-        v.destination,
-      );
-    case "check":
-      return checkProject(v.project, {
-        target: v.target,
-        frames: v.frames,
-        browser,
-      });
-    case "inspect": {
-      const { schemaVersion: projectVersion, ...info } = inspectFrame(
-        openProject(v.project).project,
-        v.frame ?? 0,
-      );
-      return { schemaVersion: 1, projectVersion, ...info };
-    }
-    case "snapshot":
-      return snapshotProject(v.project, v.output, v.frame, browser);
-    case "preview":
-      return previewProject(v.project, v.output, {
-        frames: v.frames,
-        all: v.all,
-        browser,
-      });
-    case "export":
-      return exportProject(v.project, v.destination, v.include);
-    case "render": {
-      const result = await startRenderJob(
-        v.project,
-        v.output,
-        v.workers,
-        v.framesOnly,
-      );
-      return v.wait ? completed(result.directory) : result;
-    }
-    case "jobs":
-      switch (v.action) {
-        case "status":
-          return jobStatus(v.directory);
-        case "resume":
-          return resumeRenderJob(v.directory);
-        case "cancel":
-          return cancelJob(v.directory);
-        case "wait":
-          return completed(v.directory);
-      }
-      break;
-    case "cover":
-      return {
-        schemaVersion: 1,
-        ...(await renderImage(createCover(v), v.output, 0, browser)),
-      };
-  }
-  throw argumentError("Unknown operation");
-}
 let location = operation;
 try {
   let result;
@@ -221,7 +114,7 @@ try {
         values.output ??
         ".",
     );
-    result = await execute(values);
+    result = await executeAuthoring(operation, values);
   }
   console.log(JSON.stringify(result));
 } catch (error) {

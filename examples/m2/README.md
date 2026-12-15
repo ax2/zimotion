@@ -24,6 +24,17 @@ pnpm zimotion render output/afterlight.zim output/afterlight-jobs --workers 2 --
 
 ## 让外部 Agent 接手
 
-在[本地 MCP](../../README.md#外部-agent-与本地-mcp) 的独立工作目录中，将这里的 `afterlight-plan.json` 作为对象而非文件路径传给 `zimotion_build` 的 `plan`。第一次写到 `draft.zim`，把第二镜标题改成“明暗的褶皱”，第二次写到 `edited.zim`。在两个工程上都预览 47、132、250 帧，比较 132 的文字及另外两张的字节。之后调用 `zimotion_render`，用返回的 ID 查询终态。`node --test tests/mcp.test.mjs tests/mcp-render.test.mjs` 使用真实子进程验证此流程，渲染用例缩短到 6 秒并降低分辨率。
+在[本地 MCP](../../README.md#从本地-mcp-客户端创作) 的独立工作目录中，将这里的 `afterlight-plan.json` 作为对象而非文件路径传给 `zimotion_build` 的 `plan`。第一次写到 `draft.zim`，把第二镜标题改成“明暗的褶皱”，第二次写到 `edited.zim`。在两个工程上都预览 47、132、250 帧，比较 132 的文字及另外两张的字节。之后调用 `zimotion_render`，用返回的作业目录查询终态。`node --test tests/mcp.test.mjs tests/mcp-render.test.mjs` 使用真实子进程验证此流程，包括完整 10 秒双向交接测试。
 
 在引擎目录执行 `node examples/m2/review-and-render.mjs output/mcp-review` 可保留完整 10 秒版的两个工程、两份预览、核对结果 `review.json` 和视频。示例从新建工作目录运行，无需模型。
+
+## 双入口交接回归
+
+在仓库根目录完成 Chromium、FFmpeg 配置后运行：
+
+```sh
+pnpm build
+node --test --test-name-pattern="provider and MCP" tests/mcp-render.test.mjs
+```
+
+测试用固定 Provider 返回样片分镜，由独立 stdio MCP 客户端接手修改第二镜。反向路径由 SDK 接手外部 JSON，做相同修改。两边交换改稿再构建，逐文件比较工程，检查三镜首、中、末帧和第 132 帧的变化范围。最后由 MCP 提交双 Worker 作业，核对视频流帧数，并比较编码前的 10 张 PNG 与审阅图。测试使用临时目录，退出后清理。无需 API Key，真实模型输出质量和外部 Agent 的自主操作另行验收。

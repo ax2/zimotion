@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import {
-  mkdtemp,
   mkdir,
+  mkdtemp,
   readFile,
   readdir,
   rm,
@@ -11,111 +12,194 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { connectMcp, call } from "../examples/m2/mcp-client.mjs";
-import plan from "../examples/m2/afterlight-plan.json" with { type: "json" };
+import { promisify } from "node:util";
+import { buildCreativeProject } from "../dist/packages/application/src/v1.js";
+import fixture from "../examples/m2/afterlight-plan.json" with { type: "json" };
+import commands from "../packages/application/src/authoring-v1.schema.json" with { type: "json" };
+import { connect, entry } from "./mcp-client.mjs";
 
-test(
-  "MCP clients discover the shared authoring contracts and create compatible projects within the configured root",
-  { timeout: 120000 },
-  async (t) => {
-    const root = await mkdtemp(join(tmpdir(), "zimotion-mcp-"));
-    t.after(() => rm(root, { recursive: true, force: true }));
-    const workspace = join(root, "工程 work");
-    const outside = join(root, "outside");
-    await mkdir(workspace);
-    await mkdir(outside);
-    await writeFile(join(outside, "sentinel.txt"), "untouched");
-    await symlink(
-      outside,
-      join(workspace, "foreign"),
-      process.platform === "win32" ? "junction" : "dir",
+test("MCP requires a workspace, restricts paths and exposes only non-blocking v1 tool inputs", async (t) => {
+  await assert.rejects(
+    promisify(execFile)(process.execPath, [entry], { windowsHide: true }),
+    { code: 2, stdout: "" },
+  );
+  const temp = await mkdtemp(join(tmpdir(), "zimotion-mcp-"));
+  const root = join(temp, "本地 工作区");
+  const outside = join(temp, "本地 工作区-other");
+  await mkdir(root);
+  await mkdir(outside);
+  const client = await connect(root);
+  t.after(async () => {
+    await client.close();
+    await rm(temp, { recursive: true, force: true });
+  });
+  const tools = await client.tools();
+  assert.deepEqual(
+    tools.map((tool) => tool.name).sort(),
+    [
+      "build",
+      "check",
+      "cover",
+      "edit",
+      "export",
+      "init",
+      "inspect",
+      "jobs",
+      "preview",
+      "quality",
+      "render",
+      "review",
+      "snapshot",
+    ].map((name) => "zimotion_" + name),
+  );
+  for (const { name, inputSchema } of tools) {
+    const spec = commands.oneOf.find(
+      (item) => name === "zimotion_" + item.properties.operation.const,
     );
-    const modern = await connectMcp(workspace);
-    try {
-      assert.equal(modern.getNegotiatedProtocolVersion(), "2026-07-28");
-      const { tools } = await modern.listTools();
-      assert.equal(tools.length, 10);
-      const build = tools.find((tool) => tool.name === "zimotion_build");
-      assert.ok(build.inputSchema.$defs.outline);
-      assert.deepEqual(build.inputSchema.required, ["plan", "destination"]);
-      const { structuredContent: built } = await call(modern, "build", {
-        plan,
-        destination: "光的余响.zim",
-      });
-      assert.equal(built.durationFrames, 300);
-      for (const directory of [
-        "../outside/new.zim",
-        "foreign/new.zim",
-        outside,
-        "C:/outside",
-        "COM¹.zim",
-        "file.zim:stream",
-      ]) {
-        const refused = await modern.callTool({
-          name: "zimotion_init",
-          arguments: { directory },
-        });
-        assert.equal(refused.isError, true);
-        assert.equal(refused.structuredContent.code, "WORKSPACE_PATH");
-      }
-      const reused = await modern.callTool({
-        name: "zimotion_build",
-        arguments: { plan, destination: "光的余响.zim" },
-      });
-      assert.equal(reused.structuredContent.code, "OUTPUT_EXISTS");
-      const invalid = await modern.callTool({
-        name: "zimotion_render",
-        arguments: { project: "光的余响.zim", workers: 3 },
-      });
-      assert.ok(invalid.isError);
-      const malformed = await modern.callTool({
-        name: "zimotion_preview",
-        arguments: { project: "光的余响.zim", output: "bad", frames: ["47"] },
-      });
-      assert.ok(malformed.isError);
-      const badPlan = structuredClone(plan);
-      badPlan.outline.storyboard[1].durationSeconds++;
-      const badTiming = await modern.callTool({
-        name: "zimotion_build",
-        arguments: { plan: badPlan, destination: "bad.zim" },
-      });
-      assert.equal(badTiming.structuredContent.location, "outline.storyboard");
-      const badLinks = await modern.callTool({
-        name: "zimotion_check",
-        arguments: { project: "foreign" },
-      });
-      assert.equal(badLinks.structuredContent.code, "WORKSPACE_PATH");
-      assert.deepEqual(await readdir(outside), ["sentinel.txt"]);
-      assert.equal(
-        await readFile(join(outside, "sentinel.txt"), "utf8"),
-        "untouched",
-      );
-    } finally {
-      await modern.close();
-    }
+    assert.equal(inputSchema.additionalProperties, false);
+    assert.deepEqual(inputSchema.required, spec.required.slice(2));
+    assert.deepEqual(
+      Object.keys(inputSchema.properties).sort(),
+      Object.keys(spec.properties)
+        .filter(
+          (key) => !["schemaVersion", "operation", "wait", "all"].includes(key),
+        )
+        .sort(),
+    );
+  }
+  for (const [name, args] of [
+    ["init", { directory: "bad", operation: "plan" }],
+    ["render", { project: ".", output: "jobs", workers: 3 }],
+    ["render", { project: ".", output: "jobs", wait: true }],
+    ["jobs", { directory: ".", action: "wait" }],
+    ["preview", { project: ".", output: "images", all: true }],
+    ["check", { project: ".", frames: Array(25).fill(0) }],
+    ["inspect", { project: ".", frame: -1 }],
+  ]) {
+    const result = await client.call(name, args);
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /validation|invalid arguments/iu);
+  }
+  await symlink(outside, join(root, "link"), "junction");
+  for (const [name, args] of [
+    ["init", { directory: "../escape" }],
+    ["init", { directory: "COM¹.zim" }],
+    ["init", { directory: "file.zim:stream" }],
+    ["init", { directory: join(outside, "absolute") }],
+    ["init", { directory: "link/new/project.zim" }],
+    ["build", { plan: "link/plan.json", destination: "a.zim" }],
+    ["build", { plan: "plan.json", destination: "../escape" }],
+    ["snapshot", { project: ".", output: "../escape.png" }],
+    [
+      "review",
+      {
+        project: ".",
+        revision: "../outside",
+        output: "review",
+        shot: "shot-1",
+      },
+    ],
+    ["check", { project: ".." }],
+    ["jobs", { action: "cancel", directory: "link" }],
+  ]) {
+    const result = await client.call(name, args);
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent.code, "WORKSPACE_PATH");
+    assert.ok(result.structuredContent.hint);
+  }
+  assert.deepEqual(await readdir(outside), []);
+  assert.deepEqual(await readdir(root), ["link"]);
+  assert.equal(
+    (await client.run("init", { directory: "有效.zim" })).projectVersion,
+    1,
+  );
+});
 
-    const legacy = await connectMcp(workspace, "legacy");
-    try {
-      assert.equal(legacy.getNegotiatedProtocolVersion(), "2025-11-25");
-      assert.equal((await legacy.listTools()).tools.length, 10);
-      const { structuredContent: inspected } = await call(legacy, "inspect", {
-        project: "光的余响.zim",
-        frame: 90,
-      });
-      assert.equal(inspected.shot, "shot-2");
-      assert.equal(inspected.layers[0].frame, 90);
-      const { structuredContent: exported } = await call(legacy, "export", {
-        project: "光的余响.zim",
-        destination: "delivery.zim",
-      });
-      const inspectedExport = await call(legacy, "inspect", {
-        project: "delivery.zim",
-        frame: 90,
-      });
-      assert.deepEqual(inspectedExport.structuredContent, inspected);
-      assert.equal(exported.projectVersion, 2);
-    } finally {
-      await legacy.close();
-    }
-  },
-);
+test("MCP builds the same editable v2 sources and diagnoses failed handoffs", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "zimotion-mcp-plan-"));
+  const client = await connect(root);
+  t.after(async () => {
+    await client.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  const inline = await client.run("build", {
+    plan: fixture,
+    destination: "inline.zim",
+  });
+  assert.equal(inline.durationFrames, 300);
+  const badPlan = structuredClone(fixture);
+  badPlan.outline.storyboard[1].durationSeconds++;
+  const timing = await client.call("build", {
+    plan: badPlan,
+    destination: "bad.zim",
+  });
+  assert.equal(timing.structuredContent.location, "outline.storyboard");
+  const args = { plan: "plan.json", destination: "片头.zim" };
+  const file = join(root, args.plan);
+  await writeFile(file, "{");
+  const invalid = await client.call("build", args);
+  assert.equal(invalid.isError, true);
+  assert.equal(invalid.structuredContent.code, "CREATIVE_JSON");
+  assert.deepEqual((await readdir(root)).sort(), ["inline.zim", args.plan]);
+  await writeFile(file, JSON.stringify(fixture));
+  const change = {
+    plan: args.plan,
+    output: "revision.json",
+    shot: "shot-2",
+    title: "折叠的光",
+    caption: "",
+  };
+  const report = await client.run("edit", change);
+  assert.deepEqual([report.startFrame, report.endFrame], [90, 180]);
+  assert.equal(report.changes.length, 2);
+  assert.equal(report.briefTitleChanged, false);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), fixture);
+  const revised = structuredClone(fixture);
+  revised.outline.storyboard[1].title = change.title;
+  revised.outline.storyboard[1].caption = "";
+  assert.deepEqual(JSON.parse(await readFile(report.path, "utf8")), revised);
+  for (const [patch, code] of [
+    [{ shot: "shot-9" }, "CREATIVE_SHOT"],
+    [{ title: "   " }, "CREATIVE_INPUT"],
+    [{ output: args.plan }, "OUTPUT_EXISTS"],
+    [{ output: "../outside.json" }, "WORKSPACE_PATH"],
+    [
+      {
+        title: fixture.outline.storyboard[1].title,
+        caption: fixture.outline.storyboard[1].caption,
+      },
+      "CREATIVE_UNCHANGED",
+    ],
+  ]) {
+    const error = await client.call("edit", { ...change, ...patch });
+    assert.equal(error.structuredContent.code, code);
+  }
+  const built = await client.run("build", args);
+  const reference = await buildCreativeProject(
+    fixture,
+    join(root, "reference"),
+  );
+  assert.deepEqual(built.files, reference.files);
+  const project = built.directory;
+  const conflict = await client.call("build", args);
+  assert.equal(conflict.structuredContent.code, "OUTPUT_EXISTS");
+  const info = await client.run("check", { project });
+  assert.equal(info.durationFrames, 300);
+  for (const [frame, shot] of [
+    [89, "shot-1"],
+    [90, "shot-2"],
+  ]) {
+    const result = await client.run("inspect", { project, frame });
+    assert.equal(result.shot, shot);
+    assert.equal(result.projectVersion, 2);
+  }
+  const copy = await client.run("export", {
+    project,
+    destination: "delivery.zim",
+  });
+  for (const name of reference.files) {
+    const bytes = await readFile(join(reference.directory, name));
+    assert.deepEqual(await readFile(join(project, name)), bytes);
+    assert.deepEqual(await readFile(join(copy.directory, name)), bytes);
+  }
+});

@@ -51,6 +51,27 @@ test("a provider and an external creative plan build the same editable project",
     { cwd: root, windowsHide: true },
   );
   const external = JSON.parse(stdout);
+  const edit = await run(
+    process.execPath,
+    [
+      cli,
+      "edit",
+      file,
+      "closing.json",
+      "--shot",
+      "shot-3",
+      "--title",
+      "另一束光",
+    ],
+    { cwd: root, windowsHide: true },
+  );
+  const report = JSON.parse(edit.stdout);
+  assert.equal(report.briefTitleChanged, true);
+  const changed = parseCreativePlan(
+    JSON.parse(await readFile(report.path, "utf8")),
+  );
+  assert.equal(changed.outline.brief.title, "另一束光");
+  assert.equal(changed.outline.storyboard[2].title, "另一束光");
   const snapshot = openProject(external.directory);
   assert.equal(snapshot.project.durationFrames, 300);
   assert.deepEqual(

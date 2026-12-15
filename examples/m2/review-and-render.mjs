@@ -32,11 +32,12 @@ try {
   const edited = await proof("edited", revised);
   const { structuredContent: job } = await call(client, "render", {
     project: "edited.zim",
+    output: "render-jobs",
     workers: 2,
   });
   await client.close();
   client = await connectMcp(workspace, "legacy");
-  const done = await waitJob(client, job.id, 1200000);
+  const done = await waitJob(client, job.directory, 1200000);
   assert.equal(done.phase, "succeeded", done.diagnostic);
   assert.equal(done.output.stream.nb_read_frames, 300);
   const changed = [];

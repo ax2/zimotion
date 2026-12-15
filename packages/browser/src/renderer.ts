@@ -8,6 +8,8 @@ import {
 } from "../../core/src/index.js";
 import type { Project, FrameContext, Clip } from "../../core/src/index.js";
 import type { SceneSource } from "../../core/src/project-fields.js";
+import { measureTextBounds, type TextObserver } from "./text-bounds.js";
+import { captureCanvasText } from "./canvas-text.js";
 import { installBridge } from "./bridge.js";
 
 export interface Resource {
@@ -177,6 +179,7 @@ async function captureScene(
   scenePage: ScenePage,
   context: FrameContext,
   transparent: boolean,
+  textClip?: Clip,
 ) {
   const { page, errors } = scenePage;
   const checkErrors = () => {
@@ -185,22 +188,30 @@ async function captureScene(
   checkErrors();
   const { frame, fpsNumerator, fpsDenominator, timeSeconds, durationFrames } =
     context;
-  await withFrameTimeout(
-    page.evaluate((data) => window.zimotion.setFrame(data), {
-      frame,
-      fpsNumerator,
-      fpsDenominator,
-      timeSeconds,
-      durationFrames,
-    }),
-  );
+  const data = {
+    frame,
+    fpsNumerator,
+    fpsDenominator,
+    timeSeconds,
+    durationFrames,
+  };
+  let canvas: Awaited<ReturnType<typeof captureCanvasText>> | undefined;
+  if (textClip) {
+    canvas = await withFrameTimeout(
+      page.evaluate(captureCanvasText, { data, clip: textClip }),
+    );
+  } else {
+    await withFrameTimeout(
+      page.evaluate((value) => window.zimotion.setFrame(value), data),
+    );
+  }
   checkErrors();
   const png = await page.screenshot({
     type: "png",
     omitBackground: transparent,
   });
   checkErrors();
-  return png;
+  return { png, canvas };
 }
 
 // Only pixel buffers from scene contexts enter this renderer-owned page.
@@ -270,7 +281,7 @@ export async function createBrowserRenderer(
   return {
     chromiumVersion: browser.version(),
     isConnected: () => browser.isConnected(),
-    async capture(frame: number): Promise<Buffer> {
+    async capture(frame: number, observeText?: TextObserver): Promise<Buffer> {
       if (closed) throw new Error("Renderer is closed");
       if (busy)
         throw new Error(
@@ -302,7 +313,21 @@ export async function createBrowserRenderer(
               scenePage = await openScene(browser, project, scene, resources);
               active.set(path, scenePage);
             }
-            const png = await captureScene(scenePage, context, !direct);
+            const { png, canvas } = await captureScene(
+              scenePage,
+              context,
+              !direct,
+              observeText ? clip : undefined,
+            );
+            if (observeText && canvas) {
+              const text = await withFrameTimeout(
+                scenePage.page.evaluate(measureTextBounds, clip),
+              );
+              observeText(frame, path, {
+                lines: [...text.lines, ...canvas.lines],
+                truncated: text.truncated || canvas.truncated,
+              });
+            }
             if (direct) return png;
             buffers.push({ png: png.toString("base64"), clip });
           } catch (error) {

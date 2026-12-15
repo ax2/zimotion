@@ -11,6 +11,8 @@ export type {
   CheckOptions,
   PreviewOptions,
 } from "./preview.js";
+export { checkVisualQuality } from "./quality.js";
+export { reviewProject } from "./review.js";
 export { openProject } from "./project.js";
 export type { ProjectSnapshot } from "./project.js";
 export { createCover } from "./cover.js";
@@ -33,6 +35,8 @@ export type {
   CreativeShot,
 } from "./creative.js";
 export {
+  editCreativePlan,
+  type ShotEdit,
   buildCreativeProject,
   planToFile,
   readCreativeJson,

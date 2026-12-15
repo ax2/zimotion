@@ -4,24 +4,24 @@ import { experiment as study } from "./data.js";
 export default chapter(
   "实验问题",
   true,
-  ({ portrait, W, text, rect, line, ctx }, frame) => {
+  ({ portrait, margin, W, text, rect, line, ctx }, frame) => {
     const lead = portrait ? 120 : 124;
     const y = portrait ? 250 : 252;
     for (const [i, title] of study.input.title.entries()) {
       text(
         title,
-        56 + (1 - ease(frame, 0, 32)) * 14,
+        margin + (1 - ease(frame, 0, 32)) * 14,
         y + i * lead,
         portrait ? 86 : 106,
         paper,
         800,
         "left",
-        portrait ? W - 112 : 585,
+        portrait ? W - 2 * margin : 585,
       );
     }
     text(
       "同一段 " + study.frames + " 帧影像",
-      60,
+      margin,
       y + lead + 85,
       30,
       lime,
@@ -29,7 +29,7 @@ export default chapter(
     );
     text(
       "比较单路与双路采集的耗时和内存。",
-      60,
+      margin,
       y + lead + 136,
       24,
       pale,
@@ -61,7 +61,7 @@ export default chapter(
         rect(j * 30 + 10, 9, 15, 6, i === 5 ? ink : pale);
       line(0, 30, 250, 30, i === 5 ? ink : pale);
       if (i === 5) {
-        text("FRAME", 18, 76, 19, ink, 650);
+        text("FRAME", 18, 76, 22, ink, 650);
         text(
           String(Math.round((study.frames - 1) * pulse)).padStart(2, "0"),
           15,

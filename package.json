@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "bin": {
-    "zimotion": "scripts/zimotion.mjs"
+    "zimotion": "scripts/zimotion.mjs",
+    "zimotion-mcp": "scripts/mcp.mjs"
   },
   "packageManager": "pnpm@11.28.5",
   "engines": {
@@ -21,7 +22,7 @@
     "render:project": "node scripts/render-demo.mjs --project",
     "job": "node scripts/job.mjs",
     "zimotion": "node scripts/zimotion.mjs",
-    "mcp": "node scripts/zimotion-mcp.mjs",
+    "mcp": "node scripts/mcp.mjs",
     "image": "node scripts/image.mjs project",
     "inspect:frame": "node scripts/inspect-frame.mjs",
     "cover": "node scripts/image.mjs cover",
@@ -30,11 +31,13 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "2.5.0",
     "@types/node": "24.12.0",
+    "@types/pngjs": "6.0.5",
     "prettier": "3.4.2"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.5.0",
     "playwright": "1.64.1",
+    "pngjs": "7.0.0",
     "typescript": "5.9.3"
   }
 }

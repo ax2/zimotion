@@ -3,6 +3,7 @@ import { basename, join, resolve } from "node:path";
 import { createFrameClock } from "../../core/src/clock.js";
 import { createLayerTimeline } from "../../core/src/project.js";
 import type { Project } from "../../core/src/project.js";
+import type { TextObserver } from "../../browser/src/text-bounds.js";
 import { createBrowserRenderer } from "../../browser/src/renderer.js";
 import { assertVideoSize } from "../../browser/src/encoder.js";
 import { openProject } from "./project.js";
@@ -63,6 +64,7 @@ async function captureFrames(
   frames: readonly number[],
   browser: BrowserOptions,
   save?: (frame: number, png: Buffer) => Promise<void>,
+  observeText?: TextObserver,
 ) {
   const renderer = await createBrowserRenderer(
     snapshot.project,
@@ -73,7 +75,7 @@ async function captureFrames(
     for (const frame of frames) {
       let png: Buffer;
       try {
-        png = await renderer.capture(frame);
+        png = await renderer.capture(frame, observeText);
         validateImage(png, snapshot.project.width, snapshot.project.height);
       } catch (error) {
         const shot = inspectFrame(snapshot.project, frame).shot;
@@ -153,7 +155,17 @@ export async function previewProject(
   output: string,
   options: PreviewOptions = {},
 ) {
-  const snapshot = openProject(directory);
+  return previewSnapshot(openProject(directory), directory, output, options);
+}
+
+export async function previewSnapshot(
+  snapshot: ProjectSnapshot,
+  directory: string,
+  output: string,
+  options: PreviewOptions,
+  onImage?: (frame: number, path: string, png: Buffer) => void,
+  observeText?: TextObserver,
+) {
   const { project } = snapshot;
   const shots = project.schemaVersion === 1 ? project.scenes : project.shots;
   if (options.all && options.frames?.length)
@@ -179,7 +191,12 @@ export async function previewProject(
       snapshot,
       frames,
       options.browser ?? {},
-      (frame, png) => writeFile(join(run, filename(frame)), png),
+      async (frame, png) => {
+        const path = join(run, filename(frame));
+        await writeFile(path, png);
+        onImage?.(frame, path, png);
+      },
+      observeText,
     );
     const model = {
       schemaVersion: 1 as const,

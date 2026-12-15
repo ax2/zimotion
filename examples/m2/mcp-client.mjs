@@ -4,9 +4,7 @@ import { setTimeout } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-const script = fileURLToPath(
-  new URL("../../scripts/zimotion-mcp.mjs", import.meta.url),
-);
+const script = fileURLToPath(new URL("../../scripts/mcp.mjs", import.meta.url));
 
 export async function connectMcp(workspace, mode = { pin: "2026-07-28" }) {
   const client = new Client(
@@ -32,7 +30,7 @@ export async function connectMcp(workspace, mode = { pin: "2026-07-28" }) {
     await client.connect(
       new StdioClientTransport({
         command: process.execPath,
-        args: [script, "--workspace", workspace],
+        args: [script, workspace],
         env,
       }),
     );
@@ -53,11 +51,11 @@ export async function call(client, operation, args) {
   return reply;
 }
 
-export async function waitJob(client, id, timeout = 90000) {
+export async function waitJob(client, directory, timeout = 90000) {
   const deadline = AbortSignal.timeout(timeout);
   for (;;) {
-    const { structuredContent: job } = await call(client, "job", {
-      id,
+    const { structuredContent: job } = await call(client, "jobs", {
+      directory,
       action: "status",
     });
     if (!["queued", "rendering", "encoding"].includes(job.phase)) return job;
