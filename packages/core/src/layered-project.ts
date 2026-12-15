@@ -1,3 +1,8 @@
+import {
+  captionsAt,
+  parseCaptionTracks,
+  type CaptionTrack,
+} from "./captions.js";
 import { parseAudio } from "./audio.js";
 import type { AudioClip } from "./audio.js";
 import { createFrameClock } from "./clock.js";
@@ -41,6 +46,7 @@ export interface SceneGroup extends SceneDefinition {
 export interface ProjectV2 extends ProjectDimensions {
   readonly schemaVersion: 2;
   readonly audio?: readonly AudioClip[];
+  readonly captions?: readonly CaptionTrack[];
   readonly inputs?: ProgramInputs;
   readonly outputs?: readonly ProjectOutput[];
   readonly selectedOutput?: string;
@@ -137,7 +143,7 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
       "scenes",
       "shots",
     ],
-    ["inputs", "outputs", "selectedOutput", "audio"],
+    ["inputs", "outputs", "selectedOutput", "audio", "captions"],
   );
   if (input.schemaVersion !== 2)
     throw new TypeError("Expected schemaVersion 2");
@@ -220,6 +226,9 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
     checked.add(scene.id);
   }
   for (const scene of scenes) visit(scene);
+  const captions = Object.hasOwn(input, "captions")
+    ? parseCaptionTracks(input.captions, dimensions.durationFrames)
+    : undefined;
   const audio = Object.hasOwn(input, "audio")
     ? parseAudio(input.audio, dimensions.fps, dimensions.durationFrames)
     : undefined;
@@ -244,6 +253,7 @@ export function parseLayeredProject(value: unknown): ProjectV2 {
     ...dimensions,
     scenes,
     shots,
+    ...(captions && { captions }),
     ...(audio && { audio }),
     ...(inputs && { inputs }),
     ...(outputs && { outputs }),
@@ -295,6 +305,7 @@ export function layeredTimeline(project: ProjectV2) {
     seek(frame: number) {
       const shot = timeline.at(frame)[0]!;
       const layers: ActiveLayer[] = [];
+      const captions = project.captions && captionsAt(project.captions, frame);
       function expand(
         ref: Shot,
         parentFrame: number,
@@ -310,6 +321,7 @@ export function layeredTimeline(project: ProjectV2) {
             clip,
             context: {
               ...clocks.get(scene.id)!.seek(local),
+              ...(captions && { captions }),
               ...(output && { output }),
               ...(project.inputs && { inputs: project.inputs }),
             },
@@ -332,7 +344,7 @@ export function layeredTimeline(project: ProjectV2) {
         }
       }
       expand(shot, frame, shot.id, extent);
-      return { shot, layers };
+      return { shot, layers, ...(captions && { captions }) };
     },
   };
 }

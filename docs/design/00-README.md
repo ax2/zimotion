@@ -10,6 +10,7 @@
 | 如何知道本机有哪些可用接口、审阅 AI 写的程序 | [AI 编程与审阅](17-ASSISTED-AUTHORING.md) · [协议](../adr/037-program-assistance.md) · [源码比较](../adr/038-source-comparison.md) |
 | 如何按同一时刻比较参数并交接选稿 | [同帧选稿](18-COMPARE-INPUTS.md) · [协议和上限](../adr/039-compare-inputs.md) |
 | 如何导入素材并让画面响应混音 | [素材与声音](15-MEDIA.md) · [全局时基](../adr/033-audio-timeline.md) |
+| 如何导入、导出和渲染字幕，按词驱动动画 | [字幕及排版](19-CAPTIONS.md) · [时序](../adr/040-caption-tracks.md) · [字形测量](../adr/041-text-layout.md) |
 | 如何控制形体、质感、灯光和动力学 | [视觉编程](16-VISUAL-TOOLS.md) · [运动与后期](../adr/035-visual-primitives.md) · [曲面与灯光](../adr/036-parametric-surfaces.md) |
 | 图片和视频怎样才算好 | [同题设计与评审卡](13-ART-DIRECTION.md) · [风格系统](04-VISUAL-SYSTEM.md) · [五类作品](05-SHOWCASE-BENCHMARKS.md) |
 | 如何实现与回归 | [技术设计](03-TDD.md) · [ADR](10-ADR-REGISTER.md) · [质量计划](11-QUALITY-TEST-PLAN.md) · [M0 实测](../M0.md) |

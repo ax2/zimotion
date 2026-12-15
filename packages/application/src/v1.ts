@@ -1,4 +1,10 @@
 export {
+  importCaptions,
+  exportCaptions,
+  type CaptionOptions,
+  type ImportCaptionOptions,
+} from "./subtitles.js";
+export {
   exploreProject,
   readProgramChoices,
   parseProgramChoices,

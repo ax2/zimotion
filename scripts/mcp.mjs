@@ -17,6 +17,10 @@ import { executeAuthoring } from "./authoring.mjs";
 
 // Opt in per operation. Provider calls and blocking job waits stay CLI-only.
 const tools = {
+  "caption-import":
+    "Add one permitted UTF-8 .srt or .vtt subtitle track to a NEW v2 project. Supply id, optional language and overlay (default burned into all frames) or scene (program-controlled). Distinct cue times required. Pass baseSha256 to check the source version.",
+  "caption-export":
+    "Write the selected v2 caption track to a new .srt or .vtt file. Use check for track ids. Choose VTT for word timings.",
   asset:
     "Add a permitted local still, font, JSON or PCM16 WAV and its source and license to a NEW project. Pass licenseFile for a required attribution text. Never guess permission. Pass the current baseSha256 when available. convert explicitly runs local FFmpeg on MP3, FLAC or WAV.",
   sdk: "List public scene modules, or pass modules to read the installed TypeScript signatures and their dependencies. No project, model or network needed.",
@@ -43,7 +47,7 @@ const tools = {
     "Validate a project and optionally capture selected zero-based frames.",
   mix: "Save the project mix as a new stereo PCM16 WAV. Optional start and exclusive end are global frame indexes. Maximum 60 seconds per call. Returns audio inline up to 4 MiB.",
   inspect:
-    "Locate a frame's shot, visible layers, source frames, active sound cues and audio levels. Defaults to frame 0.",
+    "Locate a frame's shot, visible layers, source frames, active captions, sound cues and audio levels. Defaults to frame 0.",
   quality:
     "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Use verifySeek to compare reverse access. Returns warnings, an offline preview, and a contact sheet labelled by global frame (inline up to 4 MiB).",
   review:
@@ -253,7 +257,7 @@ function server(root) {
   );
   for (const [operation, description] of Object.entries(tools)) {
     mcp.registerTool(
-      "zimotion_" + operation,
+      "zimotion_" + operation.replaceAll("-", "_"),
       {
         description,
         inputSchema: inputSchema(operation),

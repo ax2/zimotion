@@ -1,3 +1,4 @@
+import { captionCoverage, captionReviewFrames } from "./caption-review.js";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
@@ -79,7 +80,16 @@ export async function reviewProject(
       "Unknown target shot",
       "Use a shot ID from inspect.",
     );
-  const frames = reviewFrames(model.shots, extraFrames, model.selected);
+  const frames = captionReviewFrames(
+    reviewFrames(model.shots, extraFrames, model.selected),
+    model.selected?.kind === "image",
+    original.project,
+    revised.project,
+  );
+  const captions = {
+    before: captionCoverage(original.project, frames),
+    after: captionCoverage(revised.project, frames),
+  };
   for (const source of [directory, revision])
     assertOutputOutsideProject(source, output);
   const parent = resolve(output);
@@ -139,6 +149,7 @@ export async function reviewProject(
       unexpectedFrames,
       frames,
       chromium: before.chromium,
+      ...((captions.before.length || captions.after.length) && { captions }),
     };
     const report = join(run, "review.json");
     await writeFile(

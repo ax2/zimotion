@@ -7,6 +7,8 @@ import {
   createOpenAIProgramProvider,
   initProject,
   importAsset,
+  importCaptions,
+  exportCaptions,
   checkProject,
   openProgram,
   readProgramSource,
@@ -71,6 +73,18 @@ export async function executeAuthoring(operation, v, limits = {}) {
     ...(v.variant !== undefined && { variant: v.variant }),
   };
   switch (operation) {
+    case "caption-import":
+      return importCaptions(v.project, v.input, v.destination, {
+        id: v.id,
+        language: v.language,
+        mode: v.mode,
+        baseSha256: v.baseSha256,
+      });
+    case "caption-export":
+      return exportCaptions(v.project, v.output, {
+        id: v.id,
+        baseSha256: v.baseSha256,
+      });
     case "asset":
       return importAsset(v.project, v.input, v.destination, {
         id: v.id,

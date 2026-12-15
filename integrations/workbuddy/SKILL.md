@@ -65,6 +65,12 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 新稿先用 `node $zi diff idea.zim revised.zim changes.html` 或 `zimotion_diff` 读源码改动，检查 `digestOnly` 指出的未展开文件。该命令不执行场景。待审工程和旧版本分开保存。浏览器渲染前复核所有变动，确认可信后再用 `quality`、`produce` 和 `review` 核对画面。不要从静态编译推断程序安全、图像质量或交付完成。
 
+## 导入字幕和编写文字动效
+
+从 `docs/design/19-CAPTIONS.md` 取得实际语法。用 `node $zi caption-import idea.zim dialog.vtt spoken.zim --id voice --language zh-Hans` 给可用的 v2 工程导入已获许可的纯文本 SRT/VTT。默认叠加到所有输出。需要无字幕封面、逐词动画或自定义字体时选 `--mode scene`，从 `captions.cues` 读全局时间对应的文字。无逐词时间不要虚构。用 `node $zi caption-export spoken.zim timed.vtt --id voice` 输出可继续编辑的字幕。MCP 对应 `zimotion_caption_import`、`zimotion_caption_export`。
+
+通过 `inspect` 和 `quality` 检查跨镜头语句、进出点与逆序复现。报告 `sampled` 和 `sampledWords` 表示时间点覆盖，需另外看图检查字号、断句、字形和遮挡。用 `measureTextBlock` 预排文字，`fitText` 的 `wrap: "balanced"` 可以减少标题行长差异。单独说明系统字体差异和未抽样内容。
+
 ## 编写视觉效果
 
 查阅快照的 `docs/design/16-VISUAL-TOOLS.md`。先选主体轮廓、镜头和主要动作，按题材编写几何或画面程序。可从 `/@zimotion/v1/` 导入 `color.js`、`dynamics.js`、`geometry.js`、`stage.js` 和 `light.js`，在 TS 或 HTML 模块组合色彩、运动、投影、粒子、金属与虹彩、阴影、反射和辉光。把需要清晰阅读的文字放在后期处理之后。单独改一项参数，比较同帧，检查多个画幅与首尾帧。需要验收引擎时，在已构建的快照运行 `node examples/program/surfaces.mjs <新验收目录> --render`。使用者的程序可自由替换曲面和风格。

@@ -48,6 +48,7 @@ export interface TextStyle {
   readonly maxLines?: number;
   readonly align?: "center" | "left" | "right";
   readonly locale?: string;
+  readonly wrap?: "greedy" | "balanced";
 }
 
 const noStart = /^[，。：？！、；”’）】》〉」』…！,.!?:;)]/u;
@@ -64,9 +65,71 @@ function tokens(text: string, words: Intl.Segmenter) {
   return result;
 }
 
-// Draw with the caller's current fillStyle and alpha. Keep fit measurements
-// independent of any platform font-size defaults or the previous frame.
-export function fitText(
+// Among equally short wraps, minimize the sum of squared unused widths.
+// Restrict the search to short headings/captions; long paragraphs keep their
+// linear greedy pass. Work only on the final chosen font size.
+function balance(
+  c: CanvasRenderingContext2D,
+  words: readonly string[],
+  width: number,
+  count: number,
+  clusters: Intl.Segmenter,
+) {
+  if (count < 2 || words.length > 96) return;
+  const inkWidth = (value: string) => {
+    const m = c.measureText(value);
+    return Math.max(
+      m.width,
+      m.actualBoundingBoxLeft + m.actualBoundingBoxRight,
+    );
+  };
+  const parts: string[] = [];
+  for (const word of words) {
+    if (!word.trim() && parts.length) parts[parts.length - 1] += word;
+    else if (!word.trim()) continue;
+    else if (inkWidth(word) > width) {
+      if (word.length > 256) return;
+      parts.push(...tokens(word, clusters));
+    } else parts.push(word);
+    if (parts.length > 96) return;
+  }
+  type Break = { lines: number; cost: number; previous: number; value: string };
+  const best: (Break | undefined)[] = [
+    { lines: 0, cost: 0, previous: -1, value: "" },
+  ];
+  for (let start = 0; start < parts.length; start++) {
+    const prefix = best[start];
+    if (!prefix || prefix.lines >= count) continue;
+    let phrase = "";
+    for (let end = start; end < parts.length; end++) {
+      phrase += parts[end]!;
+      const value = phrase.trimEnd();
+      const space = width - inkWidth(value);
+      if (space < 0) break;
+      if (
+        (start && noStart.test(value)) ||
+        (end + 1 < parts.length && noEnd.test(value))
+      )
+        continue;
+      const cost = prefix.cost + space * space;
+      const old = best[end + 1],
+        lines = prefix.lines + 1;
+      if (!old || lines < old.lines || (lines === old.lines && cost < old.cost))
+        best[end + 1] = { lines, cost, previous: start, value };
+    }
+  }
+  if (best[parts.length]?.lines !== count) return;
+  const result: string[] = [];
+  for (let cursor = parts.length; cursor > 0; ) {
+    const item = best[cursor]!;
+    result.push(item.value);
+    cursor = item.previous;
+  }
+  return result.reverse();
+}
+
+// Measure without drawing or changing the caller's text state.
+export function measureTextBlock(
   c: CanvasRenderingContext2D,
   text: string,
   box: Rect,
@@ -84,6 +147,9 @@ export function fitText(
     locale = "zh-Hans",
   } = style;
   if (
+    (style.wrap !== undefined &&
+      style.wrap !== "greedy" &&
+      style.wrap !== "balanced") ||
     !family.trim() ||
     !Number.isSafeInteger(min) ||
     !Number.isSafeInteger(max) ||
@@ -104,7 +170,7 @@ export function fitText(
   try {
     c.textAlign = align;
     c.textBaseline = "alphabetic";
-    function measure(size: number) {
+    function measure(size: number, balanced = false) {
       c.font = font(size);
       const lines: string[] = [];
       const step = size * lineHeight;
@@ -120,6 +186,7 @@ export function fitText(
         );
       };
       for (const paragraph of paragraphs) {
+        const start = lines.length;
         let line = "";
         for (const word of paragraph) {
           if (line && !fits(line + word)) {
@@ -136,12 +203,24 @@ export function fitText(
             if (!fits(segment)) return;
             if (line && !fits(line + segment)) {
               lines.push(line);
+              if (lines.length >= maxLines) return;
               line = "";
             }
             line += segment;
           }
         }
         lines.push(line.trimEnd());
+        if (balanced) {
+          const replacements = balance(
+            c,
+            paragraph,
+            box.width,
+            lines.length - start,
+            clusters,
+          );
+          if (replacements)
+            lines.splice(start, lines.length - start, ...replacements);
+        }
         if (lines.length > maxLines || (lines.length - 1) * step > box.height)
           return;
       }
@@ -186,10 +265,134 @@ export function fitText(
       throw new RangeError(
         "Text does not fit the specified bounds. Shorten it or enlarge the layout.",
       );
-    c.font = font(best.size);
+    return style.wrap === "balanced"
+      ? (measure(best.size, true) ?? best)
+      : best;
+  } finally {
+    c.restore();
+  }
+}
+
+// Preserve the established draw-and-measure interface.
+export function fitText(
+  c: CanvasRenderingContext2D,
+  text: string,
+  box: Rect,
+  style: TextStyle,
+) {
+  const best = measureTextBlock(c, text, box, style);
+  c.save();
+  try {
+    c.font = (style.weight ?? 500) + " " + best.size + "px " + style.family;
+    c.textAlign = style.align ?? "center";
+    c.textBaseline = "alphabetic";
     for (const line of best.lines)
       if (line.value) c.fillText(line.value, line.x, line.y);
     return best;
+  } finally {
+    c.restore();
+  }
+}
+
+export interface CaptionStyle {
+  /** Maximum area. The block is anchored to the bottom of this rectangle. */
+  readonly box?: Rect;
+  readonly family?: string;
+  readonly weight?: number | string;
+  readonly min?: number;
+  readonly max?: number;
+  readonly maxLines?: number;
+  readonly locale?: string;
+  readonly color?: string;
+  readonly background?: string;
+}
+
+export function paintCaptions(
+  c: CanvasRenderingContext2D,
+  cues: readonly { readonly text: string }[],
+  style: CaptionStyle = {},
+) {
+  if (!cues.length) return [];
+  const { width, height, short } = layout(c.canvas.width, c.canvas.height);
+  const box = style.box ?? {
+    x: width * 0.065,
+    y: height * 0.5,
+    width: width * 0.87,
+    height: height * (height > width ? 0.36 : 0.42),
+  };
+  validateRect(box);
+  const max = style.max ?? Math.max(14, Math.round(short * 0.049));
+  const min =
+    style.min ?? Math.min(max, Math.max(8, Math.round(short * 0.031)));
+  const family =
+    style.family ??
+    '"Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+  const weight = style.weight ?? 600;
+  const padX = 0.55 * max,
+    padY = 0.32 * max;
+  const text = cues.map((cue) => cue.text).join("\n");
+  if (!text.trim()) throw new RangeError("Expected nonempty caption text");
+  c.save();
+  try {
+    const result = measureTextBlock(
+      c,
+      text,
+      {
+        x: box.x + padX,
+        y: box.y + padY,
+        width: box.width - 2 * padX,
+        height: box.height - 2 * padY,
+      },
+      {
+        min,
+        max,
+        family,
+        weight,
+        align: "center",
+        lineHeight: 1.32,
+        wrap: "balanced",
+        maxLines: style.maxLines ?? 4,
+        locale: style.locale ?? "zh-Hans",
+      },
+    );
+    c.font = weight + " " + result.size + "px " + family;
+    c.textAlign = "center";
+    c.textBaseline = "alphabetic";
+    const ink = result.lines
+      .filter((line) => line.value)
+      .map(({ value, x, y }) => {
+        const m = c.measureText(value);
+        return {
+          left: x - m.actualBoundingBoxLeft,
+          right: x + m.actualBoundingBoxRight,
+          top: y - m.actualBoundingBoxAscent,
+          bottom: y + m.actualBoundingBoxDescent,
+        };
+      });
+    const top = Math.min(...ink.map((item) => item.top));
+    const bottom = Math.max(...ink.map((item) => item.bottom));
+    const left = Math.min(...ink.map((item) => item.left));
+    const right = Math.max(...ink.map((item) => item.right));
+    const offset = box.y + box.height - padY - bottom;
+    const plate = new Path2D();
+    plate.roundRect(
+      left - padX,
+      top + offset - padY,
+      right - left + padX * 2,
+      bottom - top + padY * 2,
+      result.size * 0.21,
+    );
+    c.fillStyle = style.background ?? "rgba(9, 12, 18, 0.86)";
+    c.fill(plate);
+    c.fillStyle = style.color ?? "#ffffff";
+    for (const { value, x, y } of result.lines)
+      if (value) c.fillText(value, x, y + offset);
+    return ink.map((rect) => ({
+      ...rect,
+      top: rect.top + offset,
+      bottom: rect.bottom + offset,
+      fontSize: result.size,
+    }));
   } finally {
     c.restore();
   }

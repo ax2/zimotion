@@ -25,7 +25,31 @@ export interface FrameAudio {
   }[];
 }
 
+export interface FrameCaption {
+  readonly track: string;
+  readonly mode: "overlay" | "scene";
+  readonly language?: string;
+  readonly index: number;
+  readonly text: string;
+  readonly frame: number;
+  readonly durationFrames: number;
+  readonly word?: {
+    readonly index: number;
+    readonly text: string;
+    readonly before: string;
+    readonly after: string;
+    readonly frame: number;
+    readonly durationFrames: number;
+  };
+}
+
+export interface FrameCaptions {
+  readonly globalFrame: number;
+  readonly cues: readonly FrameCaption[];
+}
+
 export interface FrameContext {
+  readonly captions?: FrameCaptions;
   readonly audio?: FrameAudio;
   readonly inputs?: ProgramInputs;
   readonly output?: ProjectOutput;

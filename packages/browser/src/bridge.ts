@@ -120,6 +120,19 @@ export function installBridge(
         current = Object.freeze({
           ...data,
           ...(data.inputs && { inputs: Object.freeze(data.inputs) }),
+          ...(data.captions && {
+            captions: Object.freeze({
+              ...data.captions,
+              cues: Object.freeze(
+                data.captions.cues.map((cue) =>
+                  Object.freeze({
+                    ...cue,
+                    ...(cue.word && { word: Object.freeze(cue.word) }),
+                  }),
+                ),
+              ),
+            }),
+          }),
           ...(data.audio && {
             audio: Object.freeze({
               ...data.audio,

@@ -1,3 +1,4 @@
+import { captionSummary } from "./subtitles.js";
 import { audioTimeline } from "../../core/src/audio.js";
 import { mixerFor } from "../../browser/src/audio.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -34,10 +35,11 @@ function describe(
   timeline: ReturnType<typeof createLayerTimeline>,
   frame: number,
 ) {
-  const { shot, layers } = timeline.seek(frame);
+  const { shot, layers, captions } = timeline.seek(frame);
   return {
     frame,
     shot: shot.id,
+    ...(captions && { captions }),
     layers: layers.map(({ path, scene, context, clip }) => ({
       path,
       scene: scene.id,
@@ -143,6 +145,9 @@ export async function checkProject(
       .length,
     target,
     ...(project.schemaVersion === 2 && {
+      ...(project.captions && {
+        captions: project.captions.map(captionSummary),
+      }),
       ...(project.audio && {
         audio: audioTimeline({ ...project, audio: project.audio }),
       }),

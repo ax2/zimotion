@@ -39,6 +39,8 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
     [
       "asset",
       "build",
+      "caption_export",
+      "caption_import",
       "check",
       "context",
       "cover",
@@ -64,7 +66,9 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
   );
   for (const { name, inputSchema } of tools) {
     const spec = commands.oneOf.find(
-      (item) => name === "zimotion_" + item.properties.operation.const,
+      (item) =>
+        name ===
+        "zimotion_" + item.properties.operation.const.replaceAll("-", "_"),
     );
     assert.equal(inputSchema.additionalProperties, false);
     assert.deepEqual(inputSchema.required, spec.required.slice(2));

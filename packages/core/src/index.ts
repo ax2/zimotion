@@ -19,6 +19,7 @@ export * from "./timeline.js";
 export * from "./layout.js";
 export * from "./canvas.js";
 export * from "./audio.js";
+export * from "./captions.js";
 export * from "./pcm.js";
 export * from "./media.js";
 export * from "./color.js";

@@ -1,3 +1,4 @@
+import { openCompositor, type CaptionWindow } from "./compositor.js";
 import { mixerFor } from "./audio.js";
 import { chromium } from "playwright";
 import type { Browser, BrowserContext, Page } from "playwright";
@@ -197,6 +198,7 @@ async function captureScene(
     timeSeconds,
     durationFrames,
     ...(context.audio && { audio: context.audio }),
+    ...(context.captions && { captions: context.captions }),
     ...(context.inputs && { inputs: context.inputs }),
     ...(context.output && { output: context.output }),
   };
@@ -219,16 +221,17 @@ async function captureScene(
   return { png, canvas };
 }
 
-// Only pixel buffers from scene contexts enter this renderer-owned page.
+// Only pixels from scenes and plain caption text from the project enter the compositor.
 async function composite(
   page: Page,
   width: number,
   height: number,
   layers: { png: string; clip: Clip }[],
+  captions: { text: string }[],
 ) {
-  const png = await withFrameTimeout(
+  const { png, lines } = await withFrameTimeout(
     page.evaluate(
-      async ({ width, height, layers }) => {
+      async ({ width, height, layers, captions }) => {
         const canvas = document.createElement("canvas");
         canvas.width = width;
         canvas.height = height;
@@ -251,14 +254,20 @@ async function composite(
           ctx.drawImage(image, 0, 0);
           ctx.restore();
         }
-        return canvas
-          .toDataURL("image/png")
-          .slice("data:image/png;base64,".length);
+        const lines = captions.length
+          ? (window as CaptionWindow).paintCaptions!(ctx, captions)
+          : [];
+        return {
+          png: canvas
+            .toDataURL("image/png")
+            .slice("data:image/png;base64,".length),
+          lines,
+        };
       },
-      { width, height, layers },
+      { width, height, layers, captions },
     ),
   );
-  return Buffer.from(png, "base64");
+  return { png: Buffer.from(png, "base64"), lines };
 }
 
 export async function createBrowserRenderer(
@@ -270,6 +279,9 @@ export async function createBrowserRenderer(
   const timeline = createLayerTimeline(project);
   const resources = new Map(declaredResources);
   const mixer = mixerFor(project, resources);
+  const overlays =
+    project.schemaVersion === 2 &&
+    Boolean(project.captions?.some((track) => track.mode === "overlay"));
   const browser = await chromium.launch({
     env: chromiumEnvironment(),
     // Keep the M0 2D raster path consistent between browser workers.
@@ -324,7 +336,11 @@ export async function createBrowserRenderer(
         );
       busy = true;
       try {
-        const { layers } = timeline.seek(frame);
+        const { layers, captions } = timeline.seek(frame);
+        const titles =
+          captions?.cues
+            .filter((cue) => cue.mode === "overlay")
+            .map(({ text }) => ({ text })) ?? [];
         const audio = mixer?.frame(frame);
         // A sole uncropped layer can be captured directly on Chromium's white
         // background. This also preserves v1 PNG bytes after manifest migration.
@@ -364,7 +380,7 @@ export async function createBrowserRenderer(
                 truncated: text.truncated || canvas.truncated,
               });
             }
-            if (direct) return png;
+            if (direct && !titles.length) return png;
             buffers.push({ png: png.toString("base64"), clip });
           } catch (error) {
             throw new Error(
@@ -380,13 +396,32 @@ export async function createBrowserRenderer(
             );
           }
         }
-        compositor ??= await browser.newPage();
-        return await composite(
+        compositor ??= await openCompositor(browser, overlays);
+        const result = await composite(
           compositor,
           project.width,
           project.height,
           buffers,
+          titles,
         );
+        if (observeText && result.lines.length) {
+          const clip = {
+            left: 0,
+            top: 0,
+            right: project.width,
+            bottom: project.height,
+          };
+          observeText(frame, "$captions", {
+            lines: result.lines.map((ink, i) => ({
+              ...ink,
+              node: i + 1,
+              clip,
+              source: "canvas" as const,
+            })),
+            truncated: false,
+          });
+        }
+        return result.png;
       } catch (error) {
         try {
           await releaseScenes();

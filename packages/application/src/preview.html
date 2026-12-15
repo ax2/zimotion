@@ -125,6 +125,19 @@
         flex: 1 1 110px;
         min-width: 75px;
       }
+      #captions {
+        margin-top: 24px;
+      }
+      #captions p {
+        white-space: pre-wrap;
+        margin: 6px 0;
+        line-height: 1.6;
+      }
+      #captions mark {
+        background: var(--accent);
+        color: #101611;
+        border-radius: 3px;
+      }
       section.strip {
         margin-top: 24px;
         padding-top: 20px;
@@ -202,6 +215,10 @@
           <p id="shot"></p>
           <h2>可见图层</h2>
           <ul id="layers"></ul>
+          <section id="captions" hidden>
+            <h2>字幕与词时序</h2>
+            <ul id="tracks"></ul>
+          </section>
         </aside>
       </div>
       <section class="strip">
@@ -265,6 +282,34 @@
         el("shot").textContent = item.shot;
         el("prev").disabled = i === 0;
         el("next").disabled = i === f.length - 1;
+        el("captions").hidden = !item.captions;
+        el("tracks").replaceChildren(
+          ...(item.captions?.cues ?? []).map((cue) => {
+            const li = document.createElement("li"),
+              info = document.createElement("small"),
+              line = document.createElement("p");
+            info.textContent =
+              cue.track +
+              " · " +
+              (cue.mode === "overlay" ? "自动叠加" : "程序控制") +
+              " · 第 " +
+              (cue.frame + 1) +
+              " / " +
+              cue.durationFrames +
+              " 帧";
+            line.dir = "auto";
+            if (cue.language) line.lang = cue.language;
+            if (cue.word) {
+              const active = document.createElement("mark");
+              active.textContent = cue.word.text;
+              line.append(cue.word.before, active, cue.word.after);
+            } else line.textContent = cue.text;
+            li.append(info, line);
+            return li;
+          }),
+        );
+        if (item.captions && !item.captions.cues.length)
+          el("tracks").textContent = "当前帧无字幕";
         el("layers").replaceChildren(
           ...item.layers.map((layer) => {
             const li = document.createElement("li"),

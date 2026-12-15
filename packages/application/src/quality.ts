@@ -1,3 +1,4 @@
+import { captionCoverage, captionReviewFrames } from "./caption-review.js";
 import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
@@ -110,7 +111,12 @@ export async function checkVisualQuality(
 ) {
   const snapshot = openProgram(directory, options);
   const model = reviewLayout(snapshot);
-  const frames = reviewFrames(model.shots, extraFrames, model.selected);
+  const frames = captionReviewFrames(
+    reviewFrames(model.shots, extraFrames, model.selected),
+    model.selected?.kind === "image",
+    snapshot.project,
+  );
+  const captions = captionCoverage(snapshot.project, frames);
   const thumbnails = contactSheet(model.width, model.height, frames);
   const samples: {
     shot: string;
@@ -257,6 +263,7 @@ export async function checkVisualQuality(
       schemaVersion: 1 as const,
       frames,
       chromium: preview.chromium,
+      ...(captions.length > 0 && { captions }),
       warnings,
       ...(reverseFrames && {
         seek: {

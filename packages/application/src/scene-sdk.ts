@@ -8,7 +8,7 @@ const catalog = new Map<string, string | null>([
   ["layout", "Responsive layout, safe margins and fitting rectangles"],
   [
     "canvas",
-    "Canvas scene entry, actual output viewport and fitting multilingual text",
+    "Canvas scene entry, balanced multilingual text measurement, composition and timed captions",
   ],
   ["color", "Perceptual ramps, color interpolation and contrast ratios"],
   ["math3", "Vector types and three-dimensional arithmetic"],
@@ -20,7 +20,10 @@ const catalog = new Map<string, string | null>([
   ["assets", "Portable asset identifiers, manifest and URL validation"],
   ["media", "Declared image and font loading, image placement"],
   ["animation", "Keyframes with easing"],
-  ["clock", "Rational frame rates, inputs, outputs, sound cues and frame data"],
+  [
+    "clock",
+    "Rational frame rates, inputs, outputs, timed words, sound cues and frame data",
+  ],
   ["motion", "Composable tracks, sequences, reverse, stagger and repetition"],
   ["validation", null],
 ]);

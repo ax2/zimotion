@@ -2,7 +2,7 @@
 
 ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编写 TypeScript、HTML/CSS 和着色器，在同一份工程里定义输入数据、时间、构图与输出。换题材可以直接重写场景，换文案或尺寸只需调整已公开的参数。支持本地无 Key 渲染、源文件改稿、素材导入、批量 PNG、帧序列、WAV 混音和有声 MP4。
 
-[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [同帧选稿](docs/design/18-COMPARE-INPUTS.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
+[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [同帧选稿](docs/design/18-COMPARE-INPUTS.md) · [字幕与文字排版](docs/design/19-CAPTIONS.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
 
 ## 快速开始
 
@@ -37,6 +37,16 @@ pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
 用[视觉编程接口](docs/design/16-VISUAL-TOOLS.md)自定义颜色、镜头、弹簧、粒子、缠绕路径、曲面、金属质感、反射板、投影和辉光。TS 和 HTML 共用同一套模块。几何函数、摄影机和光照可独立替换。运行 `node examples/program/surfaces.mjs output/check-geometry --render` 验证独立程序改稿、文档代码、不同画幅、静帧和成片一致性。
 
 通过 `asset` 把已获许可的图片、字体、JSON 或录音导入新工程，自动生成内容摘要。已声明的 v2 声轨支持跨镜头混音。逐帧读取 `audio.rms`、`audio.peak` 和 `audio.cues` 即可用实际声音驱动画面。用 `mix` 导出局部或完整的 WAV，`render` 和 `produce --render` 自动检查声画输出。无声旧项目继续只输出视频流。[完整步骤和无素材试音](docs/design/15-MEDIA.md)
+
+### 字幕与动态文字
+
+```sh
+pnpm zimotion caption-import idea.zim spoken.vtt timed.zim --id narration --language zh-Hans
+pnpm zimotion inspect timed.zim --frame 15
+pnpm zimotion caption-export timed.zim dialog.srt --id narration
+```
+
+用 `caption-import` 导入本地 UTF-8 SRT 或 VTT。默认会在画面上叠加字幕。加 `--mode scene` 就可自己安排文字、逐词高亮或用字幕驱动形体。HTML 与 TypeScript 都能读取 `captions.cues`。字幕按全局帧跨镜头延续。用 `quality` 查看抽到的条目与词数，单独审核文字和时序。[输入文件和可执行代码](docs/design/19-CAPTIONS.md)
 
 ### 让助手直接写程序
 
@@ -187,6 +197,8 @@ pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --s
 | `zimotion_asset` | `{"project":"idea.zim","input":"photo.png","destination":"media.zim","id":"photo","source":"自摄","license":"本项目可用"}` | 录入实际来源和许可，返回新工程与项目内路径 |
 | `zimotion_mix` | `{"project":"scored.zim","output":"clip.wav","start":0,"end":60}` | 按全局帧取声轨选段，4 MiB 内附 WAV |
 | `zimotion_revise` | `{"project":"idea.zim","changes":"changes.json","destination":"revised.zim"}` | 也可传变更集对象，验证后写入新工程 |
+| `zimotion_caption_import` | `{"project":"idea.zim","input":"spoken.vtt","destination":"timed.zim","id":"voice","mode":"scene"}` | 生成带字幕轨的新工程，选 overlay 可在最终画面叠加文字 |
+| `zimotion_caption_export` | `{"project":"timed.zim","output":"timed.vtt","id":"voice"}` | 输出单轨 VTT 或 SRT。SRT 不保留逐词时间 |
 | `zimotion_explore` | `{"project":"idea.zim","output":"selection","choices":"choices.json","variants":["wide","portrait"],"frames":[16,61]}` | 同一程序对照多组参数，交接选定的 data 和 baseSha256 |
 | `zimotion_produce` | `{"project":"idea.zim","output":"proofs","variants":["wide","portrait"],"data":{"title":"新标题"}}` | 从同一程序批量出图，传 render 为 true 可启动视频作业 |
 | `zimotion_create` | `{"directory":"concepts","title":"万物有声"}` | 可选模板提案与横方对照图 |

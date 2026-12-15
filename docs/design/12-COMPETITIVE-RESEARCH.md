@@ -43,3 +43,7 @@ Remotion 现有[编程 Agent 入门](https://www.remotion.dev/docs/agents/)、[A
 ## 用证据修订决策
 
 保留同文案双提案、修改前后、首帧/峰值/落版、两个封面、两种视频和来源说明。比较时固定内容、时长、目标尺寸和审核时间。记录首版耗时、单镜重做量、改稿误伤、短时辨识和观众描述。产品文档研究可以支持设计方向，只有在同等输入下完成实测后才发布性能或偏好比较。[执行顺序](../DELIVERY-PLAN.md) · [评审方法](13-ART-DIRECTION.md)
+
+## 字幕与创作程序
+
+[Remotion 字幕流程](https://www.remotion.dev/docs/captions/)包括导入、转写、样式、编辑和导出，[字幕分组接口](https://www.remotion.dev/docs/captions/create-tiktok-style-captions)便于组织逐词画面。这些是对标能力。ZiMotion 先降低两个常见任务的成本。给已有程序加字幕只需导入一次，不需要把每一镜改成同一种场景。需要字幕触发粒子、相机、排印时，TS 和 HTML 都拿到按全局帧定位的实际文字与词时间。抽样覆盖和导出损失单独报告。自动转写、人工编辑工具和不同语言的易读性仍需验证。[本机使用范围](19-CAPTIONS.md)
