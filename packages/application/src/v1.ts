@@ -89,7 +89,7 @@ export type {
   PreviewOptions,
 } from "./preview.js";
 export { checkVisualQuality, type QualityOptions } from "./quality.js";
-export { reviewProject } from "./review.js";
+export { reviewProject, type ReviewOptions } from "./review.js";
 export type { ProgramOptions } from "../../core/src/outputs.js";
 export type { ProgramInputs, ProjectOutput } from "../../core/src/clock.js";
 export { openProject, openProgram, activeOutput } from "./project.js";

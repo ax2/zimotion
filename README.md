@@ -2,7 +2,7 @@
 
 ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编写 TypeScript、HTML/CSS 和着色器，在同一份工程里定义输入数据、时间、构图与输出。换题材可以直接重写场景，换文案或尺寸只需调整已公开的参数。支持本地无 Key 渲染、源文件改稿、素材导入、批量 PNG、帧序列、WAV 混音和有声 MP4。
 
-[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [可视调参](docs/design/21-INPUT-CONTROLS.md) · [批量生产](docs/design/22-BATCH.md) · [同帧选稿](docs/design/18-COMPARE-INPUTS.md) · [字幕与文字排版](docs/design/19-CAPTIONS.md) · [视频选片](docs/design/20-VIDEO.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [路径、排字与主体留位](docs/design/23-PATHS.md) · [图层和混合](docs/design/24-COMPOSITING.md) · [修改转场](docs/design/25-TRANSITIONS.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
+[编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [可视调参](docs/design/21-INPUT-CONTROLS.md) · [批量生产](docs/design/22-BATCH.md) · [同帧选稿](docs/design/18-COMPARE-INPUTS.md) · [字幕与文字排版](docs/design/19-CAPTIONS.md) · [视频选片](docs/design/20-VIDEO.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [路径、排字与主体留位](docs/design/23-PATHS.md) · [图层和混合](docs/design/24-COMPOSITING.md) · [修改转场](docs/design/25-TRANSITIONS.md) · [逐帧复查](docs/design/26-REVIEW.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
 
 ## 快速开始
 
@@ -181,7 +181,7 @@ HTML 和 TypeScript 场景中的 DOM 文字和 Canvas 2D 绘字还会检查裁�
 pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --shot shot-2 --frame 132
 ```
 
-命令成功表示生成了报告。读取返回的 verdict 判断抽样结果。target_only 表示只有目标镜头出现差异，unexpected_changes 表示其他镜头也出现了差异，no_visible_change 表示样本一致。before 和 after 分别指向离线预览，report 指向含图片路径、帧号和 SHA-256 的 review.json。未采样帧仍需按需复核。[复查契约](docs/adr/024-shot-review.md)
+命令成功表示生成了报告。读取返回的 verdict 判断抽样结果。target_only 表示只有目标镜头出现差异，unexpected_changes 表示其他镜头也出现了差异，no_visible_change 表示样本一致。before 和 after 分别指向离线预览，report 指向含图片路径、帧号和 SHA-256 的 review.json。打开 `sheet` 同行查看原图、改图与差异。`sampling.gaps` 列出遗漏范围。在 `review` 或 `quality` 中，可用 `--start 23 --end 38` 代替 `--frame`，逐帧核对第 23 到 37 帧。[检查一段画面](docs/design/26-REVIEW.md) · [复查契约](docs/adr/024-shot-review.md)
 
 ### 从本地 MCP 客户端创作
 

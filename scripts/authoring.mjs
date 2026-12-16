@@ -288,6 +288,9 @@ export async function executeAuthoring(operation, v, limits = {}) {
       return checkVisualQuality(v.project, v.output, v.frames, browser, {
         ...options,
         verifySeek: v.verifySeek,
+        start: v.start,
+        end: v.end,
+        baseSha256: v.baseSha256,
       });
     case "review":
       return reviewProject(
@@ -297,7 +300,13 @@ export async function executeAuthoring(operation, v, limits = {}) {
         v.shot,
         v.frames,
         browser,
-        options,
+        {
+          ...options,
+          start: v.start,
+          end: v.end,
+          baseSha256: v.baseSha256,
+          revisionSha256: v.revisionSha256,
+        },
       );
     case "preview":
       return previewProject(v.project, v.output, {

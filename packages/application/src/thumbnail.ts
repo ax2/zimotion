@@ -1,3 +1,4 @@
+import type { ChangeBounds } from "./pixel-difference.js";
 import { PNG } from "pngjs";
 
 // Average source pixels inside a thumbnail pixel. All ZiMotion preview frames
@@ -61,6 +62,10 @@ export function coverStrip(wide: Buffer, square: Buffer) {
 // Small original 5×7 digits keep frame labels stable without system fonts.
 const glyph: Record<string, readonly number[]> = {
   "#": [10, 10, 31, 10, 31, 10, 10],
+  A: [14, 17, 17, 31, 17, 17, 17],
+  B: [30, 17, 17, 30, 17, 17, 30],
+  Δ: [4, 4, 10, 10, 17, 17, 31],
+  " ": [0, 0, 0, 0, 0, 0, 0],
   0: [14, 17, 19, 21, 25, 17, 14],
   1: [4, 12, 4, 4, 4, 4, 14],
   2: [14, 17, 1, 2, 4, 8, 31],
@@ -80,11 +85,12 @@ function label(
   warning: boolean,
   scale: number,
   ordinal = false,
+  prefix?: string,
 ) {
   const color = ordinal ? 0x92e5ceff : warning ? 0xffab62ff : 0xdcdedfff;
   for (const character of ordinal
     ? String(frame).padStart(2, "0")
-    : "#" + String(frame).padStart(4, "0")) {
+    : (prefix ? prefix + " " : "") + "#" + String(frame).padStart(4, "0")) {
     const rows = glyph[character]!;
     for (const [j, bits] of rows.entries())
       for (let i = 0; i < 5; i++)
@@ -228,5 +234,85 @@ export function proofSheet(
       label(sheet, box.x, box.y + box.height + 7, index + 1, false, 2, true);
     },
     bytes: () => PNG.sync.write(sheet),
+  };
+}
+
+/** Horizontal triptychs keep the reference, revision and difference aligned. */
+export function comparisonSheet(
+  width: number,
+  height: number,
+  frames: readonly number[],
+) {
+  if (!frames.length || frames.length > 8)
+    throw new RangeError("A comparison sheet accepts 1–8 rows");
+  const scale = Math.min(
+    420 / width,
+    Math.min(360, Math.floor(1740 / frames.length)) / height,
+  );
+  const w = Math.max(1, Math.round(width * scale)),
+    h = Math.max(1, Math.round(height * scale));
+  const gap = 8,
+    footer = 29,
+    cell = Math.max(w, 140);
+  const size = frames.some((n) => n >= 1000000) ? 1 : 2;
+  const sheet = new PNG({
+    width: 3 * (cell + gap) + gap,
+    height: frames.length * (h + gap + footer) + gap,
+  });
+  sheet.data.fill(Buffer.from([19, 21, 26, 255]));
+  return {
+    add(
+      frame: number,
+      a: PNG,
+      b: PNG,
+      delta: PNG,
+      unexpected: boolean,
+      bounds?: ChangeBounds,
+    ) {
+      const row = frames.indexOf(frame);
+      if (row < 0) throw new Error("Unknown comparison frame");
+      const y = gap + row * (h + gap + footer);
+      for (const [i, source] of [a, b, delta].entries()) {
+        const left = gap + i * (cell + gap),
+          x = left + Math.floor((cell - w) / 2);
+        paintThumbnail(sheet, source, x, y, w, h);
+        label(
+          sheet,
+          left,
+          y + h + 6,
+          frame,
+          unexpected,
+          size,
+          false,
+          ["A", "B", "Δ"][i],
+        );
+        if (i !== 2 || !bounds) continue;
+        // Preserve the location of single-pixel changes at thumbnail scale.
+        const x0 = Math.max(0, Math.floor((bounds.x * w) / width) - 3),
+          x1 = Math.min(
+            w - 1,
+            Math.ceil(((bounds.x + bounds.width) * w) / width) + 2,
+          );
+        const y0 = Math.max(0, Math.floor((bounds.y * h) / height) - 3),
+          y1 = Math.min(
+            h - 1,
+            Math.ceil(((bounds.y + bounds.height) * h) / height) + 2,
+          );
+        const pixel = (u: number, v: number) =>
+          sheet.data.writeUInt32BE(
+            0x6af1dbff,
+            ((v + y) * sheet.width + u + x) * 4,
+          );
+        for (let u = x0; u <= x1; u++) {
+          pixel(u, y0);
+          pixel(u, y1);
+        }
+        for (let v = y0; v <= y1; v++) {
+          pixel(x0, v);
+          pixel(x1, v);
+        }
+      }
+    },
+    png: () => PNG.sync.write(sheet),
   };
 }

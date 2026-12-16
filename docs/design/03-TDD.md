@@ -241,6 +241,8 @@ CLI 支持非交互、JSON 输出、退出码、进度、取消和恢复。
 
 [Shot 的可选转场](../adr/054-shot-transitions.md)会在当前镜头入口编译为临时图层，复用同一合成栈和采样机制。尾帧不足时可以定住前镜头的源时钟。全局声音和字幕继续按工程时间推进。CLI 和 MCP 通过 [setShotTransition](../adr/055-transition-edit.md) 写入同样的清单字节，返回受影响范围和复查帧号。
 
+[审片计划](../adr/056-review-sampling.md)以同一次读取锁定源码、编译并选择画幅，另记录生效输入摘要。离线预览按全局帧号配对。[逐像素检查](../adr/057-review-changes.md)先按文件摘要排除相同文件，必要时解码并统计 RGBA。输出独立全尺寸差异图和最多八行的同帧对照，标明目标外变化。
+
 MCP 长任务采用 job ID、状态查询、报告和产物获取。Skills 渐进式加载 API、Recipes、Style Guides、Examples 和 Troubleshooting。
 
 ## 13. 插件安全

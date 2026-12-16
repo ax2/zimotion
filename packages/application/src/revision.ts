@@ -78,7 +78,11 @@ export async function readSourceRevision(file: string) {
   return parseRevision(parseJson(await readFile(file), file));
 }
 
-export async function authoredProject(directory: string, expected?: string) {
+export async function authoredProject(
+  directory: string,
+  expected?: string,
+  location: "baseSha256" | "revisionSha256" = "baseSha256",
+) {
   const { files, snapshot } = await collectSources(directory);
   const assets = new Set<string>();
   const manifest = files.get("assets/manifest.json");
@@ -96,7 +100,7 @@ export async function authoredProject(directory: string, expected?: string) {
   if (expected !== undefined && expected !== baseSha256)
     throw new AuthoringError(
       "SOURCE_STALE",
-      "baseSha256",
+      location,
       "The source changed since the revision was prepared",
       "Read source again and reconcile the changes against the current version.",
     );

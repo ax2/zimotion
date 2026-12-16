@@ -1,59 +1,59 @@
-import { compositeReviewFrames } from "./composite-review.js";
-import { captionCoverage, captionReviewFrames } from "./caption-review.js";
+import {
+  reviewedSnapshot,
+  reviewLayout,
+  reviewPlan,
+  spread,
+  type ReviewSamplingOptions,
+} from "./review-sampling.js";
+import { comparisonSheet } from "./thumbnail.js";
+import { changeImage } from "./pixel-difference.js";
+import { PNG } from "pngjs";
+import { captionCoverage } from "./caption-review.js";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { AuthoringError } from "./diagnostics.js";
 import { assertOutputOutsideProject } from "./files.js";
-import { activeOutput, openProgram } from "./project.js";
-import type { ProgramOptions } from "../../core/src/outputs.js";
+
 import type { ProjectSnapshot } from "./project.js";
 import { previewSnapshot } from "./preview.js";
 import type { BrowserOptions } from "./preview.js";
 
-export function reviewLayout({ project }: ProjectSnapshot) {
-  const { width, height, fps, durationFrames } = project;
-  const selected = activeOutput(project);
-  const shots = project.schemaVersion === 1 ? project.scenes : project.shots;
-  return {
-    ...(selected && { selected }),
-    width,
-    height,
-    fps: { numerator: fps.numerator, denominator: fps.denominator },
-    durationFrames,
-    shots: shots.map(({ id, startFrame, endFrame }) => ({
-      id,
-      startFrame,
-      endFrame,
-    })),
-  };
+export interface ReviewOptions extends ReviewSamplingOptions {
+  readonly revisionSha256?: string;
 }
 
-export function reviewFrames(
-  shots: ReturnType<typeof reviewLayout>["shots"],
-  extraFrames: readonly number[],
-  selected?: ReturnType<typeof activeOutput>,
-) {
-  const defaults =
-    selected?.kind === "image"
-      ? [selected.frame]
-      : shots.flatMap(({ startFrame, endFrame }) => [
-          startFrame,
-          startFrame + Math.floor((endFrame - startFrame) / 2),
-          endFrame - 1,
-        ]);
-  const frames = [...new Set([...defaults, ...extraFrames])].sort(
-    (a, b) => a - b,
-  );
-  if (frames.length > 48)
-    throw new AuthoringError(
-      "REVIEW_LIMIT",
-      "frames",
-      "Review exceeds 48 unique frames",
-      "Reduce additional frames or review a shorter project.",
-    );
+interface FrameImage {
+  readonly image: string;
+  readonly sha256: string;
+}
+async function readFrame(run: string, ref: FrameImage) {
+  const bytes = await readFile(join(run, ref.image));
+  if (createHash("sha256").update(bytes).digest("hex") !== ref.sha256)
+    throw new Error("A preview changed during comparison: " + ref.image);
+  return PNG.sync.read(bytes);
+}
 
-  return frames;
+async function inspectChange(
+  run: string,
+  frame: number,
+  a: FrameImage,
+  b: FrameImage,
+) {
+  if (a.sha256 === b.sha256) return;
+  const { image, metrics } = changeImage(
+    await readFrame(run, a),
+    await readFrame(run, b),
+  );
+  if (!metrics.changedPixels) return;
+  const delta = "delta-" + String(frame).padStart(6, "0") + ".png";
+  const bytes = PNG.sync.write(image);
+  await writeFile(join(run, delta), bytes, { flag: "wx" });
+  return {
+    ...metrics,
+    image: delta,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
 }
 export async function reviewProject(
   directory: string,
@@ -62,10 +62,23 @@ export async function reviewProject(
   shot: string,
   extraFrames: readonly number[] = [],
   browser: BrowserOptions = {},
-  options: ProgramOptions = {},
+  options: ReviewOptions = {},
 ) {
-  const original = openProgram(directory, options);
-  const revised = openProgram(revision, options);
+  const {
+    snapshot: original,
+    baseSha256,
+    inputsSha256,
+  } = await reviewedSnapshot(directory, options, options.baseSha256);
+  const {
+    snapshot: revised,
+    baseSha256: revisionSha256,
+    inputsSha256: revisionInputsSha256,
+  } = await reviewedSnapshot(
+    revision,
+    options,
+    options.revisionSha256,
+    "revisionSha256",
+  );
   const model = reviewLayout(original);
   if (JSON.stringify(model) !== JSON.stringify(reviewLayout(revised)))
     throw new AuthoringError(
@@ -81,17 +94,12 @@ export async function reviewProject(
       "Unknown target shot",
       "Use a shot ID from inspect.",
     );
-  const defaults = captionReviewFrames(
-    reviewFrames(model.shots, extraFrames, model.selected),
-    model.selected?.kind === "image",
-    original.project,
-    revised.project,
-  );
-  const { frames, coverage } = compositeReviewFrames(
-    defaults,
-    model.selected?.kind === "image",
-    original.project,
-    revised.project,
+  const { frames, coverage, sampling } = reviewPlan(
+    model,
+    extraFrames,
+    options,
+    [original.project, revised.project],
+    shot,
   );
   const captions = {
     before: captionCoverage(original.project, frames),
@@ -104,7 +112,7 @@ export async function reviewProject(
   const run = await mkdtemp(join(parent, "review-"));
   try {
     async function capture(snapshot: ProjectSnapshot, source: string) {
-      const images = new Map<number, { image: string; sha256: string }>();
+      const images = new Map<number, FrameImage>();
       const preview = await previewSnapshot(
         snapshot,
         source,
@@ -128,10 +136,13 @@ export async function reviewProject(
       const owner = model.shots.find(
         (item) => frame >= item.startFrame && frame < item.endFrame,
       )!;
+      const delta = await inspectChange(run, frame, a, b);
       samples.push({
         frame,
         shot: owner.id,
-        changed: a.sha256 !== b.sha256,
+        changed: !!delta,
+        encodedChanged: a.sha256 !== b.sha256,
+        delta,
         before: a,
         after: b,
       });
@@ -148,10 +159,45 @@ export async function reviewProject(
       : targetFrames.length
         ? "target_only"
         : "no_visible_change";
+    const changes = samples.flatMap((s) =>
+      s.delta ? [{ frame: s.frame, shot: s.shot, ...s.delta }] : [],
+    );
+    const surprises = spread(unexpectedFrames, 8);
+    const sheetFrames = changes.length
+      ? [...surprises, ...spread(targetFrames, 8 - surprises.length)].sort(
+          (a, b) => a - b,
+        )
+      : spread(frames, 3);
+    const view = comparisonSheet(model.width, model.height, sheetFrames);
+    for (const n of sheetFrames) {
+      const sample = samples.find((s) => s.frame === n)!;
+      const a = await readFrame(run, sample.before);
+      const b = await readFrame(run, sample.after);
+      const mask = sample.delta
+        ? await readFrame(run, sample.delta)
+        : changeImage(a, b).image;
+      view.add(
+        n,
+        a,
+        b,
+        mask,
+        sample.shot !== shot && sample.changed,
+        sample.delta?.bounds,
+      );
+    }
+    const sheet = join(run, "comparison.png");
+    await writeFile(sheet, view.png(), { flag: "wx" });
     const summary = {
       schemaVersion: 1 as const,
       shot,
       verdict,
+      baseSha256,
+      revisionSha256,
+      inputsSha256,
+      revisionInputsSha256,
+      sampling,
+      changes,
+      sheetFrames,
       targetFrames,
       unexpectedFrames,
       frames,
@@ -164,9 +210,19 @@ export async function reviewProject(
     const report = join(run, "review.json");
     await writeFile(
       report,
-      JSON.stringify({ ...summary, ...model, samples }, null, 2) + "\n",
+      JSON.stringify(
+        { ...summary, ...model, samples, sheet: "comparison.png" },
+        null,
+        2,
+      ) + "\n",
     );
-    return { ...summary, report, before: before.page, after: after.page };
+    return {
+      ...summary,
+      report,
+      sheet,
+      before: before.page,
+      after: after.page,
+    };
   } catch (error) {
     await rm(run, { recursive: true, force: true });
     throw error;

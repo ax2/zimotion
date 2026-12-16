@@ -1,6 +1,7 @@
-import { compositeReviewFrames } from "./composite-review.js";
+import { difference } from "./pixel-difference.js";
+export { difference } from "./pixel-difference.js";
 import { outsideClip } from "../../browser/src/composite-text.js";
-import { captionCoverage, captionReviewFrames } from "./caption-review.js";
+import { captionCoverage } from "./caption-review.js";
 import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
@@ -10,11 +11,15 @@ import type {
 } from "../../browser/src/text-bounds.js";
 import { PNG } from "pngjs";
 import { contactSheet } from "./thumbnail.js";
-import { openProgram } from "./project.js";
-import type { ProgramOptions } from "../../core/src/outputs.js";
+
 import { captureFrames, previewSnapshot } from "./preview.js";
 import type { BrowserOptions } from "./preview.js";
-import { reviewFrames, reviewLayout } from "./review.js";
+import {
+  reviewedSnapshot,
+  reviewLayout,
+  reviewPlan,
+  type ReviewSamplingOptions,
+} from "./review-sampling.js";
 
 const thresholds = {
   blackMax: 8,
@@ -74,7 +79,7 @@ interface TextWarning {
   example?: TextBounds;
 }
 
-export interface QualityOptions extends ProgramOptions {
+export interface QualityOptions extends ReviewSamplingOptions {
   readonly verifySeek?: boolean;
 }
 interface SeekWarning {
@@ -88,23 +93,6 @@ interface SeekWarning {
   maxChannelDelta: number;
 }
 
-export function difference(a: Buffer, b: Buffer) {
-  if (a.length !== b.length || a.length % 4)
-    throw new RangeError("Expected equally sized RGBA samples");
-  let changedPixels = 0,
-    maxChannelDelta = 0;
-  for (let i = 0; i < a.length; i += 4) {
-    if (a.readUInt32LE(i) === b.readUInt32LE(i)) continue;
-    changedPixels++;
-    for (let j = 0; j < 4; j++)
-      maxChannelDelta = Math.max(
-        maxChannelDelta,
-        Math.abs(a[i + j]! - b[i + j]!),
-      );
-  }
-  return { changedPixels, maxChannelDelta };
-}
-
 export async function checkVisualQuality(
   directory: string,
   output: string,
@@ -112,17 +100,17 @@ export async function checkVisualQuality(
   browser: BrowserOptions = {},
   options: QualityOptions = {},
 ) {
-  const snapshot = openProgram(directory, options);
-  const model = reviewLayout(snapshot);
-  const defaults = captionReviewFrames(
-    reviewFrames(model.shots, extraFrames, model.selected),
-    model.selected?.kind === "image",
-    snapshot.project,
+  const { snapshot, baseSha256, inputsSha256 } = await reviewedSnapshot(
+    directory,
+    options,
+    options.baseSha256,
   );
-  const { frames, coverage } = compositeReviewFrames(
-    defaults,
-    model.selected?.kind === "image",
-    snapshot.project,
+  const model = reviewLayout(snapshot);
+  const { frames, coverage, sampling } = reviewPlan(
+    model,
+    extraFrames,
+    options,
+    [snapshot.project],
   );
   const captions = captionCoverage(snapshot.project, frames);
   const thumbnails = contactSheet(model.width, model.height, frames);
@@ -272,6 +260,9 @@ export async function checkVisualQuality(
       schemaVersion: 1 as const,
       frames,
       chromium: preview.chromium,
+      baseSha256,
+      inputsSha256,
+      sampling,
       ...(coverage && { composites: coverage[0]! }),
       ...(captions.length > 0 && { captions }),
       warnings,
