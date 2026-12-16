@@ -15,6 +15,7 @@
 | 如何导入素材并让画面响应混音 | [素材与声音](15-MEDIA.md) · [全局时基](../adr/033-audio-timeline.md) |
 | 如何导入、导出和渲染字幕，按词驱动动画 | [字幕及排版](19-CAPTIONS.md) · [时序](../adr/040-caption-tracks.md) · [字形测量](../adr/041-text-layout.md) |
 | 如何控制形体、质感、灯光和动力学 | [视觉编程](16-VISUAL-TOOLS.md) · [运动与后期](../adr/035-visual-primitives.md) · [曲面与灯光](../adr/036-parametric-surfaces.md) |
+| 拉丝和清漆怎么分开调，细边断线和闪点怎么排查 | [材质与细节](28-MATERIALS.md) · [测试](../../tests/material-render.test.mjs) |
 | 如何沿线运动、排字、展开立体带面并保持留白 | [路径和文字](23-PATHS.md) · [弧长](../adr/048-measured-paths.md) · [立体带面](../adr/049-path-typography-ribbons.md) · [主体留位](../adr/050-clearance-layout.md) |
 | 如何让两个独立程序同屏、转场并定位被裁掉的标题 | [图层与转场](24-COMPOSITING.md) · [控制](../adr/051-layer-composition.md) · [隔离](../adr/052-isolated-compositor.md) · [抽帧](../adr/053-composite-coverage.md) |
 | 如何给相邻镜头换转场并保留时间线 | [镜头编辑](25-TRANSITIONS.md) · [时钟与余量](../adr/054-shot-transitions.md) · [离线改稿](../adr/055-transition-edit.md) |

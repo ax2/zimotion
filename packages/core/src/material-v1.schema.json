@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion v1 scalar surface material",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "opaque": {
+      "type": "string",
+      "pattern": "^#(?:[0-9a-fA-F]{3}[fF]?|[0-9a-fA-F]{6}(?:[fF]{2})?)$"
+    }
+  },
+  "properties": {
+    "color": {
+      "$ref": "#/$defs/opaque",
+      "default": "#cccccc"
+    },
+    "endColor": {
+      "$ref": "#/$defs/opaque",
+      "description": "At u=1. Inherits color if omitted."
+    },
+    "metalness": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0
+    },
+    "roughness": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.44
+    },
+    "iridescence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0
+    },
+    "emission": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 128,
+      "default": 0
+    },
+    "anisotropy": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0
+    },
+    "clearcoat": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0
+    },
+    "clearcoatRoughness": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.18
+    },
+    "anisotropyRotation": {
+      "type": "number",
+      "default": 0,
+      "description": "Radians, from +U toward orthogonalized +V. The highlight stretches along this axis."
+    }
+  }
+}

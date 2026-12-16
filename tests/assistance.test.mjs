@@ -60,12 +60,52 @@ test("SDK discovery uses the running version's public declarations, including tr
     ["toString"],
     ["validation"],
     ["stage-shaders"],
+    ["stage-depth"],
     ["svg-path"],
     ["../files"],
     ["__proto__"],
   ])
     assert.throws(() => getSceneSdk(names), /module/);
+  assert.ok(catalog.every((m) => !m.materialSchema));
   const subset = getSceneSdk(["canvas", "stage"]).modules;
+  const schemas = subset.filter((m) => m.materialSchema);
+  assert.deepEqual(
+    schemas.map((m) => m.name),
+    ["stage"],
+  );
+  const schema = JSON.parse(
+    await readFile("packages/core/src/material-v1.schema.json", "utf8"),
+  );
+  assert.deepEqual(schemas[0].materialSchema, schema);
+  assert.deepEqual(
+    schemas[0].stageOptionsSchema,
+    JSON.parse(
+      await readFile("packages/core/src/stage-options-v1.schema.json", "utf8"),
+    ),
+  );
+  assert.deepEqual(
+    schemas[0].stageOptionsSchema.properties.supersample.enum,
+    [1, 2, 3, 4],
+  );
+  assert.ok(schemas[0].declaration.includes("supersample?:"));
+  assert.deepEqual(schemas[0].stageOptionsSchema.properties.depthRange.enum, [
+    "camera",
+    "scene",
+  ]);
+  assert.ok(
+    getSceneSdk(["canvas"]).modules.every(
+      (m) => !m.stageOptionsSchema && !m.materialSchema,
+    ),
+  );
+  for (const key of Object.keys(schema.properties))
+    assert.ok(schemas[0].declaration.includes(key + "?:"));
+  const valid = new RegExp(schema.$defs.opaque.pattern);
+  for (const hex of ["#000", "#f00F", "#1122ee", "#1234DDff"])
+    assert.ok(valid.test(hex));
+  for (const hex of ["red", "#123a", "#123400ef", "#fff "])
+    assert.ok(!valid.test(hex));
+  assert.equal(schema.properties.clearcoatRoughness.default, 0.18);
+  assert.equal(schema.properties.anisotropy.default, 0);
   assert.deepEqual(
     subset
       .filter((m) => m.declaration)
@@ -180,6 +220,12 @@ test("offline CLI, stdio MCP and SDK expose identical scoped context without pai
     files: [...brief.files, "zimotion.json"],
   });
   assert.ok(JSON.stringify(full.request).includes(secret));
+  assert.deepEqual(
+    ctx.request.input.sdk.modules.find((m) => m.name === "stage")
+      .materialSchema,
+    getSceneSdk(["stage"]).modules.find((m) => m.name === "stage")
+      .materialSchema,
+  );
   assert.equal(ctx.request.input.projectSchema, undefined);
   assert.equal(ctx.request.input.motionSchema, undefined);
   assert.deepEqual(

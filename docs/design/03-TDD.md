@@ -212,6 +212,7 @@ Asset Manifest v1 记录 ID、路径、MIME、内容摘要、来源和授权。�
 - SVG：矢量、路径、遮罩。
 - Canvas：自定义图形、粒子。
 - WebGL2 提供原生网格、相机、深度、灯光和投影。材质使用微表面近似与艺术调色。可继续自定义着色器。
+- 由网格切线建立局部反射方向，叠加独立的介质涂层。旧网格保留逐面估算。按需从变换后的包围盒收紧相机范围，独立采样面在线性光下按覆盖率合成。[方向与清漆](../adr/062-layered-materials.md) · [空间采样](../adr/063-spatial-sampling.md) · [深度区间](../adr/064-depth-precision.md)。
 
 [视觉编程 SDK](16-VISUAL-TOOLS.md) 的颜色、运动、几何与像素处理可独立求值。阶段性重用静态几何，每帧以当前物体列表重建缓冲。每个场景独占 Stage。切镜、关闭和异常时，Frame Bridge 按注册的相反顺序执行清理，并释放上下文。渲染器等待清理至多三秒。数值计算和画布适配边界见 [ADR-035](../adr/035-visual-primitives.md)，深度、光照与资源生命周期见 [ADR-036](../adr/036-parametric-surfaces.md)。未来如接入 Three.js，仍由 ZiMotion 提供时间与清理策略。
 

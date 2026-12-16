@@ -44,6 +44,8 @@ pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
 
 用[视觉编程接口](docs/design/16-VISUAL-TOOLS.md)自定义颜色、镜头、弹簧、粒子、缠绕路径、曲面、金属质感、反射板、投影和辉光。TS 和 HTML 共用同一套模块。几何函数、摄影机和光照可独立替换。运行 `node examples/program/surfaces.mjs output/check-geometry --render` 验证独立程序改稿、文档代码、不同画幅、静帧和成片一致性。
 
+在普通曲面上[调整拉丝金属与清漆](docs/design/28-MATERIALS.md)。方向随表面旋转。近景出现交错斑点时试 `depthRange: "scene"`，细亮边缩小后断开时试 `supersample: 2`。通过 `sdk --module stage` 获取当前声明和参数范围。
+
 通过 `asset` 把已获许可的图片、字体、JSON 或录音导入新工程，自动生成内容摘要。已声明的 v2 声轨支持跨镜头混音。逐帧读取 `audio.rms`、`audio.peak` 和 `audio.cues` 即可用实际声音驱动画面。用 `mix` 导出局部或完整的 WAV，`render` 和 `produce --render` 自动检查声画输出。无声旧项目继续只输出视频流。[完整步骤和无素材试音](docs/design/15-MEDIA.md)
 
 ### 从已有视频中挑选素材

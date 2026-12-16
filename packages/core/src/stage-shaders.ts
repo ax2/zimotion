@@ -29,6 +29,8 @@ export const surfaceVertex =
   `
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec2 aUV;
+layout(location=3) in vec4 aTangent;
+out vec4 localAxis;
 uniform mat3 cameraAxes;
 uniform vec3 eye;
 uniform vec4 projection;
@@ -41,23 +43,34 @@ void main(){
   point=worldPoint();
   normal=normalize(rotation*(aNormal/size3));
   uv=aUV;
+  localAxis=vec4(rotation*(aTangent.xyz*size3),aTangent.w);
   vec3 view=(point-eye)*cameraAxes;
   gl_Position=vec4(view.xy*projection.xy,view.z*projection.z+projection.w,view.z);
   projectedShadow=0.5+0.5*lightSpace(point);
 }
 `;
 
-export const surfaceFragment = `#version 300 es
+const displayEncoding = `
+vec3 encode(vec3 v){
+  return mix(12.92*v,1.055*pow(v,vec3(1./2.4))-0.055,greaterThan(v,vec3(0.0031308)));
+}
+`;
+
+export const surfaceFragment =
+  `#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 point;
 in vec3 normal;
 in vec2 uv;
+in vec4 localAxis;
+uniform bool smoothAxes;
 in vec3 projectedShadow;
 uniform vec3 eye;
 uniform vec3 startColor;
 uniform vec3 endColor;
 uniform vec4 properties; // metalness, perceptual roughness, iridescence, emission
+uniform vec4 finish; // anisotropy, axis angle, clearcoat, coat roughness
 uniform vec3 sky;
 uniform vec3 ground;
 uniform float exposure;
@@ -95,8 +108,65 @@ vec3 fresnel(vec3 f0,float h){
   return f0+(1.-f0)*x*x*x*x*x;
 }
 
-vec3 encode(vec3 v){
-  return mix(12.92*v,1.055*pow(v,vec3(1./2.4))-0.055,greaterThan(v,vec3(0.0031308)));
+` +
+  displayEncoding +
+  `
+
+// Recover the UV frame in world space, after nonuniform scale. Keep the
+// sign of V on mirrored or back-facing charts. Degenerate UVs have no axis.
+vec3 highlightAxis(vec3 n){
+  vec3 t=localAxis.xyz;
+  vec3 b=vec3(0.);
+  float orientation=sign(localAxis.w);
+  if(!smoothAxes){
+    vec3 dx=dFdx(point),dy=dFdy(point);
+    vec2 sx=dFdx(uv),sy=dFdy(uv);
+    float det=sx.x*sy.y-sx.y*sy.x;
+    if(det*det<=1.e-12*dot(sx,sx)*dot(sy,sy))return vec3(0.);
+    t=(dx*sy.y-dy*sx.y)*sign(det);
+    b=(dy*sx.x-dx*sy.x)*sign(det);
+  }
+  t-=n*dot(n,t);
+  float len2=dot(t,t);
+  if(len2<=1.e-28)return vec3(0.);
+  t*=inversesqrt(len2);
+  vec3 ortho=cross(n,t);
+  if(!smoothAxes)orientation=sign(dot(ortho,b));
+  if(orientation==0.)return vec3(0.);
+  return t*cos(finish.y)+ortho*(orientation*sin(finish.y));
+}
+
+// D times height-correlated visibility. The ordinary and top coat lobes
+// both use circular microfacets. Angular light spread widens the lobe.
+float circularGGX(float nv,float nl,float nh,float alpha,float spread){
+  float a2=max(0.00008,alpha*alpha+spread*spread);
+  float den=1.+nh*nh*(a2-1.);
+  float d=a2/(pi*den*den);
+  float lambdaV=nl*sqrt(nv*nv*(1.-a2)+a2);
+  float lambdaL=nv*sqrt(nl*nl*(1.-a2)+a2);
+  float smith=0.5/max(0.000001,lambdaV+lambdaL);
+  return smith*d;
+}
+
+float brushedGGX(vec3 n,vec3 t,vec3 v,vec3 l,vec3 h,
+                 float nv,float nl,float nh,vec2 alpha,float spread){
+  vec3 b=cross(n,t);
+  vec2 widths=sqrt(max(vec2(0.00008),alpha*alpha+spread*spread));
+  vec2 slope=vec2(dot(h,t),dot(h,b))/widths;
+  float den=dot(slope,slope)+nh*nh;
+  float d=1./(pi*widths.x*widths.y*den*den);
+  vec2 vt=vec2(dot(v,t),dot(v,b))*widths;
+  vec2 lt=vec2(dot(l,t),dot(l,b))*widths;
+  float lambdaV=nl*sqrt(nv*nv+dot(vt,vt));
+  float lambdaL=nv*sqrt(nl*nl+dot(lt,lt));
+  return d*0.5/max(0.000001,lambdaV+lambdaL);
+}
+
+float cardFilter(vec2 at,vec2 extent,vec2 footprint,vec2 blur){
+  vec2 aa=footprint+blur;
+  vec2 cover=1.-smoothstep(extent-aa,extent+aa,abs(at));
+  vec2 gain=extent/(extent+blur);
+  return cover.x*cover.y*gain.x*gain.y;
 }
 
 void main(){
@@ -107,6 +177,13 @@ void main(){
   vec3 base=mix(startColor,endColor,clamp(uv.x,0.,1.));
   float metal=properties.x;
   float rough=properties.y;
+  vec3 t=vec3(0.);
+  if(finish.x>0.)t=highlightAxis(normalize(normal));
+  bool brushed=dot(t,t)>0.5;
+  float alpha=rough*rough;
+  float along=brushed?mix(alpha,1.,finish.x*finish.x):alpha;
+  float coat=finish.z*fresnel(vec3(0.04),nv).x;
+  float coatAlpha=finish.w*finish.w;
   vec3 f0=mix(vec3(0.04),base,metal);
   // Art-directed grazing tint, deliberately independent from the base hue.
   float phase=12.*(1.-nv)+1.6*cos(uv.y*2.*pi);
@@ -119,6 +196,8 @@ void main(){
   vec3 edge=fresnel(f0,nv);
   vec3 radiance=base*properties.w+ambient*diffuse*(1.-edge)+env*edge*(1.-0.55*rough);
 
+  if(coat>0.)radiance=mix(radiance,env*(1.-0.55*finish.w),coat);
+
   // Analytic rectangular softbox reflections. Project the reflected ray
   // onto each card's plane, fading smaller highlights on rough surfaces.
   for(int i=0;i<4;i++){
@@ -126,11 +205,19 @@ void main(){
     float facing=dot(reflected,cardDirection[i]);
     vec2 extent=vec2(cardRight[i].w,cardUp[i].w);
     vec2 at=vec2(dot(reflected,cardRight[i].xyz),dot(reflected,cardUp[i].xyz))/max(facing,0.001);
-    float blur=0.75*rough*rough;
-    vec2 aa=clamp(0.5*fwidth(at),vec2(0.0005),vec2(0.1))+blur;
-    vec2 cover=1.-smoothstep(extent-aa,extent+aa,abs(at));
-    vec2 gain=extent/(extent+blur);
-    if(facing>0.)radiance+=edge*cardPower[i]*(cover.x*cover.y*gain.x*gain.y);
+    vec2 footprint=clamp(0.5*fwidth(at),vec2(0.0005),vec2(0.1));
+    vec2 blur=vec2(0.75*alpha);
+    if(brushed){
+      // Project a small normal tilt onto the card. Approximate the
+      // resulting ellipse by its extents along the card's two axes.
+      vec3 tilt=dot(v,t)*n+nv*t;
+      vec2 axis=vec2(dot(tilt,cardRight[i].xyz),dot(tilt,cardUp[i].xyz))-at*dot(tilt,cardDirection[i]);
+      vec2 fraction=axis*axis/max(dot(axis,axis),1.e-12);
+      blur=0.75*sqrt(mix(vec2(alpha*alpha),vec2(along*along),fraction));
+    }
+    vec3 amount=edge*cardFilter(at,extent,footprint,blur);
+    if(coat>0.)amount=mix(amount,vec3(cardFilter(at,extent,footprint,vec2(0.75*coatAlpha))),coat);
+    if(facing>0.)radiance+=amount*cardPower[i];
   }
 
   for(int i=0;i<4;i++){
@@ -141,19 +228,48 @@ void main(){
     vec3 h=normalize(v+l);
     float nh=max(0.,dot(n,h));
     float spread=directions[i].w;
-    float alpha=rough*rough;
-    float a2=max(0.00008,alpha*alpha+spread*spread);
-    float den=1.+nh*nh*(a2-1.);
-    float d=a2/(pi*den*den);
-    float lambdaV=nl*sqrt(nv*nv*(1.-a2)+a2);
-    float lambdaL=nv*sqrt(nl*nl*(1.-a2)+a2);
-    float smith=0.5/max(0.000001,lambdaV+lambdaL);
+    float specular=brushed
+      ?brushedGGX(n,t,v,l,h,nv,nl,nh,vec2(along,alpha),spread)
+      :circularGGX(nv,nl,nh,alpha,spread);
     vec3 f=fresnel(f0,dot(v,h));
     float lit=i==0?visibility(nl):1.;
-    vec3 brdf=diffuse*(1.-f)/pi+f*(smith*d);
+    vec3 brdf=diffuse*(1.-f)/pi+f*specular;
+    if(coat>0.)brdf=mix(brdf,vec3(circularGGX(nv,nl,nh,coatAlpha,spread)),coat);
     radiance+=brdf*power[i]*nl*lit;
   }
   vec3 display=1.-exp(-exposure*max(vec3(0.),radiance));
   outColor=vec4(encode(display),1.);
+}
+`;
+
+// Resolve an exact N by N grid. Intermediate pixels are opaque sRGB or
+// transparent black. Average display light, then premultiply for the canvas.
+export const resolveVertex = `#version 300 es
+void main(){
+  vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+  gl_Position=vec4(p,0.,1.);
+}
+`;
+export const resolveFragment =
+  `#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D sourceMap;
+uniform int side;
+out vec4 outColor;
+` +
+  displayEncoding +
+  `
+void main(){
+  ivec2 origin=ivec2(gl_FragCoord.xy)*side;
+  vec3 light=vec3(0.);
+  float cover=0.;
+  for(int y=0;y<side;y++)for(int x=0;x<side;x++){
+    vec4 s=texelFetch(sourceMap,origin+ivec2(x,y),0);
+    light+=mix(s.rgb/12.92,pow((s.rgb+0.055)/1.055,vec3(2.4)),greaterThan(s.rgb,vec3(0.04045)))*s.a;
+    cover+=s.a;
+  }
+  float alpha=cover/float(side*side);
+  outColor=vec4(encode(light/max(cover,1.))*alpha,alpha);
 }
 `;

@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import stageOptions from "../../core/src/stage-options-v1.schema.json" with { type: "json" };
+import scalarMaterial from "../../core/src/material-v1.schema.json" with { type: "json" };
 import { AuthoringError } from "./diagnostics.js";
 
 // One allowlist for the in-browser loader, the TypeScript compiler and the
@@ -25,8 +27,12 @@ const catalog = new Map<string, string | null>([
     "geometry",
     "Parametric surfaces, measured ribbons, swept paths and sphere meshes",
   ],
-  ["stage", "WebGL2 materials, camera, lighting, reflection cards and shadows"],
+  [
+    "stage",
+    "WebGL2 surfaces, brushed metals, clearcoat, supersampling, camera, lighting, reflection cards and shadows",
+  ],
   ["stage-shaders", null],
+  ["stage-depth", null],
   ["light", "Linear-light glow, exposure, grain, saturation and vignetting"],
   ["assets", "Portable asset identifiers, manifest and URL validation"],
   ["media", "Declared image and font loading, image placement"],
@@ -92,6 +98,11 @@ export function getSceneSdk(modules?: readonly string[]) {
     schemaVersion: 1 as const,
     modules: publicModules.map((item) => ({
       ...item,
+      ...(item.name === "stage" &&
+        declarations.has(item.name) && {
+          materialSchema: structuredClone(scalarMaterial),
+          stageOptionsSchema: structuredClone(stageOptions),
+        }),
       ...(declarations.has(item.name) && {
         declaration: declarations.get(item.name)!,
       }),

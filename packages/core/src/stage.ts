@@ -3,10 +3,13 @@ import { linearRgb } from "./color.js";
 import { cameraBasis, type CameraOptions } from "./dynamics.js";
 import type { Geometry } from "./geometry.js";
 import { cross, finite3, unit, type Vector3 } from "./math3.js";
+import { meshBounds, sceneDepth } from "./stage-depth.js";
 import { onDispose } from "./scene.js";
 import {
   surfaceVertex,
   surfaceFragment,
+  resolveVertex,
+  resolveFragment,
   depthVertex,
   depthFragment,
 } from "./stage-shaders.js";
@@ -19,6 +22,14 @@ export interface Material {
   readonly roughness?: number;
   readonly iridescence?: number;
   readonly emission?: number;
+  /** 0–1. Stretch specular highlights in the rotated U direction. */
+  readonly anisotropy?: number;
+  /** Radians from increasing U toward orthogonalized V. Across the machining lines. */
+  readonly anisotropyRotation?: number;
+  /** 0–1. Neutral dielectric layer on top of the base material. */
+  readonly clearcoat?: number;
+  /** Independent perceptual roughness of the coat, 0–1. Default 0.18. */
+  readonly clearcoatRoughness?: number;
 }
 export interface SurfaceObject {
   readonly geometry: Geometry;
@@ -70,6 +81,12 @@ export interface StageOptions {
   readonly width: number;
   readonly height: number;
   readonly shadowSize?: number;
+  /** Tighten the camera's depth interval to the visible meshes each frame.
+   * "camera" (default) uses the camera's original clipping planes. */
+  readonly depthRange?: "camera" | "scene";
+  /** Fixed grid density per axis. 1 keeps the standard framebuffer.
+   * For 2–4, width × height × supersample² must fit 16,777,216 pixels. */
+  readonly supersample?: 1 | 2 | 3 | 4;
 }
 export interface Stage {
   render(frame: WorldFrame): HTMLCanvasElement;
@@ -172,7 +189,13 @@ function prepare(item: SurfaceObject) {
     roughness = 0.44,
     iridescence = 0,
     emission = 0,
+    anisotropy = 0,
+    anisotropyRotation = 0,
+    clearcoat = 0,
+    clearcoatRoughness = 0.18,
   } = item.material ?? {};
+  if (!Number.isFinite(anisotropyRotation))
+    throw new RangeError("Use a finite anisotropyRotation in radians");
   return {
     position: finite3(position),
     rotation: rotation(finite3(angles)),
@@ -186,6 +209,12 @@ function prepare(item: SurfaceObject) {
       range(roughness, 0, 1, "roughness"),
       range(iridescence, 0, 1, "iridescence"),
       range(emission, 0, 128, "emission"),
+    ] as const,
+    finish: [
+      range(anisotropy, 0, 1, "anisotropy"),
+      anisotropyRotation % (2 * Math.PI),
+      range(clearcoat, 0, 1, "clearcoat"),
+      range(clearcoatRoughness, 0, 1, "clearcoatRoughness"),
     ] as const,
   };
 }
@@ -250,6 +279,23 @@ function validate(geometry: Geometry) {
     throw new TypeError(
       "Expected indexed triangles with position, normal and UV",
     );
+  const axes = geometry.tangents;
+  if (axes !== undefined) {
+    if (!(axes instanceof Float32Array) || axes.length !== count * 4)
+      throw new TypeError("Expected four tangent components per vertex");
+    for (let i = 0; i < axes.length; i += 4) {
+      const x = axes[i]!,
+        y = axes[i + 1]!,
+        z = axes[i + 2]!,
+        sign = axes[i + 3]!;
+      const lengthSquared = x * x + y * y + z * z;
+      if (sign === 0 && lengthSquared === 0) continue;
+      if (Math.abs(sign) !== 1 || !(Math.abs(lengthSquared - 1) < 0.001))
+        throw new RangeError(
+          "Expected a unit tangent and handedness of 1 or -1, or four zeros",
+        );
+    }
+  }
   for (let k = 0; k < indices.length; k++)
     if (indices[k]! >= count)
       throw new RangeError("Geometry index outside the vertex buffer");
@@ -263,14 +309,99 @@ function validate(geometry: Geometry) {
 }
 
 interface Upload {
+  bounds?: ReturnType<typeof meshBounds>;
+  tangentOffset?: number;
   vertexOffset: number;
   indexOffset: number;
   count: number;
 }
 
+function sampleTarget(
+  gl: WebGL2RenderingContext,
+  side: number,
+  release: Array<() => void>,
+) {
+  const width = gl.drawingBufferWidth * side,
+    height = gl.drawingBufferHeight * side;
+  const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+  const limit = Math.min(
+    Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)),
+    Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)),
+  );
+  if (
+    width > Math.min(viewport[0]!, limit) ||
+    height > Math.min(viewport[1]!, limit)
+  )
+    throw new RangeError(
+      "Supersampled stage exceeds WebGL limits. Reduce supersample or dimensions.",
+    );
+  const pass = program(gl, resolveVertex, resolveFragment);
+  release.push(pass.dispose);
+  const image = gl.createTexture(),
+    depth = gl.createRenderbuffer(),
+    buffer = gl.createFramebuffer();
+  release.push(() => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(buffer);
+    gl.deleteRenderbuffer(depth);
+    gl.deleteTexture(image);
+  });
+  if (!image || !depth || !buffer)
+    throw new Error("Unable to allocate supersample target");
+  gl.bindTexture(gl.TEXTURE_2D, image);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.COLOR_ATTACHMENT0,
+    gl.TEXTURE_2D,
+    image,
+    0,
+  );
+  gl.framebufferRenderbuffer(
+    gl.FRAMEBUFFER,
+    gl.DEPTH_ATTACHMENT,
+    gl.RENDERBUFFER,
+    depth,
+  );
+  const complete =
+    gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (!complete || gl.getError() !== gl.NO_ERROR)
+    throw new Error(
+      "Incomplete supersample target. Reduce supersample or dimensions.",
+    );
+  return {
+    buffer,
+    resolve() {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      gl.disable(gl.DEPTH_TEST);
+      gl.bindTexture(gl.TEXTURE_2D, image);
+      try {
+        pass.bind();
+        gl.uniform1i(pass.uniform("sourceMap"), 0);
+        gl.uniform1i(pass.uniform("side"), side);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      } finally {
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.enable(gl.DEPTH_TEST);
+      }
+    },
+  };
+}
+
 function initialize(
   gl: WebGL2RenderingContext,
   shadowSize: number,
+  side: number,
+  fitDepth: boolean,
   release: Array<() => void>,
 ) {
   const lit = program(gl, surfaceVertex, surfaceFragment);
@@ -334,11 +465,15 @@ function initialize(
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.DITHER);
   gl.clearColor(0, 0, 0, 0);
+  const target = side > 1 ? sampleTarget(gl, side, release) : undefined;
 
   function upload(objects: readonly SurfaceObject[]) {
     // Reuse just two buffers. Identical meshes referenced by multiple
     // objects are uploaded once per frame, then drawn under each transform.
     const offsets = new Map<Geometry, Upload>();
+    const directed = new Set<Geometry>();
+    for (const { material, geometry } of objects)
+      if (material?.anisotropy && geometry.tangents) directed.add(geometry);
     let vertexBytes = 0,
       indexBytes = 0;
     const draws = objects.map((object) => {
@@ -347,20 +482,30 @@ function initialize(
       if (!location) {
         validate(geometry);
         location = {
+          ...(fitDepth && { bounds: meshBounds(geometry.vertices) }),
           vertexOffset: vertexBytes,
           indexOffset: indexBytes,
           count: geometry.indices.length,
         };
         offsets.set(geometry, location);
         vertexBytes += geometry.vertices.byteLength;
+        if (geometry.tangents && directed.has(geometry)) {
+          location.tangentOffset = vertexBytes;
+          vertexBytes += geometry.tangents.byteLength;
+        }
         indexBytes += geometry.indices.byteLength;
       }
       return { ...prepare(object), ...location };
     });
     gl.bufferData(gl.ARRAY_BUFFER, vertexBytes, gl.STREAM_DRAW);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indexBytes, gl.STREAM_DRAW);
-    for (const [geometry, { vertexOffset, indexOffset }] of offsets) {
+    for (const [
+      geometry,
+      { vertexOffset, indexOffset, tangentOffset },
+    ] of offsets) {
       gl.bufferSubData(gl.ARRAY_BUFFER, vertexOffset, geometry.vertices);
+      if (tangentOffset !== undefined)
+        gl.bufferSubData(gl.ARRAY_BUFFER, tangentOffset, geometry.tangents!);
       gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, indexOffset, geometry.indices);
     }
     return draws;
@@ -400,12 +545,12 @@ function initialize(
       },
     );
     const key = lamps[0]?.toward ?? [0, 0, 1];
-    const side = unit(
+    const lightRight = unit(
       cross(key, Math.abs(key[1]) > 0.96 ? [1, 0, 0] : [0, 1, 0]),
     );
     const axes = new Float32Array([
-      ...side,
-      ...cross(side, key),
+      ...lightRight,
+      ...cross(lightRight, key),
       -key[0],
       -key[1],
       -key[2],
@@ -426,6 +571,7 @@ function initialize(
       gl.uniform3f(u("shadowOrigin"), ...center);
       gl.uniformMatrix3fv(u("shadowAxes"), false, axes);
       gl.uniform1f(u("shadowRadius"), radius);
+      gl.disableVertexAttribArray(3);
       for (const item of draws) {
         if (pass === depth && !item.castShadow) continue;
         gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, item.vertexOffset);
@@ -449,9 +595,25 @@ function initialize(
         gl.uniform3f(u("size3"), ...item.size);
         gl.uniform3f(u("offset"), ...item.position);
         if (pass === lit) {
+          if (item.tangentOffset !== undefined) {
+            gl.enableVertexAttribArray(3);
+            gl.vertexAttribPointer(
+              3,
+              4,
+              gl.FLOAT,
+              false,
+              16,
+              item.tangentOffset,
+            );
+          } else gl.disableVertexAttribArray(3);
+          gl.uniform1i(
+            u("smoothAxes"),
+            item.tangentOffset === undefined ? 0 : 1,
+          );
           gl.uniform3f(u("startColor"), ...item.start);
           gl.uniform3f(u("endColor"), ...item.end);
           gl.uniform4f(u("properties"), ...item.properties);
+          gl.uniform4f(u("finish"), ...item.finish);
           gl.uniform1i(u("shadows"), cast && item.receiveShadow ? 1 : 0);
         }
         gl.drawElements(
@@ -479,7 +641,8 @@ function initialize(
       }
     }
     gl.bindTexture(gl.TEXTURE_2D, map);
-    gl.viewport(0, 0, width, height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target?.buffer ?? null);
+    gl.viewport(0, 0, width * side, height * side);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     lit.bind();
     const u = lit.uniform;
@@ -506,7 +669,8 @@ function initialize(
       false,
       new Float32Array([...view.right, ...view.vertical, ...view.forward]),
     );
-    const { near, far, focus } = view;
+    const { focus } = view;
+    const { near, far } = fitDepth ? sceneDepth(view, draws) : view;
     gl.uniform4f(
       u("projection"),
       (2 * focus) / width,
@@ -515,6 +679,14 @@ function initialize(
       -2 * near * (far / (far - near)),
     );
     draw(lit);
+    if (target) {
+      gl.bindVertexArray(null);
+      try {
+        target.resolve();
+      } finally {
+        gl.bindVertexArray(vao);
+      }
+    }
     const code = gl.getError();
     if (code !== gl.NO_ERROR || gl.isContextLost())
       throw new Error("Stage WebGL draw failed: " + code);
@@ -525,10 +697,20 @@ export function createStage({
   width,
   height,
   shadowSize = 1024,
+  supersample = 1,
+  depthRange = "camera",
 }: StageOptions): Stage {
   assertFrameCount(width, "width", 1);
   assertFrameCount(height, "height", 1);
   assertFrameCount(shadowSize, "shadowSize", 32);
+  if (depthRange !== "camera" && depthRange !== "scene")
+    throw new RangeError("Expected camera or scene for depthRange");
+  assertFrameCount(supersample, "supersample", 1);
+  if (supersample > 4) throw new RangeError("Use supersample from 1 through 4");
+  if (supersample > 1 && width * height * supersample ** 2 > 16_777_216)
+    throw new RangeError(
+      "Supersampled stage exceeds 16,777,216 pixels. Reduce supersample or dimensions.",
+    );
   if (shadowSize > 4096) throw new RangeError("Use shadowSize up to 4096");
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -536,7 +718,7 @@ export function createStage({
   const gl = canvas.getContext("webgl2", {
     alpha: true,
     depth: true,
-    antialias: true,
+    antialias: supersample === 1,
     premultipliedAlpha: true,
     preserveDrawingBuffer: true,
   });
@@ -556,7 +738,13 @@ export function createStage({
   try {
     if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height)
       throw new RangeError("Stage exceeds WebGL drawing buffer size");
-    const draw = initialize(gl, shadowSize, release);
+    const draw = initialize(
+      gl,
+      shadowSize,
+      supersample,
+      depthRange === "scene",
+      release,
+    );
     if (typeof window.zimotion?.onDispose === "function")
       release.push(onDispose(dispose));
     return {

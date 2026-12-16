@@ -73,3 +73,7 @@ Remotion 现有[编程 Agent 入门](https://www.remotion.dev/docs/agents/)、[A
 [FFmpeg 滤镜文档](https://ffmpeg.org/ffmpeg-filters.html)的 freezedetect 与 silencedetect 支持以时长和噪声阈值标记疑似停帧与静音。对于可复现的编程工程，先在编码前验证完全静止与数字零，结合切镜与实际采样点解释。保留每个镜头的变化峰值，交给创作者复看。压缩素材中的近似停顿和环境底噪是另一类问题，仍需结合成片检查。
 
 [Frame.io 的逐帧与定位意见](https://help.frame.io/en/articles/9105251-commenting-on-your-media)使审片者可以在媒体上说明具体问题。对于代码生成的画面，还要保留当时的数据与源码对应关系。ZiMotion 的[本地审片](27-REVIEW-DESK.md)把这条意见和报告配对，按版本与输入核对后再交给代码作者。使用[滑块](https://www.w3.org/WAI/ARIA/apg/patterns/slider/)与[页签](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/)的键盘惯例，按原图整数坐标记录位置。在线多人协作、账户和审核授权不在此版本范围内。
+
+## 表面细节与拍摄方法
+
+[FRAME 的制作访谈](https://motionographer.com/news/the-art-of-time-frames-itinerary-into-3d-luxury-watch-design/)把触感与运动纳入创意方向。[broncolor 的微距布光](https://broncolor.swiss/news/how-to-photographing-a-watch)用不同位置的渐变反射表达局部曲率。[onformative 的 Collide](https://onformative.com/work/collide/)把动态数据和声音一起编排。ZiMotion 的验收据此分两步。先固定几何与灯位，仅切换材质检查高光。再按同一时间线做运动与声音，对照远景、微距、停留和方图重排。公开案例作为方法参考，工程自绘，不引用这些作品的资产。

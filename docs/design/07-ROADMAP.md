@@ -70,6 +70,7 @@ Engine First；先验证再扩展；双创作接口；内置 AI 与外部 Agent 
 - Shader。
 - Camera Motion。
 - 原生参数曲面、扫掠、材质与可编程布光。第三方适配需以模型和动画导入需求为依据。
+- [定向反射与画面细节](28-MATERIALS.md)。先用单灯、反射板和深度夹具检验材质行为，再用无预设的新程序验证静帧、运动和构图。
 - 3D Model Loader。
 - 字体与中文排版。
 - Audio Timeline/Mixer。

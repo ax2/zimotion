@@ -13,6 +13,9 @@ import {
 export interface Geometry {
   /** Interleaved xyz, normal xyz and uv, eight floats per vertex. */
   readonly vertices: Float32Array;
+  /** Optional smooth +U (unit xyz) and handedness (±1), or four zeros at
+   * a singularity. Omit or recompute when changing position, normals or UVs. */
+  readonly tangents?: Float32Array;
   readonly indices: Uint32Array;
 }
 export interface SurfaceOptions {
@@ -42,6 +45,7 @@ export function surface({
   checkGrid(nu, nv, wrapU, wrapV);
   const stride = nv + 1;
   const vertices = new Float32Array((nu + 1) * stride * 8);
+  const tangents = new Float32Array((nu + 1) * stride * 4);
   const indices = new Uint32Array(nu * nv * 6);
   const at = (i: number, j: number) => (i * stride + j) * 8;
   function vertex(i: number, j: number): Vector3 {
@@ -82,9 +86,12 @@ export function surface({
       const x = wrapU && i === nu ? 0 : i,
         y = wrapV && j === nv ? 0 : j;
       const offset = at(i, j) + 3;
+      const k = at(i, j) / 2;
       if (x !== i || y !== j) {
         const src = at(x, y) + 3;
         vertices.set(vertices.subarray(src, src + 3), offset);
+        const start = at(x, y) / 2;
+        tangents.set(tangents.subarray(start, start + 4), k);
         if (!vertices[src] && !vertices[src + 1] && !vertices[src + 2])
           seams.push([offset, src]);
         continue;
@@ -103,13 +110,24 @@ export function surface({
         missing.push(offset);
         continue;
       }
-      vertices.set(
-        unit(
-          normal ? finite3(normal(i / nu, j / nv)) : area,
-          "Invalid surface normal",
-        ),
-        offset,
+      const n = unit(
+        normal ? finite3(normal(i / nu, j / nv)) : area,
+        "Invalid surface normal",
       );
+      vertices.set(n, offset);
+      // Smooth directions across triangles without averaging through a UV seam.
+      // A collapsed row with a borrowed normal has no unique tangent.
+      const sign = Math.sign(dot(area, n));
+      if (sign) {
+        const t = along(dx, n, -dot(dx, n));
+        const size = Math.hypot(...t);
+        if (size > 0) {
+          tangents[k] = t[0] / size;
+          tangents[k + 1] = t[1] / size;
+          tangents[k + 2] = t[2] / size;
+          tangents[k + 3] = sign;
+        }
+      }
     }
   if (!valid)
     throw new RangeError(
@@ -137,7 +155,7 @@ export function surface({
   // copying it to the UV seam. Never choose a different neighbor on side one.
   for (const [offset, src] of seams)
     vertices.set(vertices.subarray(src, src + 3), offset);
-  return { vertices, indices };
+  return { vertices, indices, tangents };
 }
 
 export interface SweepOptions {

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion v1 StageOptions",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["width", "height"],
+  "properties": {
+    "width": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "shadowSize": {
+      "type": "integer",
+      "minimum": 32,
+      "maximum": 4096,
+      "default": 1024
+    },
+    "supersample": {
+      "type": "integer",
+      "enum": [1, 2, 3, 4],
+      "default": 1,
+      "description": "Samples per axis. Above 1, width × height × supersample² may not exceed 16,777,216. Actual WebGL limits apply."
+    },
+    "depthRange": {
+      "type": "string",
+      "enum": ["camera", "scene"],
+      "default": "camera",
+      "description": "In scene mode, reduce the depth interval to transformed mesh bounds, within the camera clipping planes."
+    }
+  }
+}

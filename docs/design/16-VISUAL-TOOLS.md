@@ -86,6 +86,7 @@ export default defineCanvas((ctx, frame) => {
 - `sphere(radius, segments)` 采用解析法线。也可以直接提供 `Geometry`，顶点为交错的 Float32 位置、法线、UV 共 8 个分量，三角索引为 Uint32。非有限数据、全零法线、越界索引会报错。
 - 世界为右手坐标，Y 朝上。相机从 `eye` 看向 `target`，默认瞄准原点，`fov` 是垂直视角度数。按短边保留构图时将半视角正切乘以 `height/short`。物体先沿局部轴缩放，依次绕 X、Y、Z 旋转，再平移。比例必须为正。
 - 材质的 `color` 和 `endColor` 为不透明颜色，沿 U 方向变化。在闭合处要检查首尾色差。`metalness`、`roughness`、`iridescence` 范围 0–1。`emission` 取 0–128，可提亮自身，无法照亮邻物。掠射彩色效果为可控近似。
+- [定向反射、清漆和采样](28-MATERIALS.md)提供可执行片段。保持 UV 连续以便控制方向。创建 Stage 时可选 `depthRange: "scene"` 和 `supersample: 2`。改写几何时同时更新对应的四分量 `tangents`，或省略以在绘制时按面估算。
 - `lights` 为最多四盏方向光，方向从表面指向光源，可调整 `color`、`intensity` 和 `spread`。省略会使用默认布光，空数组关闭直接光。`sky` 和 `ground` 决定环境光，画布的空白处仍透明。若需纯黑无光，同时将环境光改为黑色。
 - `reflectors` 为最多四块不可见的矩形反射板。用 `direction` 指定中心方向，`size` 给出单位距离处的半宽和半高。`rotation` 为弧度。可以做长条、短点和侧面的边缘高光，粗糙表面反射更宽更弱。反射板只控制镜面高光。
 - `shadow` 默认关闭。启用后第一盏灯产生投影。让 `center` 和 `radius` 包住投影物与接收面。过大将降低阴影精度。`softness` 从 0 至 2，以阴影贴图纹素计。`shadowSize` 在创建时传入，取 32–4096，默认 1024。每个物体可分别关闭 `castShadow` 或 `receiveShadow`。

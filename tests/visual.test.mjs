@@ -393,3 +393,45 @@ test("transported sweep sections rotate, stay orthogonal and close both UV seams
   );
   assert.throws(() => sweep({ path: line, aspect: 0 }), /positive/);
 });
+
+test("parametric tangents respect the normal, mirrored V, poles and exact wrap seams", () => {
+  const plane = (sign) =>
+    surface({
+      point: (u, v) => [u, v * sign, u * 0.25],
+      normal: () => [-0.25, 0, 1],
+      uSegments: 3,
+      vSegments: 2,
+    });
+  for (const sign of [-1, 1]) {
+    const { vertices, tangents } = plane(sign);
+    assert.equal(tangents.length, vertices.length / 2);
+    for (let i = 0; i < tangents.length; i += 4) {
+      const [x, y, z, w] = tangents.slice(i, i + 4);
+      assert.equal(w, sign);
+      assert.ok(Math.abs(Math.hypot(x, y, z) - 1) < 1e-6);
+      assert.ok(Math.abs(z - x * 0.25) < 1e-6);
+      assert.ok(x > 0);
+    }
+  }
+  const closed = surface({
+    point: (u, v) => [
+      v * Math.cos(2 * Math.PI * u),
+      v * Math.sin(2 * Math.PI * u),
+      0,
+    ],
+    normal: () => [0, 0, 1],
+    wrapU: true,
+    uSegments: 16,
+    vSegments: 8,
+  });
+  const row = 4 * 9;
+  assert.deepEqual(closed.tangents.slice(0, row), closed.tangents.slice(-row));
+  assert.deepEqual([...closed.tangents.slice(0, 4)], [0, 0, 0, 0]);
+  assert.equal(closed.tangents[7], -1);
+  const ball = sphere(2, 16);
+  for (let k = 0; k < ball.tangents.length; k += 4) {
+    const t = ball.tangents.subarray(k, k + 3);
+    const n = ball.vertices.subarray(k * 2 + 3, k * 2 + 6);
+    assert.ok(Math.abs(t.reduce((sum, v, i) => sum + v * n[i], 0)) < 1e-6);
+  }
+});

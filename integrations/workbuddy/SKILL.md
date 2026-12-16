@@ -93,13 +93,15 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 查阅快照的 `docs/design/16-VISUAL-TOOLS.md`。先选主体轮廓、镜头和主要动作，按题材编写几何或画面程序。可从 `/@zimotion/v1/` 导入 `color.js`、`dynamics.js`、`geometry.js`、`stage.js` 和 `light.js`，在 TS 或 HTML 模块组合色彩、运动、投影、粒子、金属与虹彩、阴影、反射和辉光。把需要清晰阅读的文字放在后期处理之后。单独改一项参数，比较同帧，检查多个画幅与首尾帧。需要验收引擎时，在已构建的快照运行 `node examples/program/surfaces.mjs <新验收目录> --render`。使用者的程序可自由替换曲面和风格。
 
+拉丝金属、釉面、细亮边和近景层叠参考[材质与细节](.versions/{{revision}}/docs/design/28-MATERIALS.md)。用 `sdk --module stage` 查询 `materialSchema` 和 `stageOptionsSchema`。先固定灯位比较高光方向和清漆，再按需要选 `depthRange: "scene"` 和 `supersample: 2`。注意采样面像素预算。可在已构建快照执行 `node --test --test-concurrency=1 tests/material-render.test.mjs`。
+
 遇到图标、轨迹、沿线排字、文字与主体重叠、画幅重排或立体交织时，读 `docs/design/23-PATHS.md`，用 `node $zi sdk --module paths --module canvas --module layout --module geometry` 取得签名。可导入 SVG 的 d 数据或纯函数轨迹，按长度采样，用测量得到的 ink 给主体留位。检查长文案、高曲率、尖角、转折、纵横幅和前后遮挡。
 
 给已有 TS、HTML 或组加转场时，读 `docs/design/24-COMPOSITING.md`。`node $zi sdk --module composite` 给出声明。图层效果按父场景内的局部时间运行。先 `inspect` 对齐图层、源入点和音频，再 `quality --verify-seek` 看中间帧、时间覆盖、转场中被遮住的字与边缘漏底。对比改稿时保留前后两版的抽样记录。
 
 改相邻镜头时先读 `docs/design/25-TRANSITIONS.md`，用 `source` 确认目标是后一个镜头。`node $zi transition original.zim revised.zim --shot rings --kind wipe --frames 13 --feather 0.16` 中请替换实际路径、镜头 ID 和帧数，附 `--base-sha256` 锁定原稿。查看 `transition.tail`、`changedRange` 和 `reviewFrames`。上一镜头素材不足，默认定住最后一个源帧。用 `review` 复查中间帧与两侧切点。退回硬切用 `--kind cut`，去掉所有动画参数。
 
-复看改稿用 `node $zi review original.zim revised.zim audit --shot rings --start 23 --end 38`。替换真实镜头和全局帧号，锁定 `--base-sha256` 与 `--revision-sha256`。在 `quality` 和 `review` 中时间窗为左闭右开，每次最多 48 帧，与 `--frame` 分开用。打开 `sheet`，核对 `changes`、`unexpectedFrames` 和 `sampling.gaps`。`sampling.complete` 仅指所选范围完成，整片须看 `sampling.fullTimeline`。保留整个报告目录。[逐帧复看](docs/design/26-REVIEW.md)。
+复看改稿用 `node $zi review original.zim revised.zim audit --shot rings --start 23 --end 38`。替换真实镜头和全局帧号，锁定 `--base-sha256` 与 `--revision-sha256`。在 `quality` 和 `review` 中时间窗为左闭右开，每次最多 48 帧，与 `--frame` 分开用。打开 `sheet`，核对 `changes`、`unexpectedFrames` 和 `sampling.gaps`。`sampling.complete` 仅指所选范围完成，整片须看 `sampling.fullTimeline`。保留整个报告目录。[逐帧复看](.versions/{{revision}}/docs/design/26-REVIEW.md)。
 
 用 `node $zi quality revised.zim audit --motion --audio --start 23 --end 38` 检查连续画面与混音，查看 `motion.pairs`、`motion.peaks`、`audio.peakAt` 和 `warnings`。只检查同镜连续画面的运动。省略时间窗时，声音覆盖全片，最多 600 秒。`review --audio` 分开读 `verdict` 和 `audio.verdict`、`audio.trackChange`。不要把故意留白、定帧或静音自动当成缺陷。
 
