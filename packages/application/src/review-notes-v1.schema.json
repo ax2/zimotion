@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion offline review notes v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "reportSha256", "entries"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "reportSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["frame", "shot", "decision", "text"],
+        "properties": {
+          "frame": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "shot": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decision": {
+            "enum": ["revise", "intentional"]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S",
+            "not": {
+              "pattern": "\\u0000"
+            }
+          },
+          "warning": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Zero-based index of a warning from this frame and shot in quality.json. Omit for a whole-frame note."
+          },
+          "point": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y"],
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "description": "Pixel in the selected output, measured from its upper left."
+          }
+        }
+      }
+    }
+  }
+}

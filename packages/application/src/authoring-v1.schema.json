@@ -772,6 +772,21 @@
           "maxItems": 15,
           "uniqueItems": true,
           "x-flag": "module"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Offline v1 notes JSON file. Supply its original report too. Only the selected observations go into the editing request."
+        },
+        "report": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The corresponding quality.json or review.json. Use the project that was inspected (the revised project for comparisons)."
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Replay input values locally to validate the notes."
         }
       },
       "required": [
@@ -780,7 +795,12 @@
         "project",
         "instruction",
         "files"
-      ]
+      ],
+      "dependentRequired": {
+        "notes": ["report"],
+        "report": ["notes"],
+        "data": ["notes", "report"]
+      }
     },
     {
       "type": "object",
@@ -838,6 +858,21 @@
           "maxItems": 15,
           "uniqueItems": true,
           "x-flag": "module"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Offline v1 notes JSON file. Supply its original report too. Only the selected observations go into the editing request."
+        },
+        "report": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The corresponding quality.json or review.json. Use the project that was inspected (the revised project for comparisons)."
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Replay input values locally to validate the notes."
         }
       },
       "required": [
@@ -848,7 +883,12 @@
         "instruction",
         "files",
         "model"
-      ]
+      ],
+      "dependentRequired": {
+        "notes": ["report"],
+        "report": ["notes"],
+        "data": ["notes", "report"]
+      }
     },
     {
       "type": "object",

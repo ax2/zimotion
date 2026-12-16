@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file:; script-src 'sha256-__SCRIPT_HASH__'; style-src 'sha256-__CSS_HASH__'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <title>ZiMotion 审片</title>
+    <style>
+      /*__CSS__*/
+    </style>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-import" viewBox="0 0 24 24">
+        <path d="M2 15v6h20v-6M12 16V2m-6 6 6-6 6 6" />
+      </symbol>
+      <symbol id="i-export" viewBox="0 0 24 24">
+        <path d="M2 15v6h20v-6M12 2v14m-6-6 6 6 6-6" />
+      </symbol>
+      <symbol id="i-zoom" viewBox="0 0 24 24">
+        <path
+          d="M3 7V5q0-2 2-2h3m8 0h3q2 0 2 2v2m0 10v2q0 2-2 2h-3m-8 0H5q-2 0-2-2v-2M2 12h20"
+        />
+      </symbol>
+      <symbol id="i-full" viewBox="0 0 24 24">
+        <path d="M2 7V2h5m10 0h5v5m0 10v5h-5M7 22H2v-5" />
+      </symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24">
+        <path
+          d="m3 16 13-13q1.7-1.8 3.5 0L21 4.5q1.8 1.8 0 3.5L8 21l-6 1zm11-11 5 5"
+        />
+      </symbol>
+      <symbol id="i-left" viewBox="0 0 24 24">
+        <path d="M16 3 7 12l9 9" />
+      </symbol>
+      <symbol id="i-right" viewBox="0 0 24 24">
+        <path d="m8 3 9 9-9 9" />
+      </symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m4 8 8 8 8-8" /></symbol>
+    </svg>
+    <header>
+      <div class="identity">
+        <strong>ZiMotion</strong>
+        <h1 id="title">审片</h1>
+        <span id="subject"></span>
+      </div>
+      <div class="files">
+        <span id="coverage"></span>
+        <button id="load">
+          <svg aria-hidden="true"><use href="#i-import" /></svg>导入批注</button
+        ><input type="file" accept="application/json,.json" id="input" hidden />
+        <button class="primary" id="save">
+          <svg aria-hidden="true"><use href="#i-export" /></svg>导出批注
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="workspace" aria-label="实测画面" id="workspace">
+        <div class="tools">
+          <div class="timing">
+            <strong id="frameId"></strong><time id="time"></time>
+          </div>
+          <div class="modes" id="modes" role="group" aria-label="画面模式">
+            <button data-mode="before">原稿</button
+            ><button data-mode="after">改稿</button
+            ><button data-mode="split">划分</button
+            ><button data-mode="delta">差异</button>
+          </div>
+          <div class="view-tools">
+            <button
+              id="zoom"
+              title="查看原始尺寸"
+              aria-label="查看原始尺寸"
+              aria-pressed="false"
+            >
+              <svg aria-hidden="true"><use href="#i-zoom" /></svg>
+            </button>
+            <button
+              id="full"
+              title="全屏查看"
+              aria-label="全屏查看"
+              aria-pressed="false"
+            >
+              <svg aria-hidden="true"><use href="#i-full" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="media">
+          <div id="image">
+            <img id="revision" draggable="false" alt="渲染帧" />
+            <img id="original" draggable="false" alt="原稿" />
+            <span id="sideA" aria-hidden="true">A</span
+            ><span id="sideB" aria-hidden="true">B</span>
+            <div id="wipe">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 5v14l-8-7zm4 0v14l8-7z" />
+              </svg>
+            </div>
+            <input
+              type="range"
+              id="split"
+              aria-label="原稿所占比例"
+              min="0"
+              max="100"
+              value="42"
+            />
+            <button
+              id="target"
+              hidden
+              aria-label="在原图上标记像素，方向键移动，回车确定"
+            ></button>
+            <span id="pin" hidden></span>
+          </div>
+          <strong id="unavailable" hidden></strong>
+        </div>
+        <div class="transport">
+          <button id="prev" aria-label="上一张实测帧" title="上一张实测帧">
+            <svg aria-hidden="true"><use href="#i-left" /></svg>
+          </button>
+          <span id="ordinal"></span>
+          <button id="next" aria-label="下一张实测帧" title="下一张实测帧">
+            <svg aria-hidden="true"><use href="#i-right" /></svg>
+          </button>
+          <div id="ruler">
+            <div id="ticks"></div>
+            <i id="head"></i>
+            <input id="scrub" type="range" min="0" aria-label="选择实测帧" />
+          </div>
+        </div>
+        <nav id="strip" aria-label="实测帧缩略图"></nav>
+        <footer>
+          <span id="extent"></span
+          ><button aria-expanded="false" aria-controls="gaps" id="gapToggle">
+            未覆盖区间<svg aria-hidden="true"><use href="#i-down" /></svg>
+          </button>
+          <div id="gaps" hidden></div>
+        </footer>
+      </section>
+      <aside aria-label="审片记录">
+        <div role="tablist" aria-label="查看检查点和批注">
+          <button
+            role="tab"
+            id="checksTab"
+            aria-selected="true"
+            aria-controls="checks"
+          >
+            检查点
+          </button>
+          <button
+            role="tab"
+            id="notesTab"
+            aria-selected="false"
+            aria-controls="notes"
+            tabindex="-1"
+          >
+            批注 <span id="count">0</span>
+          </button>
+        </div>
+        <section id="checks" role="tabpanel" aria-labelledby="checksTab">
+          <div class="findings">
+            <h2 id="heading"></h2>
+            <p id="summary" class="signal"></p>
+            <div id="chart"></div>
+            <dl id="stats"></dl>
+            <div id="issues"></div>
+          </div>
+          <div id="sound" hidden>
+            <h2>声音</h2>
+            <div id="wave" aria-hidden="true"></div>
+            <p class="signal" id="audioSummary"></p>
+            <div id="audioIssues"></div>
+          </div>
+        </section>
+        <section
+          id="notes"
+          role="tabpanel"
+          aria-labelledby="notesTab"
+          hidden
+        ></section>
+        <form id="editor">
+          <div class="note-head">
+            <h2 id="noteTitle"></h2>
+            <button
+              type="button"
+              id="locate"
+              aria-pressed="false"
+              title="在画面上定位"
+              aria-label="在画面上定位"
+            >
+              <svg aria-hidden="true"><use href="#i-pen" /></svg>
+            </button>
+          </div>
+          <div id="context"></div>
+          <div class="decisions" role="group" aria-label="批注处理方式">
+            <button type="button" data-decision="revise">需要修改</button
+            ><button type="button" data-decision="intentional">符合预期</button>
+          </div>
+          <textarea
+            id="noteText"
+            aria-labelledby="noteTitle"
+            placeholder="写下你看到的问题…"
+            rows="3"
+            required
+          ></textarea>
+          <div class="submit">
+            <button id="remove" hidden type="button">删除批注</button
+            ><button type="submit" class="primary">保存批注</button>
+          </div>
+        </form>
+      </aside>
+    </main>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <script id="evidence" type="application/json">
+      "__PROOF__"
+    </script>
+    <script type="module">
+      /*__SCRIPT__*/
+    </script>
+  </body>
+</html>

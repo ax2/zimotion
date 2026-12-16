@@ -71,3 +71,5 @@ Remotion 现有[编程 Agent 入门](https://www.remotion.dev/docs/agents/)、[A
 [Premiere 的对比视图](https://helpx.adobe.com/premiere/desktop/get-started/source-and-program-monitor-adjustments/compare-edits-to-clips-in-the-program-monitor.html)允许比较两个镜头，或在同一帧检查调整前后的效果。把这两种任务分开很重要。创作者希望找出新方案是否更吸引人，也需要知道本应保留的镜头是否被误改。ZiMotion 先在[改稿复查](26-REVIEW.md)中解决后者。把同帧原图与差异并排，量出微小变化，公开漏查的区间。风格选择回到可读性、视觉重心、节奏和交付场景。
 
 [FFmpeg 滤镜文档](https://ffmpeg.org/ffmpeg-filters.html)的 freezedetect 与 silencedetect 支持以时长和噪声阈值标记疑似停帧与静音。对于可复现的编程工程，先在编码前验证完全静止与数字零，结合切镜与实际采样点解释。保留每个镜头的变化峰值，交给创作者复看。压缩素材中的近似停顿和环境底噪是另一类问题，仍需结合成片检查。
+
+[Frame.io 的逐帧与定位意见](https://help.frame.io/en/articles/9105251-commenting-on-your-media)使审片者可以在媒体上说明具体问题。对于代码生成的画面，还要保留当时的数据与源码对应关系。ZiMotion 的[本地审片](27-REVIEW-DESK.md)把这条意见和报告配对，按版本与输入核对后再交给代码作者。使用[滑块](https://www.w3.org/WAI/ARIA/apg/patterns/slider/)与[页签](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/)的键盘惯例，按原图整数坐标记录位置。在线多人协作、账户和审核授权不在此版本范围内。

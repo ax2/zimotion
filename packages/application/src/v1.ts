@@ -125,3 +125,10 @@ export {
   setShotTransition,
   type ShotTransitionEdit,
 } from "./transition-edit.js";
+export {
+  parseReviewNotes,
+  type ReviewBinding,
+  type ReviewNotes,
+  type ReviewNote,
+} from "./review-notes.js";
+export type { FeedbackFiles } from "./review-feedback.js";

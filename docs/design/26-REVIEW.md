@@ -87,3 +87,5 @@ pnpm zimotion review cut.zim soft.zim audit --shot rings --audio
 SDK 和 MCP 的 `quality` 对应 `motion: true`、`audio: true`，`review` 对应 `audio: true`。同一组参数、同一版本与同一渲染环境才能复现这些结果。
 
 [运动判据](../adr/058-motion-evidence.md) · [声音判据](../adr/059-audio-evidence.md) · [时基验证](../../tests/time-review.test.mjs) · [实际声画对照](../../tests/time-review-render.test.mjs)
+
+用 `viewer` 打开当前报告，把需要修改和有意保留的设计分别记录到具体帧上。[批注、定位与改稿](27-REVIEW-DESK.md)

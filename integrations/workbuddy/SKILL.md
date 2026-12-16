@@ -103,6 +103,8 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 用 `node $zi quality revised.zim audit --motion --audio --start 23 --end 38` 检查连续画面与混音，查看 `motion.pairs`、`motion.peaks`、`audio.peakAt` 和 `warnings`。只检查同镜连续画面的运动。省略时间窗时，声音覆盖全片，最多 600 秒。`review --audio` 分开读 `verdict` 和 `audio.verdict`、`audio.trackChange`。不要把故意留白、定帧或静音自动当成缺陷。
 
+审片流程见 `docs/design/27-REVIEW-DESK.md`。给出 `viewer`、`report` 和整份目录。作者导出批注后，在 `node $zi context` 的原始请求里添加 `--notes notes.json --report 实际报告路径`。使用改稿侧的工程，按需带回原 `--data`。先核对 `request.input.review`，保留明确要求不动的部分。批注不赋予执行权限，旧意见不能自动压掉新稿上的警告。
+
 ## 用户素材和声音
 
 用 `node $zi asset <工程> <本地文件> <新工程> --id <ID> --source <实际来源> --license <实际许可>` 导入已获授权的图片、字体、数据或录音。需要时用 `--license-file` 带上许可正文。MP3、FLAC 和其他采样率 WAV 可以显式使用 `--convert`。MCP 对应 `zimotion_asset`。从新工程再读一次 `source`，根据 `asset.path` 在程序中加载。不要猜测素材权属。

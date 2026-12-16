@@ -34,7 +34,7 @@ const tools = {
     "Add a permitted local still, font, JSON or PCM16 WAV and its source and license to a NEW project. Pass licenseFile for a required attribution text. Never guess permission. Pass the current baseSha256 when available. convert explicitly runs local FFmpeg on MP3, FLAC or WAV.",
   sdk: "List public scene modules, or pass modules to read the installed TypeScript signatures and their dependencies. No project, model or network needed.",
   context:
-    "Prepare an offline program editing request. Only selected active source files are returned, along with SDK types and a local baseSha256. Inspect source first. Use revise to submit your work; never execute unreviewed code.",
+    "Prepare an offline program editing request. Only selected active source files are returned, along with SDK types and a local baseSha256. Attach notes and their report, plus data for input replay, to include verified review feedback. Inspect source first. Use revise to submit your work; never execute unreviewed code.",
   diff: "Compare two projects' active source bytes and write an inert offline HTML code comparison. No scenes are executed. Review changed code and any digest-only entries before running the revision.",
   source:
     "Inspect a program and read one active authored file, without rendering. File is project-relative. Use the returned baseSha256 for revise.",
@@ -62,9 +62,9 @@ const tools = {
   inspect:
     "Locate a frame's shot, visible layers, source frames, active captions, sound cues and audio levels. Defaults to frame 0.",
   quality:
-    "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Use start and end together for all frames in [start,end), at most 48. See sampling.gaps for unseen frames. Use verifySeek for reverse access, motion for consecutive within-shot changes, and audio for continuous PCM peaks, clipping and digital silence. Returns warnings, an offline preview, and a contact sheet labelled by global frame (inline up to 4 MiB).",
+    "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Use start and end together for all frames in [start,end), at most 48. See sampling.gaps for unseen frames. Use verifySeek for reverse access, motion for consecutive within-shot changes, and audio for continuous PCM peaks, clipping and digital silence. Returns warnings, a local viewer for reviewer notes, an offline preview, and a contact sheet labelled by global frame (inline up to 4 MiB).",
   review:
-    "Compare pixels before and after a shot edit. Choose timeline samples or all frames in [start,end), up to 48. Check sampling, changes and unexpectedFrames. The sheet shows A, B and highlighted differences, with unexpected changes labelled in orange. Pin both source hashes for a reviewed edit. Request audio for an independent PCM comparison and inspect audio.verdict and audio.trackChange.",
+    "Compare pixels before and after a shot edit. Choose timeline samples or all frames in [start,end), up to 48. Check sampling, changes and unexpectedFrames. The sheet shows A, B and highlighted differences, with unexpected changes labelled in orange. Open viewer for an offline slider and annotations. Pin both source hashes for a reviewed edit. Request audio for an independent PCM comparison and inspect audio.verdict and audio.trackChange.",
   preview:
     "Write an offline HTML preview of selected frames or shot boundaries.",
   snapshot:
@@ -216,6 +216,8 @@ async function call(workspace, operation, args) {
     for (const key of [
       "plan",
       "data",
+      "notes",
+      "report",
       "changes",
       "choices",
       "records",

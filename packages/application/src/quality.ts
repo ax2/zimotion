@@ -1,3 +1,4 @@
+import { writeInspection } from "./review-desk.js";
 import { checkAudio, type AudioWarning } from "./audio-review.js";
 import { motionReview, type MotionWarning } from "./motion-review.js";
 import { difference } from "./pixel-difference.js";
@@ -315,13 +316,40 @@ export async function checkVisualQuality(
           samples,
           textLayers,
           sheet: basename(sheet),
+          viewer: "quality.html",
         },
         null,
         2,
       ) + "\n",
       { flag: "wx" },
     );
-    return { ...summary, report, sheet, page: preview.page };
+    const view = await writeInspection(run, report, {
+      kind: "quality",
+      fps: model.fps,
+      width: model.width,
+      height: model.height,
+      durationFrames: model.durationFrames,
+      subject: model.selected?.id ?? samples[0]!.shot,
+      gaps: sampling.gaps,
+      samples: samples.map(({ frame, shot, image }) => ({
+        frame,
+        shot,
+        image,
+      })),
+      warnings: warnings.map((w) => ({
+        frame: w.frame,
+        shot: w.shot,
+        code: w.code,
+        ...("layer" in w && { layer: w.layer }),
+        ...("endFrame" in w &&
+          w.endFrame !== undefined && { endFrame: w.endFrame }),
+      })),
+      ...(movement && {
+        motion: { pairs: movement.pairs, peaks: movement.peaks },
+      }),
+      ...(audio && { audio }),
+    });
+    return { ...summary, report, sheet, page: preview.page, ...view };
   } catch (error) {
     await rm(run, { recursive: true, force: true });
     throw error;

@@ -1,3 +1,4 @@
+import { writeInspection } from "./review-desk.js";
 import { compareAudio } from "./audio-review.js";
 import {
   reviewedSnapshot,
@@ -218,13 +219,45 @@ export async function reviewProject(
     await writeFile(
       report,
       JSON.stringify(
-        { ...summary, ...model, samples, sheet: "comparison.png" },
+        {
+          ...summary,
+          ...model,
+          samples,
+          sheet: "comparison.png",
+          viewer: "review.html",
+        },
         null,
         2,
       ) + "\n",
     );
+    const inspection = await writeInspection(run, report, {
+      kind: "review",
+      fps: model.fps,
+      width: model.width,
+      height: model.height,
+      durationFrames: model.durationFrames,
+      subject: shot,
+      gaps: sampling.gaps,
+      samples: samples.map((s) => ({
+        frame: s.frame,
+        shot: s.shot,
+        image: s.after.image,
+        before: s.before.image,
+        ...(s.delta && {
+          delta: {
+            image: s.delta.image,
+            changedRatio: s.delta.changedRatio,
+            maxChannelDelta: s.delta.maxChannelDelta,
+            ...(s.delta.bounds && { bounds: s.delta.bounds }),
+          },
+        }),
+      })),
+      warnings: [],
+      ...(audio && { audio }),
+    });
     return {
       ...summary,
+      ...inspection,
       report,
       sheet,
       before: before.page,

@@ -29,10 +29,17 @@ export async function reviewedSnapshot(
     location,
   );
   const selected = selectSnapshot(snapshot, options);
+  return {
+    snapshot: selected,
+    baseSha256,
+    inputsSha256: reviewInputsSha256(selected),
+  };
+}
+export function reviewInputsSha256(selected: ProjectSnapshot) {
   const values =
     selected.project.schemaVersion === 2 ? (selected.project.inputs ?? {}) : {};
   // Report the effective values' identity, without exposing their text.
-  const inputsSha256 = createHash("sha256")
+  return createHash("sha256")
     .update(
       JSON.stringify(
         Object.keys(values)
@@ -41,7 +48,6 @@ export async function reviewedSnapshot(
       ),
     )
     .digest("hex");
-  return { snapshot: selected, baseSha256, inputsSha256 };
 }
 export function reviewLayout({ project }: ProjectSnapshot) {
   const { width, height, fps, durationFrames } = project;

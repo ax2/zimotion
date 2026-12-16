@@ -245,6 +245,8 @@ CLI 支持非交互、JSON 输出、退出码、进度、取消和恢复。
 
 [运动检查](../adr/058-motion-evidence.md)在前向采集过程中只保留前一帧的完整像素，按镜头和连续性分段，用帧对、连续相同像素区间和单帧峰值提示复核。[声音检查](../adr/059-audio-evidence.md)分块读取混音，复用 WAV 的小端字节序和采样时基。混音器的 `mix` 增加绝对 `peakSample` 与可选 `firstClippedSample`，不改 PCM。单独报告画面和声音的改稿影响。
 
+[本地审片](../adr/060-review-desk.md)与原始报告共存。页面按报告内的相对路径引用正式帧，内嵌数据与可执行脚本分开。浏览器与 Node 共用[批注校验](../adr/061-review-feedback.md)。Application 在组装上下文前核对报告字节、选定程序快照和有效输入，校验帧与镜头的归属。模型输入只增加选定批注和必要的坐标系信息。
+
 MCP 长任务采用 job ID、状态查询、报告和产物获取。Skills 渐进式加载 API、Recipes、Style Guides、Examples 和 Troubleshooting。
 
 ## 13. 插件安全

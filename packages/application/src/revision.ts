@@ -37,7 +37,7 @@ function invalid(path: string, reason: string): never {
     "SOURCE_INVALID",
     path,
     reason,
-    "Use source for the current baseSha256. Supply whole active scene files or zimotion.json to a new destination.",
+    "Use source for baseSha256. Select active .ts, .mts or .html files under scenes/ or zimotion.json. Write whole files to a new destination.",
   );
 }
 

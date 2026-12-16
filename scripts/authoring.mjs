@@ -144,13 +144,13 @@ export async function executeAuthoring(operation, v, limits = {}) {
     case "sdk":
       return getSceneSdk(v.modules);
     case "context":
-      return prepareProgramDraft(v.project, v);
+      return prepareProgramDraft(v.project, { ...v, ...options });
     case "draft":
       return withCancellation((signal) =>
         draftProgram(
           v.project,
           v.destination,
-          v,
+          { ...v, ...options },
           createOpenAIProgramProvider(v.model),
           signal,
         ),

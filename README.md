@@ -185,6 +185,8 @@ pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --s
 
 用 `quality` 的 `--motion --audio` 复查闪烁、停留、混音峰值、削波和数字静音。`review --audio` 单独核对改稿的声音影响。声音检查默认遍历全片，指定时间窗时只检查该段。`verdict` 只指画面，声音看 `audio.verdict` 和 `audio.trackChange`。[定位声画问题](docs/design/26-REVIEW.md#检查运动和声音)
 
+打开 `quality` 或 `review` 返回的 `viewer`，在本机逐帧对照、标点和导出批注。用 `context` 的 `--notes`、`--report` 读取同一版本的意见。单帧公众号封面也能定位到具体像素。[离线审片与 AI 交接](docs/design/27-REVIEW-DESK.md)
+
 ### 从本地 MCP 客户端创作
 
 安装依赖并执行 `pnpm build` 后，可以在支持 stdio 的客户端中添加以下服务。将两个示例路径换成本机的脚本绝对路径和已创建的工作目录。工作目录只放准备交给 Agent 的可信工程、方案和作业。不要指向整个用户目录。
