@@ -62,9 +62,9 @@ const tools = {
   inspect:
     "Locate a frame's shot, visible layers, source frames, active captions, sound cues and audio levels. Defaults to frame 0.",
   quality:
-    "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Use start and end together for all frames in [start,end), at most 48. See sampling.gaps for unseen frames. Use verifySeek to compare reverse access. Returns warnings, an offline preview, and a contact sheet labelled by global frame (inline up to 4 MiB).",
+    "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Use start and end together for all frames in [start,end), at most 48. See sampling.gaps for unseen frames. Use verifySeek for reverse access, motion for consecutive within-shot changes, and audio for continuous PCM peaks, clipping and digital silence. Returns warnings, an offline preview, and a contact sheet labelled by global frame (inline up to 4 MiB).",
   review:
-    "Compare pixels before and after a shot edit. Choose timeline samples or all frames in [start,end), up to 48. Check sampling, changes and unexpectedFrames. The sheet shows A, B and highlighted differences, with unexpected changes labelled in orange. Pin both source hashes for a reviewed edit.",
+    "Compare pixels before and after a shot edit. Choose timeline samples or all frames in [start,end), up to 48. Check sampling, changes and unexpectedFrames. The sheet shows A, B and highlighted differences, with unexpected changes labelled in orange. Pin both source hashes for a reviewed edit. Request audio for an independent PCM comparison and inspect audio.verdict and audio.trackChange.",
   preview:
     "Write an offline HTML preview of selected frames or shot boundaries.",
   snapshot:

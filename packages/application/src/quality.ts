@@ -1,3 +1,5 @@
+import { checkAudio, type AudioWarning } from "./audio-review.js";
+import { motionReview, type MotionWarning } from "./motion-review.js";
 import { difference } from "./pixel-difference.js";
 export { difference } from "./pixel-difference.js";
 import { outsideClip } from "../../browser/src/composite-text.js";
@@ -81,6 +83,10 @@ interface TextWarning {
 
 export interface QualityOptions extends ReviewSamplingOptions {
   readonly verifySeek?: boolean;
+  /** Inspect only consecutive frames of the same shot. */
+  readonly motion?: boolean;
+  /** Measure pre-encode PCM over the range or the entire timeline. */
+  readonly audio?: boolean;
 }
 interface SeekWarning {
   shot: string;
@@ -112,6 +118,13 @@ export async function checkVisualQuality(
     options,
     [snapshot.project],
   );
+  const motion = options.motion
+    ? motionReview(
+        model.fps,
+        model.selected?.kind === "image" && sampling.mode !== "range",
+      )
+    : undefined;
+  const audio = options.audio ? checkAudio(snapshot, options) : undefined;
   const captions = captionCoverage(snapshot.project, frames);
   const thumbnails = contactSheet(model.width, model.height, frames);
   const samples: {
@@ -121,6 +134,8 @@ export async function checkVisualQuality(
     metrics: ReturnType<typeof measure>;
   }[] = [];
   const warnings: (
+    | MotionWarning
+    | AudioWarning
     | TextWarning
     | SeekWarning
     | {
@@ -192,6 +207,12 @@ export async function checkVisualQuality(
       )!.id;
       const source = PNG.sync.read(png);
       const metrics = measure(source);
+      motion?.add({
+        frame,
+        shot,
+        digest: metrics.rgbaSha256,
+        data: source.data,
+      });
       const code = blankSignal(metrics);
       if (code) warnings.push({ shot, frame, code });
       const previous = samples.at(-1);
@@ -224,6 +245,14 @@ export async function checkVisualQuality(
   const report = join(run, "quality.json");
   const sheet = join(run, "contact-sheet.png");
   try {
+    const movement = motion?.finish();
+    for (const note of [
+      ...(movement?.warnings ?? []),
+      ...(audio?.warnings ?? []),
+    ]) {
+      warnings.push(note);
+      if (frames.includes(note.frame)) thumbnails.mark(note.frame);
+    }
     const reverseFrames = options.verifySeek
       ? [...frames].reverse()
       : undefined;
@@ -263,6 +292,8 @@ export async function checkVisualQuality(
       baseSha256,
       inputsSha256,
       sampling,
+      ...(movement && { motion: movement }),
+      ...(audio && { audio }),
       ...(coverage && { composites: coverage[0]! }),
       ...(captions.length > 0 && { captions }),
       warnings,

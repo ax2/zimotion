@@ -142,6 +142,18 @@ export function contactSheet(
       paintThumbnail(sheet, source, x + Math.floor((cell - w) / 2), y, w, h);
       label(sheet, x, y + h + 8, frame, warning, size);
     },
+    mark(frame: number) {
+      const index = frames.indexOf(frame);
+      if (index < 0) throw new Error("Unknown sheet frame");
+      label(
+        sheet,
+        gap + (index % columns) * (cell + gap),
+        gap + Math.floor(index / columns) * (h + footer + gap) + h + 8,
+        frame,
+        true,
+        size,
+      );
+    },
     png: () => PNG.sync.write(sheet),
   };
 }

@@ -243,6 +243,8 @@ CLI 支持非交互、JSON 输出、退出码、进度、取消和恢复。
 
 [审片计划](../adr/056-review-sampling.md)以同一次读取锁定源码、编译并选择画幅，另记录生效输入摘要。离线预览按全局帧号配对。[逐像素检查](../adr/057-review-changes.md)先按文件摘要排除相同文件，必要时解码并统计 RGBA。输出独立全尺寸差异图和最多八行的同帧对照，标明目标外变化。
 
+[运动检查](../adr/058-motion-evidence.md)在前向采集过程中只保留前一帧的完整像素，按镜头和连续性分段，用帧对、连续相同像素区间和单帧峰值提示复核。[声音检查](../adr/059-audio-evidence.md)分块读取混音，复用 WAV 的小端字节序和采样时基。混音器的 `mix` 增加绝对 `peakSample` 与可选 `firstClippedSample`，不改 PCM。单独报告画面和声音的改稿影响。
+
 MCP 长任务采用 job ID、状态查询、报告和产物获取。Skills 渐进式加载 API、Recipes、Style Guides、Examples 和 Troubleshooting。
 
 ## 13. 插件安全

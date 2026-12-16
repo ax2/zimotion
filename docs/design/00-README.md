@@ -19,6 +19,7 @@
 | 如何让两个独立程序同屏、转场并定位被裁掉的标题 | [图层与转场](24-COMPOSITING.md) · [控制](../adr/051-layer-composition.md) · [隔离](../adr/052-isolated-compositor.md) · [抽帧](../adr/053-composite-coverage.md) |
 | 如何给相邻镜头换转场并保留时间线 | [镜头编辑](25-TRANSITIONS.md) · [时钟与余量](../adr/054-shot-transitions.md) · [离线改稿](../adr/055-transition-edit.md) |
 | 如何复查一个切点，找出误改的画面 | [逐帧对照](26-REVIEW.md) · [范围](../adr/056-review-sampling.md) · [差异图](../adr/057-review-changes.md) |
+| 如何找出一帧闪烁、画面停顿、静音或邻镜声音变化 | [复看声画](26-REVIEW.md#检查运动和声音) · [运动](../adr/058-motion-evidence.md) · [混音](../adr/059-audio-evidence.md) |
 | 图片和视频怎样才算好 | [同题设计与评审卡](13-ART-DIRECTION.md) · [风格系统](04-VISUAL-SYSTEM.md) · [五类作品](05-SHOWCASE-BENCHMARKS.md) |
 | 如何实现与回归 | [技术设计](03-TDD.md) · [ADR](10-ADR-REGISTER.md) · [质量计划](11-QUALITY-TEST-PLAN.md) · [M0 实测](../M0.md) |
 | 怎么组织工作 | [路线图](07-ROADMAP.md) · [任务编号](08-TASKS.md) · [工程规范](../../AGENTS.md) · [创作提示](06-PROMPT-COOKBOOK.md) |

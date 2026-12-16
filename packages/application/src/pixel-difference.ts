@@ -11,6 +11,8 @@ function compare(a: Buffer, b: Buffer, width?: number, mask?: Buffer) {
     throw new RangeError("Expected equally sized RGBA samples");
   let changedPixels = 0,
     maxChannelDelta = 0;
+  let totalChange = 0,
+    lumaChange = 0;
   let left = Infinity,
     top = Infinity,
     right = -1,
@@ -29,6 +31,13 @@ function compare(a: Buffer, b: Buffer, width?: number, mask?: Buffer) {
     for (let c = 0; c < 4; c++)
       delta = Math.max(delta, Math.abs(a[i + c]! - b[i + c]!));
     maxChannelDelta = Math.max(maxChannelDelta, delta);
+    if (width === undefined) {
+      totalChange += delta;
+      lumaChange +=
+        54 * (b[i]! - a[i]!) +
+        183 * (b[i + 1]! - a[i + 1]!) +
+        19 * (b[i + 2]! - a[i + 2]!);
+    }
     if (width) {
       const n = i / 4,
         x = n % width,
@@ -50,7 +59,27 @@ function compare(a: Buffer, b: Buffer, width?: number, mask?: Buffer) {
     right >= 0
       ? { x: left, y: top, width: right - left + 1, height: bottom - top + 1 }
       : undefined;
-  return { changedPixels, maxChannelDelta, ...(bounds && { bounds }) };
+  return {
+    changedPixels,
+    maxChannelDelta,
+    totalChange,
+    lumaChange,
+    ...(bounds && { bounds }),
+  };
+}
+export function temporalDifference(a: Buffer, b: Buffer) {
+  const { changedPixels, maxChannelDelta, totalChange, lumaChange } = compare(
+    a,
+    b,
+  );
+  const pixels = a.length / 4;
+  return {
+    changedPixels,
+    maxChannelDelta,
+    changedRatio: changedPixels / pixels,
+    meanChange: totalChange / (255 * pixels),
+    lumaDelta: lumaChange / (256 * 255 * pixels),
+  };
 }
 export function difference(a: Buffer, b: Buffer) {
   const { changedPixels, maxChannelDelta } = compare(a, b);
@@ -60,12 +89,19 @@ export function changeImage(a: PNG, b: PNG) {
   if (a.width !== b.width || a.height !== b.height)
     throw new RangeError("Cannot compare different frame dimensions");
   const image = new PNG({ width: b.width, height: b.height });
-  const metrics = compare(a.data, b.data, b.width, image.data);
+  const { changedPixels, maxChannelDelta, bounds } = compare(
+    a.data,
+    b.data,
+    b.width,
+    image.data,
+  );
   return {
     image,
     metrics: {
-      ...metrics,
-      changedRatio: metrics.changedPixels / (b.width * b.height),
+      changedPixels,
+      maxChannelDelta,
+      ...(bounds && { bounds }),
+      changedRatio: changedPixels / (b.width * b.height),
     },
   };
 }

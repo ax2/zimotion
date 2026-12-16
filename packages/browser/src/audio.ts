@@ -25,6 +25,12 @@ export function mixerFor(
   });
 }
 
+export function pcmBytes(pcm: Int16Array) {
+  const bytes = Buffer.allocUnsafe(pcm.length * 2);
+  for (let i = 0; i < pcm.length; i++) bytes.writeInt16LE(pcm[i]!, i * 2);
+  return bytes;
+}
+
 export function waveHeader(samples: number) {
   const header = Buffer.alloc(44);
   header.write("RIFF");
@@ -68,9 +74,7 @@ export async function writeWave(
     for (let pos = startSample; pos < endSample; pos += mixer.blockLimit) {
       signal?.throwIfAborted();
       const block = mixer.mix(pos, Math.min(pos + mixer.blockLimit, endSample));
-      const buffer = Buffer.allocUnsafe(block.pcm.length * 2);
-      for (let i = 0; i < block.pcm.length; i++)
-        buffer.writeInt16LE(block.pcm[i]!, 2 * i);
+      const buffer = pcmBytes(block.pcm);
       hash.update(buffer);
       peakBeforeClipping = Math.max(
         peakBeforeClipping,

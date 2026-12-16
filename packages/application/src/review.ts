@@ -1,3 +1,4 @@
+import { compareAudio } from "./audio-review.js";
 import {
   reviewedSnapshot,
   reviewLayout,
@@ -21,6 +22,8 @@ import type { BrowserOptions } from "./preview.js";
 
 export interface ReviewOptions extends ReviewSamplingOptions {
   readonly revisionSha256?: string;
+  /** Compare pre-encode PCM separately from visible changes. */
+  readonly audio?: boolean;
 }
 
 interface FrameImage {
@@ -107,6 +110,9 @@ export async function reviewProject(
   };
   for (const source of [directory, revision])
     assertOutputOutsideProject(source, output);
+  const audio = options.audio
+    ? compareAudio(original, revised, shot, options)
+    : undefined;
   const parent = resolve(output);
   await mkdir(parent, { recursive: true });
   const run = await mkdtemp(join(parent, "review-"));
@@ -196,6 +202,7 @@ export async function reviewProject(
       inputsSha256,
       revisionInputsSha256,
       sampling,
+      ...(audio && { audio }),
       changes,
       sheetFrames,
       targetFrames,

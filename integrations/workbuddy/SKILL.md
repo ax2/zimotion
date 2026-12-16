@@ -101,6 +101,8 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 复看改稿用 `node $zi review original.zim revised.zim audit --shot rings --start 23 --end 38`。替换真实镜头和全局帧号，锁定 `--base-sha256` 与 `--revision-sha256`。在 `quality` 和 `review` 中时间窗为左闭右开，每次最多 48 帧，与 `--frame` 分开用。打开 `sheet`，核对 `changes`、`unexpectedFrames` 和 `sampling.gaps`。`sampling.complete` 仅指所选范围完成，整片须看 `sampling.fullTimeline`。保留整个报告目录。[逐帧复看](docs/design/26-REVIEW.md)。
 
+用 `node $zi quality revised.zim audit --motion --audio --start 23 --end 38` 检查连续画面与混音，查看 `motion.pairs`、`motion.peaks`、`audio.peakAt` 和 `warnings`。只检查同镜连续画面的运动。省略时间窗时，声音覆盖全片，最多 600 秒。`review --audio` 分开读 `verdict` 和 `audio.verdict`、`audio.trackChange`。不要把故意留白、定帧或静音自动当成缺陷。
+
 ## 用户素材和声音
 
 用 `node $zi asset <工程> <本地文件> <新工程> --id <ID> --source <实际来源> --license <实际许可>` 导入已获授权的图片、字体、数据或录音。需要时用 `--license-file` 带上许可正文。MP3、FLAC 和其他采样率 WAV 可以显式使用 `--convert`。MCP 对应 `zimotion_asset`。从新工程再读一次 `source`，根据 `asset.path` 在程序中加载。不要猜测素材权属。

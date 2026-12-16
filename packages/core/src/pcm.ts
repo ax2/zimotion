@@ -195,15 +195,23 @@ export function createAudioMixer(
     }
     const pcm = new Int16Array(raw.length);
     let peakBeforeClipping = 0;
+    let peakSample = start;
+    let firstClippedSample: number | undefined;
     let clippedSamples = 0;
     let maximum = 0;
     let sumSquares = 0;
     for (let i = 0; i < raw.length; i++) {
       const value = raw[i]!;
-      peakBeforeClipping = Math.max(peakBeforeClipping, Math.abs(value));
+      if (Math.abs(value) > peakBeforeClipping) {
+        peakBeforeClipping = Math.abs(value);
+        peakSample = start + Math.floor(i / 2);
+      }
       const quantized = Math.round(value * 32768);
       const limited = Math.max(-32768, Math.min(32767, quantized));
-      if (limited !== quantized) clippedSamples++;
+      if (limited !== quantized) {
+        clippedSamples++;
+        firstClippedSample ??= start + Math.floor(i / 2);
+      }
       pcm[i] = limited;
       maximum = Math.max(maximum, Math.abs(limited));
       sumSquares += limited * limited;
@@ -212,6 +220,8 @@ export function createAudioMixer(
       pcm,
       peakBeforeClipping,
       clippedSamples,
+      peakSample,
+      ...(firstClippedSample !== undefined && { firstClippedSample }),
       peak: maximum / 32768,
       sumSquares,
     };

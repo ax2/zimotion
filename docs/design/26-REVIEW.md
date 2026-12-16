@@ -57,3 +57,33 @@ console.log(result.sampling, result.changes, result.sheet);
 交接时用 `source` 返回的原稿和改稿摘要锁定版本。CLI 对应 `--base-sha256` 和 `--revision-sha256`。`quality` 使用前者。内容已变化会返回 `SOURCE_STALE`。生效的输入另用 `inputsSha256` 及 `revisionInputsSha256` 标识。摘要无法还原参数，保留重放所需的输入文件。不要把敏感数据当作画面输入。
 
 [时间覆盖](../adr/056-review-sampling.md) · [像素比较](../adr/057-review-changes.md) · [边界测试](../../tests/review.test.mjs) · [跨接口验收](../../tests/review-render.test.mjs)
+
+## 检查运动和声音
+
+```sh
+pnpm zimotion quality soft.zim audit --motion --audio --start 23 --end 38
+pnpm zimotion review cut.zim soft.zim audit --shot rings --audio
+```
+
+第二条命令核对全片声音。第一条只查 15 帧及对应的声音。示例工程没有音轨，所以声音部分会标明无轨。要实际听审，可换用任何已声明[混音](15-MEDIA.md)的 v2 工程。用 `pnpm zimotion mix project.zim listen.wav --start 23 --end 38` 导出相同片段。
+
+### 一帧异常还是正常切镜
+
+`quality` 的 `--motion` 只比较同一镜头内部、帧号连续的两幅画面。默认抽样在原有帧之外尽量补入左右邻帧，逐帧区间严格按指定范围执行。已经占满预算且没有相邻帧时，状态为 `no_adjacent_pairs`，下一次应缩小区间。检查一张图片的默认状态为 `image`。
+
+- `motion.pairs` 提供帧号、实际变化像素数和占比、最大通道差、平均变化强度及整体明暗变化。`cuts` 列出两侧都有实测帧的切点。`peaks` 每个有比较数据的镜头取一对变化最大的画面。检查这里的遮挡、阅读时间和运动速度。未采样时间的峰值未知。
+- `motion_pulse` 标出中间一帧与两边都明显不同、随后恢复原像素或整体明暗的三帧片段。`motion_hold` 标出至少 0.2 秒且至少三帧逐像素相同的一段。报告列出实际阈值。判断是否有意使用闪光或停顿前，连同前后的动作一起复看。
+- 变化强度按每个像素四通道中最大的绝对变化求平均，再归一化到 0–1。它不能衡量动作方向、物理速度、观众舒适度或艺术水平。转场开头可能连续多帧沿用上一镜头的像素。
+
+### 画面相同，声音也要单独核对
+
+`--audio` 检查整个时间范围的 48 kHz 立体声混音，不随画面抽样跳过某些时间。按绝对帧号换算采样边界，支持 30000/1001 等有理帧率。静态输出报告 `image`。单版无轨显示 `no_track`，双版都无轨显示 `no_tracks`。没有原始素材时不会合成一份虚构的检验结果。
+
+- `quality` 的 `audio.peakAt`、`firstClipAt` 提供量化前峰值和首次削波的采样帧号、影片帧号、镜头以及当时重叠的片段 ID。片段清单只说明当时正在播放，不能单独归因。全静音时没有峰值位置。`clippedSamples` 按左右声道各计一次。`waveform` 是最多 120 个等长分区的最终幅度峰值。监听时检查 `rms`、`peak`、`peakBeforeClipping` 和实际听感。
+- `audio_silence` 只在左右声道同时为数字零、连续至少半秒或整个所选窗口都静音时出现。保留前 16 段，`silenceCount` 为总数。声音淡入淡出、混音留白可能是有意安排。`audio_clipping` 表示量化时至少一个样本超出范围。两种情况都需实际听审。
+- `review` 的 `audio.verdict` 独立给出 `unchanged`、`target_only` 或 `unexpected_changes`。任一声道变化即计为一个采样帧差异。`first`、`last` 和 `firstUnexpected` 都是实际变化点。`targetSamples`、`unexpectedSamples` 区分镜头内外。另读 `trackChange` 检查增删，因为增加一条全静音轨也可能保持相同的零信号。
+- `pcmSha256` 只对不含 WAV 文件头的混音字节计算。每次最多分析 600 秒，每版各片段与检查范围相交的累计时长上限为 2400 秒。大工程可分段复查，留意跨段静音会被截断。成片还需单独核验编码后音轨。
+
+SDK 和 MCP 的 `quality` 对应 `motion: true`、`audio: true`，`review` 对应 `audio: true`。同一组参数、同一版本与同一渲染环境才能复现这些结果。
+
+[运动判据](../adr/058-motion-evidence.md) · [声音判据](../adr/059-audio-evidence.md) · [时基验证](../../tests/time-review.test.mjs) · [实际声画对照](../../tests/time-review-render.test.mjs)

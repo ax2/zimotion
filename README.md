@@ -183,6 +183,8 @@ pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --s
 
 命令成功表示生成了报告。读取返回的 verdict 判断抽样结果。target_only 表示只有目标镜头出现差异，unexpected_changes 表示其他镜头也出现了差异，no_visible_change 表示样本一致。before 和 after 分别指向离线预览，report 指向含图片路径、帧号和 SHA-256 的 review.json。打开 `sheet` 同行查看原图、改图与差异。`sampling.gaps` 列出遗漏范围。在 `review` 或 `quality` 中，可用 `--start 23 --end 38` 代替 `--frame`，逐帧核对第 23 到 37 帧。[检查一段画面](docs/design/26-REVIEW.md) · [复查契约](docs/adr/024-shot-review.md)
 
+用 `quality` 的 `--motion --audio` 复查闪烁、停留、混音峰值、削波和数字静音。`review --audio` 单独核对改稿的声音影响。声音检查默认遍历全片，指定时间窗时只检查该段。`verdict` 只指画面，声音看 `audio.verdict` 和 `audio.trackChange`。[定位声画问题](docs/design/26-REVIEW.md#检查运动和声音)
+
 ### 从本地 MCP 客户端创作
 
 安装依赖并执行 `pnpm build` 后，可以在支持 stdio 的客户端中添加以下服务。将两个示例路径换成本机的脚本绝对路径和已创建的工作目录。工作目录只放准备交给 Agent 的可信工程、方案和作业。不要指向整个用户目录。

@@ -179,21 +179,44 @@ function choose(
   }
   return { mode: "timeline" as const, defaults: sorted() };
 }
+function addNeighbors(model: Layout, anchors: number[]) {
+  const all = new Set(anchors);
+  const groups = anchors.flatMap((frame) => {
+    const shot = model.shots.find(
+      (s) => s.startFrame <= frame && frame < s.endFrame,
+    )!;
+    const around = [frame - 1, frame + 1].filter(
+      (f) => f >= shot.startFrame && f < shot.endFrame && !all.has(f),
+    );
+    return around.length ? [around] : [];
+  });
+  // Prefer groups spaced across the timeline. Never evict an existing sample.
+  const fill = (group: number[]) => {
+    for (const f of group) if (all.size < maximum) all.add(f);
+  };
+  spread(groups, Math.floor((maximum - all.size) / 2)).forEach(fill);
+  groups.forEach(fill);
+  return [...all].sort((a, b) => a - b);
+}
 export function reviewPlan(
   model: Layout,
   manual: readonly number[],
-  options: ReviewSamplingOptions,
+  options: ReviewSamplingOptions & { readonly motion?: boolean },
   projects: readonly Project[],
   target?: string,
 ) {
   const chosen = choose(model, manual, options, target);
   const fixed = chosen.mode !== "timeline";
   const defaults = captionReviewFrames(chosen.defaults, fixed, ...projects);
-  const { frames, coverage } = compositeReviewFrames(
-    defaults,
-    fixed,
-    ...projects,
-  );
+  const initial = compositeReviewFrames(defaults, fixed, ...projects);
+  const { frames, coverage } =
+    options.motion && !fixed && initial.frames.length < maximum
+      ? compositeReviewFrames(
+          addNeighbors(model, initial.frames),
+          true,
+          ...projects,
+        )
+      : initial;
   let firstUnseenShot: Shot | undefined;
   let sampledShots = 0,
     cursor = 0;

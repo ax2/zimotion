@@ -602,6 +602,10 @@
           "type": "string",
           "pattern": "^[a-f0-9]{64}$",
           "x-flag": "revision-sha256"
+        },
+        "audio": {
+          "type": "boolean",
+          "description": "Compare the entire pre-encode stereo mix or the specified range, independently from visual sampling. Up to 600 seconds."
         }
       },
       "required": [
@@ -677,6 +681,14 @@
           "type": "string",
           "pattern": "^[a-f0-9]{64}$",
           "x-flag": "base-sha256"
+        },
+        "motion": {
+          "type": "boolean",
+          "description": "Check adjacent frames within shots for holds and single-frame pulses. Adds neighboring samples when there is room."
+        },
+        "audio": {
+          "type": "boolean",
+          "description": "Inspect the entire pre-encode stereo mix or the specified range, independently from visual sampling. Up to 600 seconds."
         }
       },
       "required": ["schemaVersion", "operation", "project", "output"],

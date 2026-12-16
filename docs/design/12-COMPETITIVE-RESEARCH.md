@@ -69,3 +69,5 @@ Remotion 现有[编程 Agent 入门](https://www.remotion.dev/docs/agents/)、[A
 [W3C Compositing and Blending](https://www.w3.org/TR/compositing-1/) 区分隔离组与背景参与合成的情形，[Canvas 混合操作](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/globalCompositeOperation)提供可复用的底层运算。验收时使用重叠物体检查整组透明度，只看一层无法发现组内重叠变暗的问题。对运动设计还要看中间帧。平移与线性揭示叠加时，边缘可能露出旧场景，两组文字也可能发生碰撞。[实现、例子和限制](24-COMPOSITING.md)
 
 [Premiere 的对比视图](https://helpx.adobe.com/premiere/desktop/get-started/source-and-program-monitor-adjustments/compare-edits-to-clips-in-the-program-monitor.html)允许比较两个镜头，或在同一帧检查调整前后的效果。把这两种任务分开很重要。创作者希望找出新方案是否更吸引人，也需要知道本应保留的镜头是否被误改。ZiMotion 先在[改稿复查](26-REVIEW.md)中解决后者。把同帧原图与差异并排，量出微小变化，公开漏查的区间。风格选择回到可读性、视觉重心、节奏和交付场景。
+
+[FFmpeg 滤镜文档](https://ffmpeg.org/ffmpeg-filters.html)的 freezedetect 与 silencedetect 支持以时长和噪声阈值标记疑似停帧与静音。对于可复现的编程工程，先在编码前验证完全静止与数字零，结合切镜与实际采样点解释。保留每个镜头的变化峰值，交给创作者复看。压缩素材中的近似停顿和环境底噪是另一类问题，仍需结合成片检查。
