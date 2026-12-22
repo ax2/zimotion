@@ -6,6 +6,7 @@
 
 先画背景、主体和光影。用 `measureTextBlock` 测量同一标题在几种可接受构图中的墨迹。把这些矩形与指定的候选色交给 `layout` 的 `chooseTextPlacement`。例如横幅的左右两端可以选，方图和竖图则在顶部和底部选。给产品、人物和其他重要细节留出明确的保留区。
 
+<!-- zimotion-example: title -->
 ```ts
 import { fitText, measureTextBlock } from "/@zimotion/v1/canvas.js";
 import { chooseTextPlacement, type Rect } from "/@zimotion/v1/layout.js";
@@ -50,6 +51,7 @@ function paintTitle(c: CanvasRenderingContext2D, text: string, keep: Rect[]) {
 
 从[通用程序](14-PROGRAM-AUTHORING.md)起步。替换新工程中 `scenes/main.ts` 的内容，再运行 `produce`。这段程序把两个参数映射到空间中的点，因此改变 `point` 函数便能更换全部几何。改成单帧时，角度仍有明确定义。
 
+<!-- zimotion-example: scene -->
 ```ts
 import { defineCanvas } from "/@zimotion/v1/canvas.js";
 import { surface } from "/@zimotion/v1/geometry.js";
@@ -130,6 +132,7 @@ const camera = fitStageCamera(objects, {
 
 先看画面在没有后期时哪里最亮。希望光芒跟着表面移动，可以把一道窄反射、一道亮边或一小簇粒子作为光源。希望画面安静，就只保留物体本身的明暗。大块亮色容易让整幅画泛白。先试一个方向，再判断是否需要第二个方向。
 
+<!-- zimotion-example: highlights -->
 ```ts
 import { applyLight } from "/@zimotion/v1/light.js";
 
@@ -217,6 +220,7 @@ function ribbon(u: number, frame: number, durationFrames: number) {
 
 密集的褶皱、螺旋凹槽或编织物会放大网格近似误差。先让同一条棱沿固定 `u` 或 `v` 延伸，再转动截面。下面的每个重复单元都正好跨 12 格。褶皱半径只跟 `u` 有关，空间位置随 `v` 扭转。镶边纹理可用同一份 `ridge(u)`，避免亮线和凸棱走散。
 
+<!-- zimotion-example: folds -->
 ```ts
 import { surface } from "/@zimotion/v1/geometry.js";
 

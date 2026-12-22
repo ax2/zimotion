@@ -28,10 +28,19 @@ const guide = await readFile(
   new URL("../../docs/design/16-VISUAL-TOOLS.md", import.meta.url),
   "utf8",
 );
-const body = guide
-  .replaceAll("\r\n", "\n")
-  .match(/\x60{3}ts\n([\s\S]*?)\x60{3}/u)?.[1];
-assert.ok(body, "Missing visual guide program");
+// Section order and translated headings should not affect which code runs.
+function snippet(id) {
+  const parts = guide
+    .replaceAll("\r\n", "\n")
+    .split("<!-- zimotion-example: " + id + " -->");
+  assert.equal(parts.length, 2, "Expected one guide example named " + id);
+  const text = parts[1].match(
+    /^\n+\x60{3}ts\n([\s\S]*?)\n\x60{3}(?:\n|$)/u,
+  )?.[1];
+  assert.ok(text, "Missing TypeScript fence for " + id);
+  return text + "\n";
+}
+const body = snippet("scene");
 const original = join(root, "guide.zim");
 await reviseProgram(
   base,
@@ -45,6 +54,45 @@ await reviseProgram(
 const guideImage = await renderImage(
   openProject(original),
   join(root, "guide.png"),
+  24,
+  browser,
+);
+// Compile the helpers together, then inspect the placement decision in the
+// actual browser. The program starter uses a landscape canvas.
+const helpers = join(root, "helpers.zim");
+const testHelpers =
+  ["folds", "title", "highlights"].map(snippet).join("\n") +
+  `
+import { defineCanvas } from "/@zimotion/v1/canvas.js";
+import { onDispose } from "/@zimotion/v1/scene.js";
+import { createStage, fitStageCamera } from "/@zimotion/v1/stage.js";
+const studio = createStage({width: innerWidth, height: innerHeight});
+onDispose(() => studio.dispose());
+export default defineCanvas((ctx, {view: {width, height}}) => {
+  const subject = {x: width * .5, y: height * .12, width: width * .45, height: height * .76};
+  const objects = [{geometry: fluted, rotation: [.8, -.4, .3] as const}];
+  const camera = fitStageCamera(objects, {width, height, eye: [0, 0, 4], box: subject});
+  ctx.fillStyle = "#101625";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(studio.render({camera, objects}), 0, 0);
+  const band = finishLight(ctx);
+  const pick = paintTitle(ctx, "ZiMotion", [subject, band]);
+  if (pick?.index !== 0 || pick.color !== "#fff6dc")
+    throw new Error("Expected light lettering on the left of the subject");
+});
+`;
+await reviseProgram(
+  base,
+  {
+    schemaVersion: 1,
+    baseSha256,
+    files: [{ path: "scenes/main.ts", text: testHelpers }],
+  },
+  helpers,
+);
+const titleImage = await renderImage(
+  openProject(helpers),
+  join(root, "helpers.png"),
   24,
   browser,
 );
@@ -127,6 +175,7 @@ assert.equal(quality.seek.matched, true);
 console.log(
   JSON.stringify({
     guideImage,
+    titleImage,
     project: dst,
     page: proof.page,
     production: proof.report,
