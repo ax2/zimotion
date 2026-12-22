@@ -14,6 +14,10 @@ pnpm zimotion story article.txt --instruction "将这段内容做成未来风格
 
 这个命令在本地准备给 WorkBuddy 等外部 Agent 的请求和脚本格式。Agent 填写口播稿后用 `narrate` 校时，用 `context --story` 和 `revise` 编写场景。希望调用内置模型时，可显式用 `direct` 生成口播稿或继续到待审程序。镜头内容、色彩和绘制方式由作者设计。
 
+## 让 AI 看图改稿
+
+已审查的普通工程可用 `quality` 生成实图报告，再用 `evidence` 查看选定帧。外部 Agent 可把逐帧批注交给 `context`。显式使用在线 `critique` 时先核对缩略图，按需生成一份待审程序。见[选帧与审片](docs/design/30-VISUAL-CRITIQUE.md)。
+
 ## 快速开始
 
 需要 Node.js 24.12 或更新版本、pnpm 11.28.5 和 Chromium。导出视频时还需要支持 `libx264` 的 FFmpeg，有声导出还需 `aac` 编码器，可从 PATH 查找或通过 `ZIMOTION_FFMPEG` 指定。

@@ -76,12 +76,14 @@ export async function requestStructuredOutput(
     schema,
     name,
     maxTokens,
+    image,
   }: {
     instructions: string;
     input: unknown;
     schema: unknown;
     name: string;
     maxTokens: number;
+    image?: Uint8Array;
   },
   signal?: AbortSignal,
 ) {
@@ -114,7 +116,23 @@ export async function requestStructuredOutput(
       body: JSON.stringify({
         model: model.trim(),
         instructions,
-        input: JSON.stringify(input),
+        input: image
+          ? [
+              {
+                role: "user",
+                content: [
+                  { type: "input_text", text: JSON.stringify(input) },
+                  {
+                    type: "input_image",
+                    image_url:
+                      "data:image/png;base64," +
+                      Buffer.from(image).toString("base64"),
+                    detail: "high",
+                  },
+                ],
+              },
+            ]
+          : JSON.stringify(input),
         store: false,
         max_output_tokens: maxTokens,
         text: {

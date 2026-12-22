@@ -11,6 +11,9 @@ import {
   readProgramSource,
   produceProject,
   checkVisualQuality,
+  prepareVisualEvidence,
+  critiqueProject,
+  reviewProject,
   mixProject,
   snapshotProject,
 } from "../dist/packages/application/src/v1.js";
@@ -82,6 +85,84 @@ test(
     );
     assert.equal(quality.seek.matched, true);
     assert.equal(quality.frames.length, 10);
+    const scope = {
+      frames: [2, 5],
+      instruction: "Change the first shot only.",
+    };
+    const packet = await prepareVisualEvidence(
+      draft,
+      quality.report,
+      join(root, "selected.png"),
+      scope,
+    );
+    const changed = proposal.replace("#224455", "#335577");
+    const edit = await critiqueProject(
+      draft,
+      quality.report,
+      join(root, "notes.json"),
+      {
+        ...scope,
+        evidenceSha256: packet.evidenceSha256,
+        revision: {
+          story,
+          files: [session.timed.file],
+          destination: join(root, "second"),
+          provider: {
+            async generateFiles({ input }) {
+              assert.equal(input.story.segments[0].endFrame, 4);
+              assert.equal(input.review.entries[0].shot, "lift");
+              assert.equal(input.review.entries[1].decision, "intentional");
+              return { files: [{ path: session.timed.file, text: changed }] };
+            },
+          },
+        },
+      },
+      {
+        async inspect(request, image) {
+          assert.deepEqual(request, packet.request);
+          assert.deepEqual(image, await readFile(packet.sheet));
+          return {
+            entries: [
+              {
+                frame: 2,
+                decision: "revise",
+                text: "Lift shadow color for better separation.",
+              },
+              {
+                frame: 5,
+                decision: "intentional",
+                text: "Keep this background.",
+              },
+            ],
+          };
+        },
+      },
+    );
+    assert.deepEqual(edit.revise, [2]);
+    const revised = await readProgramSource(
+      edit.draft.directory,
+      session.timed.file,
+    );
+    assert.equal(revised.text, changed);
+    const review = await reviewProject(
+      draft,
+      edit.draft.directory,
+      join(root, "compare"),
+      "lift",
+      [],
+      browser,
+      {
+        variant: "film",
+        start: 0,
+        end: 10,
+        audio: true,
+        baseSha256: packet.baseSha256,
+        revisionSha256: revised.baseSha256,
+      },
+    );
+    assert.equal(review.verdict, "target_only");
+    assert.deepEqual(review.targetFrames, [0, 1, 2, 3]);
+    assert.equal(review.audio.verdict, "unchanged");
     const receipt = await produceProject(draft, join(root, "publish"), {
       render: true,
       wait: true,

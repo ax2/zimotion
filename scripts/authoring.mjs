@@ -1,5 +1,8 @@
 import {
   AuthoringError,
+  prepareVisualEvidence,
+  critiqueProject,
+  createOpenAICritiqueProvider,
   prepareStory,
   readStoryText,
   readStory,
@@ -122,6 +125,41 @@ export async function executeAuthoring(operation, v, limits = {}) {
     ...(v.variant !== undefined && { variant: v.variant }),
   };
   switch (operation) {
+    case "evidence":
+      return prepareVisualEvidence(v.project, v.report, v.output, {
+        instruction: v.instruction,
+        frames: v.frames,
+        inputs: options.inputs,
+      });
+    case "critique": {
+      if (!!v.files !== !!v.destination || (!v.files && v.story))
+        throw new TypeError(
+          "Use --file and --destination together to request one scoped revision. --story applies only to revisions.",
+        );
+      return withCancellation((signal) =>
+        critiqueProject(
+          v.project,
+          v.report,
+          v.output,
+          {
+            instruction: v.instruction,
+            frames: v.frames,
+            inputs: options.inputs,
+            evidenceSha256: v.evidenceSha256,
+            ...(v.files && {
+              revision: {
+                files: v.files,
+                destination: v.destination,
+                story: options.story,
+                provider: createOpenAIProgramProvider(v.model),
+              },
+            }),
+          },
+          createOpenAICritiqueProvider(v.model),
+          signal,
+        ),
+      );
+    }
     case "story":
     case "direct": {
       if (!/\.(?:txt|md)$/iu.test(v.input))

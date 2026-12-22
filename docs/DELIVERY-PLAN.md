@@ -10,6 +10,7 @@
 
 | 次序与状态 | 范围和依赖 | 退出证据 |
 |---|---|---|
+| P0 · 选帧审片和定向返修，本机流程已验证 | ZM-241。明确选帧、核对交给模型的缩略图，按具体批注写待审程序。见[操作说明](design/30-VISUAL-CRITIQUE.md)。 | [模型边界和 MCP](../tests/critique.test.mjs) · [实测程序](../tests/story-render.test.mjs)。外部 Agent 选 4 帧、只改第一镜，同一环境逐帧比较仅 0–102 帧变化，其余 275 帧、混音及双封面一致。内置网络请求以模拟响应验证。跨文本对照和在线实际费用仍待验证。 |
 | P0 · 从原文到有声工程，本机流程已验证 | ZM-236–240、314。外部编导与内置模型共用 [Story v1](design/29-NARRATION.md)，先按实际配音建工程，再写程序。 | [脚本和交接](../tests/story.test.mjs) · [实图、双进程编码与解码](../tests/story-render.test.mjs)。新题材外部 Agent 创作、Windows 普通话合成，24 fps、378 帧、1280 × 720，四句字幕、横方封面，16 个抽样帧逆序一致。内置模型使用模拟响应。在线成功率、逐词对齐及独立美术盲评未验收。 |
 | P0 · 编程与多规格生产，已通过本机回归 | ZM-215–219。可独立完成 TS 与 HTML 创作，统一参数、版本、画幅、校验及作业。 | 从 [编程入口](design/14-PROGRAM-AUTHORING.md) 起步，使用自定义输入和画幅，改一次代码。检查正式帧、离线预览、版本冲突、逆序与错误证据。[核心](../tests/program.test.mjs) · [端到端](../tests/program-render.test.mjs) |
 | P0 · 通用 AI 编程和审阅，本地接口已验证 | ZM-221–224。离线查询 SDK 签名，选择源文件，内置和外部路径交接同一改稿。静态比较后由作者决定是否运行。[指南](design/17-ASSISTED-AUTHORING.md) | [通信与越界测试](../tests/assistance.test.mjs) · [实图和离线报告](../tests/assistance-render.test.mjs) · [源码比较](../tests/source-diff.test.mjs)。真实客户端、模拟模型响应、TS/HTML 双入口。在线模型、独立作者体验与同题盲评仍未验收。 |

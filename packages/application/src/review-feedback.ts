@@ -5,10 +5,14 @@ import { AuthoringError } from "./diagnostics.js";
 import type { authoredProject } from "./revision.js";
 import { selectSnapshot } from "./project.js";
 import { reviewLayout, reviewInputsSha256 } from "./review-sampling.js";
-import { parseReviewNotes, ReviewNoteError } from "./review-notes.js";
+import {
+  parseReviewNotes,
+  ReviewNoteError,
+  type ReviewNotes,
+} from "./review-notes.js";
 
 export interface FeedbackFiles {
-  readonly notes?: string;
+  readonly notes?: string | ReviewNotes;
   readonly report?: string;
   /** Local values used only to verify the reviewed output. */
   readonly inputs?: ProgramInputs;
@@ -58,12 +62,11 @@ async function jsonFile(path: string, limit: number) {
   }
 }
 
-function validateReview(
+export function reviewBinding(
   base: Awaited<ReturnType<typeof authoredProject>>,
   inputs: ProgramInputs | undefined,
   report: unknown,
   reportSha256: string,
-  notes: unknown,
 ) {
   if (
     !fields(report) ||
@@ -142,22 +145,38 @@ function validateReview(
       invalid("Invalid review warning");
     return { frame: item.frame, shot: item.shot, code: item.code };
   });
-  const { entries } = parseReviewNotes(notes, {
+  return {
     reportSha256,
     width: model.width,
     height: model.height,
+    ...(model.selected && { variant: model.selected.id }),
     samples,
     warnings,
-  });
+  };
+}
+
+export function readReviewReport(path: string) {
+  return jsonFile(path, 16 * 1024 * 1024);
+}
+
+function validateReview(
+  base: Awaited<ReturnType<typeof authoredProject>>,
+  inputs: ProgramInputs | undefined,
+  report: unknown,
+  reportSha256: string,
+  notes: unknown,
+) {
+  const binding = reviewBinding(base, inputs, report, reportSha256);
+  const { entries } = parseReviewNotes(notes, binding);
   // Hand over only the reviewer's selected observations, never the report
   // content, local paths, hashes, unselected assets, or replay input values.
   return {
-    width: model.width,
-    height: model.height,
-    ...(model.selected && { variant: model.selected.id }),
+    width: binding.width,
+    height: binding.height,
+    ...(binding.variant && { variant: binding.variant }),
     entries: entries.map(({ warning, ...note }) => ({
       ...note,
-      ...(warning !== undefined && { issue: warnings[warning]!.code }),
+      ...(warning !== undefined && { issue: binding.warnings[warning]!.code }),
     })),
   };
 }
@@ -175,14 +194,17 @@ export async function reviewFeedback(
   if (brief.notes === undefined || brief.report === undefined)
     invalid("Notes and their source report must be provided together");
   try {
-    const notes = await jsonFile(brief.notes, 512 * 1024);
-    const report = await jsonFile(brief.report, 16 * 1024 * 1024);
+    const notes =
+      typeof brief.notes === "string"
+        ? (await jsonFile(brief.notes, 512 * 1024)).data
+        : brief.notes;
+    const report = await readReviewReport(brief.report);
     return validateReview(
       base,
       brief.inputs,
       report.data,
       report.sha256,
-      notes.data,
+      notes,
     );
   } catch (error) {
     if (error instanceof AuthoringError) throw error;

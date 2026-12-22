@@ -77,6 +77,10 @@ node $zi produce idea.zim delivery --render --workers 2 --wait
 
 通过 MCP 可用 `zimotion_source` 取得 baseSha256，`zimotion_revise` 提交完整的新场景文件到新目录。通过 `zimotion_produce` 传 variants 和 data 取样，或传 render 为 true 在后台渲染。遇到 SOURCE_STALE 重新读取源码，保留用户已做的改动。只在用户希望先选风格或验收内置模板时，使用 `node $zi create concepts --title "万物有声"` 或 `zimotion_create`。每个方向从 `project.zim` 继续。
 
+## 根据实图改进画面
+
+先读 `docs/design/30-VISUAL-CRITIQUE.md`。用 `quality` 取得报告，选择关键帧，调用 `evidence` 或 `zimotion_evidence` 复核实图。根据画面逐帧说明需要调整和应当保留之处，尤其是标题可读性、层次、内容与动作的关系。未看过的区间和声音不要下结论。把批注 v1 对象、原报告路径和明确文件范围交给 `zimotion_context`。用 `zimotion_revise` 创建副本。审核源码后用 `review --shot` 和 `--audio` 复看。核对真实帧，再选择原稿或改稿交付。无需自行调用付费模型。
+
 ## 修改已有参数或让用户自己调整
 
 先读 `docs/design/21-INPUT-CONTROLS.md`。用 `node $zi inputs idea.zim` 或 `zimotion_inputs` 取得输入名、默认值、限制、输出和摘要。首个程序可带 `--template program --controls` 或 `--template page --controls`，按实际创意修改 `inputs`、`controls` 和场景代码。不要把样例中的键名当成引擎规定。只在用户想交互调参时运行前台 `node $zi tune idea.zim`，临时地址仅在本机私下使用。不会自动打开浏览器，按 Ctrl+C 或闲置 15 分钟后结束。只取样帧时优先 snapshot。

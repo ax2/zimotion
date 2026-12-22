@@ -109,12 +109,13 @@ export function contactSheet(
   width: number,
   height: number,
   frames: readonly number[],
+  maxSide = frames.length === 1 ? 720 : 390,
 ) {
   // Bound the raster even for 48 samples or a very tall project. Keep full
   // PNGs beside the report for details that cannot be judged in a thumbnail.
   const aspect = width / height;
   const longer = Math.min(
-    frames.length === 1 ? 720 : 390,
+    maxSide,
     Math.floor(Math.sqrt(3_400_000 / frames.length) * 1.25),
   );
   const w = Math.max(1, Math.round(longer * Math.min(1, aspect)));

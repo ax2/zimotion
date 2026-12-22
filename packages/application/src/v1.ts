@@ -1,3 +1,12 @@
+export {
+  prepareVisualEvidence,
+  critiqueProject,
+  createOpenAICritiqueProvider,
+  type EvidenceOptions,
+  type CritiqueOptions,
+  type CritiqueProvider,
+  type CritiqueRequest,
+} from "./critique.js";
 export { directStory, type DirectionProviders } from "./direct.js";
 export {
   createRecordingProvider,
