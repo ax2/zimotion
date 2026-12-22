@@ -22,6 +22,7 @@ for (const name of [
   "authoring-v1.schema.json",
   "diagnostic-v1.schema.json",
   "creative-v1.schema.json",
+  "story-v1.schema.json",
   "revision-v1.schema.json",
   "preview.html",
   "review-notes-v1.schema.json",

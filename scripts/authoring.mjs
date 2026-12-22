@@ -1,5 +1,13 @@
 import {
   AuthoringError,
+  prepareStory,
+  readStoryText,
+  readStory,
+  createOpenAIStoryProvider,
+  createWindowsSpeechProvider,
+  createRecordingProvider,
+  narrateStory,
+  directStory,
   prepareProgramDraft,
   compareProgramSources,
   draftProgram,
@@ -81,12 +89,85 @@ async function withCancellation(run) {
   }
 }
 
+function narrationOptions(v) {
+  if (v.fps !== undefined && !/^[1-9]\d*(?:\/[1-9]\d*)?$/u.test(v.fps))
+    throw new TypeError("Use --fps 24 or --fps 30000/1001");
+  const [numerator, denominator = 1] = (v.fps ?? "30").split("/").map(Number);
+  return {
+    width: v.width,
+    height: v.height,
+    template: v.template,
+    fps: { numerator, denominator },
+  };
+}
+function voiceProvider(v) {
+  if (v.speech === "windows" && !v.clips && !v.source)
+    return createWindowsSpeechProvider({
+      voice: v.voice,
+      license: v.license,
+      ffmpeg: process.env.ZIMOTION_FFMPEG,
+    });
+  if (v.speech === "clips" && !v.voice && v.clips && v.source && v.license)
+    return createRecordingProvider(v.clips, v.source, v.license);
+  throw new TypeError(
+    "Choose windows with optional --voice, or clips with --clip per phrase, --source and --license",
+  );
+}
 export async function executeAuthoring(operation, v, limits = {}) {
   const options = {
+    ...(v.story !== undefined && {
+      story: typeof v.story === "string" ? await readStory(v.story) : v.story,
+    }),
     ...(v.data !== undefined && { inputs: await readProgramInputs(v.data) }),
     ...(v.variant !== undefined && { variant: v.variant }),
   };
   switch (operation) {
+    case "story":
+    case "direct": {
+      if (!/\.(?:txt|md)$/iu.test(v.input))
+        throw new TypeError("Use a UTF-8 .txt or .md source");
+      const request = {
+        source: await readStoryText(v.input),
+        instruction: v.instruction,
+        keep: v.keep,
+        verbatim: v.verbatim,
+      };
+      if (operation === "story") return prepareStory(request);
+      if (
+        !v.speech &&
+        (v.voice || v.license || v.width || v.height || v.fps || v.template)
+      )
+        throw new TypeError(
+          "Choose --speech windows for production options, or use direct without them to prepare a script.",
+        );
+      return withCancellation((signal) =>
+        directStory(
+          request,
+          v.directory,
+          {
+            writer: createOpenAIStoryProvider(v.model),
+            ...(v.speech && {
+              production: {
+                speech: voiceProvider(v),
+                artist: createOpenAIProgramProvider(v.model),
+              },
+            }),
+          },
+          narrationOptions(v),
+          signal,
+        ),
+      );
+    }
+    case "narrate":
+      return withCancellation((signal) =>
+        narrateStory(
+          options.story,
+          v.destination,
+          voiceProvider(v),
+          narrationOptions(v),
+          signal,
+        ),
+      );
     case "caption-import":
       return importCaptions(v.project, v.input, v.destination, {
         id: v.id,

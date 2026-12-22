@@ -30,7 +30,7 @@
 
 ## 3. 模块结构
 
-目前代码分为 core、browser、application，CLI 和 MCP 入口位于 scripts。创作方案由 Application 验证并编译到 v2 工程，样式由随引擎发布的受控源文件实现。静态图和短片共用 FrameClock、浏览器和资源屏障。分镜中的说明文字仅供交接，实际视觉行为由已校验的参数决定。以下列表是未来职责拆分草案。
+目前代码分为 core、browser、application，CLI 和 MCP 入口位于 scripts。主线由模型编写普通工程的场景代码。旧 Creative v1 的样式继续由随引擎发布的受控源文件实现。静态图和短片共用 FrameClock、浏览器和资源屏障。以下列表是未来职责拆分草案。
 
 ```text
 apps/cli
@@ -217,6 +217,8 @@ Asset Manifest v1 记录 ID、路径、MIME、内容摘要、来源和授权。�
 [视觉编程 SDK](16-VISUAL-TOOLS.md) 的颜色、运动、几何与像素处理可独立求值。阶段性重用静态几何，每帧以当前物体列表重建缓冲。每个场景独占 Stage。切镜、关闭和异常时，Frame Bridge 按注册的相反顺序执行清理，并释放上下文。渲染器等待清理至多三秒。数值计算和画布适配边界见 [ADR-035](../adr/035-visual-primitives.md)，深度、光照与资源生命周期见 [ADR-036](../adr/036-parametric-surfaces.md)。未来如接入 Three.js，仍由 ZiMotion 提供时间与清理策略。
 
 ## 11. AI 双入口
+
+[编导与配音](../adr/065-narrated-programs.md)将编导请求、可审口播稿和实测时间线分开。内置模型与外部 Agent 使用相同的结构和 SDK，模型输出先限权再编译。语音提供者可单独替换。语音素材和逐句时间固化到 v2 工程，反馈修改沿用现有审片报告、基线摘要和程序改稿。
 
 内置 AI 与外部 Agent 共享 Prompt、Brief、Storyboard、Asset Plan、Project Model、Registry、Validation、Render Job 和 Quality Report。
 

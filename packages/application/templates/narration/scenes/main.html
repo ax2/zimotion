@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body {
+    margin: 0;
+    background: linear-gradient(125deg, #0f1e2a, #121114);
+    color: #fdf4df;
+    display: grid;
+    place-content: center;
+    height: 100vh;
+    font:
+      700 10vmin/1.2 "Microsoft YaHei",
+      sans-serif;
+    text-align: center;
+  }
+  header,
+  footer {
+    max-width: 84vw;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  footer {
+    position: fixed;
+    bottom: 10vh;
+    left: 8vw;
+    width: 84vw;
+    color: #e0b580;
+    font-size: 4.4vmin;
+  }
+</style>
+<header></header>
+<footer></footer>
+<script type="module">
+  // Timing proof. Keep the timed voice and omit captions on still outputs.
+  window.zimotion.onFrame(({ inputs, captions, output }) => {
+    document.querySelector("header").textContent = inputs.title;
+    document.querySelector("footer").textContent =
+      output?.kind === "image" ? "" : (captions?.cues[0]?.text ?? "");
+  });
+</script>

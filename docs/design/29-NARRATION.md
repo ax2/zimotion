@@ -1,0 +1,79 @@
+# 从原文到有声工程
+
+ZiMotion 把文字策划、配音、视觉程序和正式渲染分开，方便作者换声音、保留稿件或只改一段动画。模型自行选择表现形式。例如在“将这段内容做成未来风格的口播视频”的任务中，先解释原文中的因果关系，再设计读者需要看见的变化。题材、构图、配色与镜头内容均由作者决定。
+
+## 内置模型
+
+从仓库运行 `pnpm build`。下面的 PowerShell 命令使用调用者选择的支持结构化输出的 OpenAI Responses 模型。仅在有权发送材料和使用账号额度时设置 `OPENAI_API_KEY` 并执行。模型名由调用者设置。每次选择新目录。
+
+```powershell
+node scripts/zimotion.mjs direct article.txt output/film --instruction "做成未来风格的中文口播视频，普通话用 zh-CN。让普通读者看懂关键变化。" --model $model --speech windows
+```
+
+1. 内置模型只接收创作要求、所选原文、保留项和格式约束。完整的 `story.json` 含原文和引句，分享前检查内容。请自行核对语义、数字、单位和引用依据。
+2. Windows 合成器按 `script.language` 匹配已安装的语音，逐句生成音频。需要 Windows PowerShell 5.1、系统语音和本地 FFmpeg。用 `--voice` 指定同语言的语音显示名。文字按纯文本传入，不接受语音标记。合成器留出的尾部纯零样本最多保留 180 毫秒。请在分发前确认许可并标明合成语音。
+3. `timed.zim` 固化声音、字幕和时间。第二次模型请求只带创作要求、方向、标题、逐句文案、镜头意图和帧区间、输出规格、已选场景源码和安装版本的 SDK。不会自动发送文章、引用、音轨、其他文件或用户凭证。用户写进文案、创作要求或程序中的信息也将随选定内容发出。
+4. `draft.zim` 是已静态检查的待审程序。仅授权模型修改场景，执行前检查代码，特别是 HTML 中的活动脚本。模型请求不自动重试。断网、拒绝或编译失败时复用已完成的稿件与校时工程，不覆盖原件。
+
+省略 `--speech windows` 可只调用一次编导模型，审完稿再用其他声音。程序入口默认 TS，`--template page` 改用 HTML。正片默认 1920 × 1080、30 fps。支持偶数宽高 2–8192 和 1–120 fps 的整数或分数，如 `--width 1080 --height 1920 --fps 30000/1001`。同时生成横封面 `wide` 与方封面 `square` 的输出声明，程序可独立排版。正式出片前请在目标尺寸复核。
+
+## 用外部 Agent 编导
+
+以下步骤不依赖内置模型或 AI Key。原文为本地 UTF-8 .txt 或 .md，最多 24,000 个字符。可选 `--verbatim` 锁定全文顺序和标点，允许在分句边界省去空白。改写模式允许节选和重组。每个 `--keep` 都必须是原文中有且在单句中完整读出的文字。
+
+```powershell
+node scripts/zimotion.mjs story article.txt --instruction "把原文改编成未来风格的口播视频" --keep "12厘米"
+```
+
+创作助手将返回的 `request` 原样保留，遵循 `instructions` 和 `responseSchema` 写出 script，组合成如下 [Story v1](../../packages/application/src/story-v1.schema.json) 文件。示例只说明格式，实际原文由用户提供。
+
+```json
+{
+  "schemaVersion": 1,
+  "request": {
+    "source": "两块木板相距12厘米。移开其中一块，缝隙变宽。",
+    "instruction": "让观众看见间距的变化",
+    "keep": ["12厘米"]
+  },
+  "script": {
+    "title": "打开缝隙",
+    "language": "zh-CN",
+    "direction": "用俯拍和光带的宽度讲清两块木板的关系。",
+    "segments": [
+      { "id": "gap", "quote": "两块木板相距12厘米。", "narration": "两块木板相距12厘米。", "visual": "木纹暗部中出现两条清晰边界，标线跨越两板。" },
+      { "id": "open", "quote": "移开其中一块，缝隙变宽。", "narration": "移开一块，缝隙就变宽了。", "visual": "保留左侧木板，右侧平移。标线淡去，日光从中间铺开。" }
+    ]
+  }
+}
+```
+
+每稿 1–48 句，每句最多 180 个字符。短句通常更适合字幕。ID 使用字母开头的短英文标识，可包含数字、短划线和下划线。每句引用必须来自原文连续区间。校验器会查找口播句中未出现在引文里的数字，无法判定单位、中文数词、语义或引文是否足以支持结论。逐字模式的每句必须等于引文。
+
+## 录音和程序交接
+
+```powershell
+node scripts/zimotion.mjs narrate story.json timed.zim --speech clips --clip first.wav --clip second.wav --source "作者录音" --license "作者授权本项目使用"
+node scripts/zimotion.mjs context timed.zim --file scenes/main.ts --story story.json --instruction "按镜头说明设计连续运动，封面单独构图" --module canvas --module dynamics
+node scripts/zimotion.mjs revise timed.zim changes.json draft.zim
+node scripts/zimotion.mjs diff timed.zim draft.zim output/diff
+```
+
+`clips` 按句指定 48 kHz PCM16 单声道或双声道 WAV，必须提供真实来源和授权。Windows 本机合成可改用 `--speech windows`。每段最多 64 MiB，总长最多 5 分钟。单声道复制到左右，逐段拼接，按累计采样定位最近的切镜帧并向上覆盖尾音。无逐词时间时只提供逐句时序。录音内容和口播文案是否一致需要听审。镜头区间使用全局帧，左闭右开，`frame.captions.cues[0].frame` 是本句的局部帧。
+
+将 `context` 的 `baseSha256` 和完整新文件写入 [改稿 v1](../../packages/application/src/revision-v1.schema.json) 供 `revise` 使用。要用内置模型写第二步，可改用 `draft timed.zim draft.zim --model $model --story story.json --file scenes/main.ts --instruction "按稿件设计视觉程序"`。传入 `--story` 时会检查当前口播轨的语言、句子、镜头 ID 和帧区间。所有模型输出均需审查。
+
+## 核对与交付
+
+```powershell
+node scripts/zimotion.mjs quality draft.zim output/review --variant film --audio --motion --verify-seek
+node scripts/zimotion.mjs caption-export draft.zim output/voice.srt --id speech
+node scripts/zimotion.mjs produce draft.zim output/delivery --base-sha256 $reviewedSha --render --workers 2 --wait
+```
+
+`$reviewedSha` 用审过的那一版 quality 返回的 `baseSha256`。检查语音重音、字幕遮挡、事实准确度、画面针对性、不同画幅的重排和成片解码结果。校时稿可以预览，但它只代表时间与声音。审片抽样不能保证其余每一帧的效果。背景声、自动识别已有录音、逐词强制对齐、口型和真人生成另行处理。
+
+## SDK 和 MCP
+
+- Application v1 提供 `prepareStory`、`createStory`、`parseStory`、`narrateStory`、`directStory`、`createRecordingProvider`、`createWindowsSpeechProvider`。自定义 `SpeechProvider.speak` 只接收当前段 ID、序号、语言和口播文本，返回 48 kHz PCM16 WAV。内置 `createOpenAIStoryProvider` 和 `createOpenAIProgramProvider` 可独立选模型。
+- `zimotion_story` 读取用户指定工作区文件，返回编导约束和包含原文的请求。`zimotion_narrate` 与 `zimotion_context` 接受 `story` 对象或工作区文件路径。每个录音路径也须在工作区内。用 `zimotion_revise` 提交源程序，经审查后调用 `zimotion_quality` 与 `zimotion_produce`。后台作业通过 `zimotion_jobs` 查询。MCP 不调用在线模型。宿主可能转交工具结果。
+- [架构决策](../adr/065-narrated-programs.md) · [校验与交接测试](../../tests/story.test.mjs) · [实际渲染与解码](../../tests/story-render.test.mjs)

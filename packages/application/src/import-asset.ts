@@ -64,10 +64,10 @@ export async function readAssetFile(file: string) {
 
 // Only a caller-selected audio container is accepted. The demuxer receives
 // a private copy with a fixed name, no URL, playlists, or additional inputs.
-async function convertAudio(
+export async function convertAudio(
   bytes: Buffer,
   format: string,
-  options: ImportAssetOptions,
+  options: Pick<ImportAssetOptions, "ffmpeg" | "signal">,
 ) {
   const root = await mkdtemp(join(tmpdir(), "zimotion-audio-"));
   try {

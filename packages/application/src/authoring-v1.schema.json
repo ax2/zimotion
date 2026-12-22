@@ -5,6 +5,200 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "x-positionals": ["input"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "story"
+        },
+        "input": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instruction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "keep": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "verbatim": {
+          "type": "boolean"
+        }
+      },
+      "required": ["schemaVersion", "operation", "input", "instruction"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["story", "destination"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "narrate"
+        },
+        "story": {
+          "type": "string",
+          "minLength": 1
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1
+        },
+        "speech": {
+          "type": "string",
+          "enum": ["clips", "windows"]
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 48,
+          "x-flag": "clip"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "voice": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8192
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8192
+        },
+        "fps": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+        },
+        "template": {
+          "type": "string",
+          "enum": ["program", "page"]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "story",
+        "destination",
+        "speech"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["input", "directory"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "operation": {
+          "const": "direct"
+        },
+        "input": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instruction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "keep": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "verbatim": {
+          "type": "boolean"
+        },
+        "directory": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "speech": {
+          "type": "string",
+          "enum": ["windows"]
+        },
+        "voice": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8192
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8192
+        },
+        "fps": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+        },
+        "template": {
+          "type": "string",
+          "enum": ["program", "page"]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "input",
+        "directory",
+        "instruction",
+        "model"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "x-positionals": ["project", "output"],
       "properties": {
         "schemaVersion": {
@@ -736,6 +930,7 @@
         "operation": {
           "const": "context"
         },
+        "story": { "type": "string", "minLength": 1 },
         "project": {
           "type": "string",
           "minLength": 1
@@ -813,6 +1008,7 @@
         "operation": {
           "const": "draft"
         },
+        "story": { "type": "string", "minLength": 1 },
         "project": {
           "type": "string",
           "minLength": 1

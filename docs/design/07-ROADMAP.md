@@ -1,6 +1,6 @@
 # ZiMotion Roadmap
 
-[交付记录](../DELIVERY-PLAN.md)维护完成状态。M0、M1 已验收。先打通用户与 Agent 各自独立编写程序、审阅和批量导出，再补可复用的动画、材质与音频组件。五类作品和陌生题材用于衡量覆盖面。以下为各里程碑的整体范围。
+[交付记录](../DELIVERY-PLAN.md)维护完成状态。M0、M1 已验收。当前优先交付模型从内容到成片的创作流程。引擎新增能力由真实创作失败和可复用需求驱动。五类作品和陌生题材用于衡量覆盖面。以下为各里程碑的整体范围。
 
 ## 原则
 
@@ -47,6 +47,10 @@ Engine First；先验证再扩展；双创作接口；内置 AI 与外部 Agent 
 ## M2 — AI & Agent
 
 目标：内置 AI 与外部 Agent 都能完成创作闭环。
+
+1. 原文与要求 → 可追溯口播稿 → 实际语音 → 可编辑的视觉程序与多规格交付。见 [ADR-065](../adr/065-narrated-programs.md)。
+2. 在授权范围内给模型实际画面和声画诊断。限定次数和开销，检查返修改进，允许保留原稿。
+3. 在至少 20 篇未用于开发的文本上比较原分镜、直接编程、审片后编程。记录独立完成率、事实、声画同步、视觉盲评、局部返修、耗时与成本。模板不适用也要计入结果。
 
 内置 AI：Provider Registry、Prompt Understanding、Creative Brief、Script、Storyboard、Asset Plan、Scene Generator、Workflow Orchestrator、Preview Review、Edit Workflow。
 

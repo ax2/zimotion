@@ -4,6 +4,16 @@ ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编�
 
 [编程指南](docs/design/14-PROGRAM-AUTHORING.md) · [AI 写代码与审阅](docs/design/17-ASSISTED-AUTHORING.md) · [可视调参](docs/design/21-INPUT-CONTROLS.md) · [批量生产](docs/design/22-BATCH.md) · [同帧选稿](docs/design/18-COMPARE-INPUTS.md) · [字幕与文字排版](docs/design/19-CAPTIONS.md) · [视频选片](docs/design/20-VIDEO.md) · [素材与声音](docs/design/15-MEDIA.md) · [视觉编程](docs/design/16-VISUAL-TOOLS.md) · [路径、排字与主体留位](docs/design/23-PATHS.md) · [图层和混合](docs/design/24-COMPOSITING.md) · [修改转场](docs/design/25-TRANSITIONS.md) · [逐帧复查](docs/design/26-REVIEW.md) · [当前交付与下一步](docs/DELIVERY-PLAN.md) · [主视觉与成片评审](docs/design/13-ART-DIRECTION.md) · [同类产品研究](docs/design/12-COMPETITIVE-RESEARCH.md)
 
+## 从原文做口播视频
+
+让 AI 先做编导，再按每句录音的实际时长写程序。用户可以保留原话、指定关键数字，换用自己的声音，拿到可编辑场景、字幕和多画幅输出。见[口播工作流](docs/design/29-NARRATION.md)。
+
+```sh
+pnpm zimotion story article.txt --instruction "将这段内容做成未来风格的口播视频"
+```
+
+这个命令在本地准备给 WorkBuddy 等外部 Agent 的请求和脚本格式。Agent 填写口播稿后用 `narrate` 校时，用 `context --story` 和 `revise` 编写场景。希望调用内置模型时，可显式用 `direct` 生成口播稿或继续到待审程序。镜头内容、色彩和绘制方式由作者设计。
+
 ## 快速开始
 
 需要 Node.js 24.12 或更新版本、pnpm 11.28.5 和 Chromium。导出视频时还需要支持 `libx264` 的 FFmpeg，有声导出还需 `aac` 编码器，可从 PATH 查找或通过 `ZIMOTION_FFMPEG` 指定。

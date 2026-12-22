@@ -21,6 +21,7 @@
     "packages/*/src/**/*.ts",
     "packages/application/templates/art/*.ts",
     "packages/application/templates/program.zim/**/*.ts",
+    "packages/application/templates/narration/**/*.ts",
     "examples/**/*.ts"
   ]
 }

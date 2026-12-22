@@ -1,3 +1,23 @@
+export { directStory, type DirectionProviders } from "./direct.js";
+export {
+  createRecordingProvider,
+  createWindowsSpeechProvider,
+  type SpeechProvider,
+  type SpeechRequest,
+} from "./speech.js";
+export { narrateStory, type NarrationOptions } from "./narration.js";
+export {
+  parseStory,
+  prepareStory,
+  readStoryText,
+  readStory,
+  createStory,
+  createOpenAIStoryProvider,
+  type Story,
+  type StorySegment,
+  type StoryRequest,
+  type StoryProvider,
+} from "./story.js";
 export {
   checkBatch,
   type BatchCheck,
