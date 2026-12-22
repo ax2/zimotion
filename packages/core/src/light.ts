@@ -1,6 +1,12 @@
 import { frameRandom } from "./clock.js";
-import { validateRect, type Rect } from "./layout.js";
+import {
+  validatePixelBuffer,
+  validateRect,
+  type PixelBuffer,
+  type Rect,
+} from "./layout.js";
 import { srgbToLinear, linearToSrgb } from "./color.js";
+export type { PixelBuffer } from "./layout.js";
 
 export interface LightStreak {
   /** Clockwise radians in the final canvas. 0 is horizontal. */
@@ -38,11 +44,6 @@ export interface LightOptions {
   /** Monochrome noise, in sRGB units. Pass a frame-specific seed for moving grain. */
   readonly grain?: number;
   readonly seed?: string;
-}
-export interface PixelBuffer {
-  readonly data: Uint8ClampedArray;
-  readonly width: number;
-  readonly height: number;
 }
 interface LightLevel {
   width: number;
@@ -350,15 +351,7 @@ export function gradePixels(
   }: LightOptions = {},
 ) {
   const { width, height, data } = pixels;
-  if (
-    !Number.isInteger(width) ||
-    !Number.isInteger(height) ||
-    width < 1 ||
-    height < 1 ||
-    !(data instanceof Uint8ClampedArray) ||
-    data.length !== width * height * 4
-  )
-    throw new RangeError("Expected tightly packed RGBA8 pixels");
+  validatePixelBuffer(pixels);
   range(bloom, 0, 8, "bloom");
   range(threshold, 0, 1, "threshold");
   range(levels, 1, 10, "levels");

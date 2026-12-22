@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   colorRamp,
   contrastRatio,
+  chooseTextPlacement,
   oklch,
   mixColor,
   linearToSrgb,
@@ -521,6 +522,154 @@ function buffer(width, height, rgba) {
   for (let k = 0; k < data.length; k += 4) data.set(rgba, k);
   return { width, height, data };
 }
+
+test("type samples every touched pixel and keeps one placement and one color across poses", () => {
+  const black = [0, 0, 0, 255],
+    white = [255, 255, 255, 255];
+  const a = buffer(6, 2, black),
+    b = buffer(6, 2, black);
+  const left = { x: 0, y: 0, width: 3, height: 2 };
+  const right = { ...left, x: 3 };
+  // One bright pixel, at the very last column and row of the left candidate.
+  b.data.set(white, (6 + 2) * 4);
+  const options = {
+    boxes: [null, left, right],
+    colors: ["#000", "#edd", "#fff"],
+  };
+  const fresh = structuredClone({ a, b, options });
+  const choice = chooseTextPlacement([a, b], options);
+  assert.deepEqual(choice, {
+    index: 2,
+    box: right,
+    color: "#edd",
+    contrast: contrastRatio("#edd", "#000"),
+    variation: 0,
+  });
+  assert.deepEqual(chooseTextPlacement([b, a, b], options), choice);
+  assert.equal(chooseTextPlacement(a, options).index, 1);
+  assert.equal(
+    chooseTextPlacement([a, b], { ...options, boxes: [left] }),
+    null,
+  );
+  assert.equal(
+    chooseTextPlacement(b, { ...options, boxes: [{ ...left, width: 2 }] })
+      .color,
+    "#edd",
+  );
+  assert.equal(
+    chooseTextPlacement(b, { ...options, boxes: [{ ...left, width: 2.001 }] }),
+    null,
+  );
+  const spot = { x: 2, y: 1, width: 1, height: 1 };
+  assert.equal(
+    chooseTextPlacement(b, { ...options, boxes: [spot], minContrast: 21 })
+      .color,
+    "#000",
+  );
+  assert.equal(
+    chooseTextPlacement([a, b], { ...options, boxes: [spot] }),
+    null,
+  );
+  assert.deepEqual({ a, b, options }, fresh);
+  assert.notEqual(choice.box, right);
+  b.data[3] = 254;
+  assert.equal(
+    chooseTextPlacement(b, { boxes: [left], colors: ["#000"], minContrast: 1 }),
+    null,
+  );
+  assert.equal(chooseTextPlacement(b, options).index, 2);
+});
+
+test("text placement prioritizes clear areas, uses both texture scales and preserves author ties", () => {
+  const pic = buffer(48, 16, [0, 0, 0, 255]);
+  const left = { x: 0, y: 0, width: 16, height: 16 },
+    right = { ...left, x: 32 };
+  const options = { boxes: [left, right], colors: ["#fff"] };
+  for (let y = 0; y < 16; y++)
+    for (let x = 8; x < 16; x++) pic.data[(y * 48 + x) * 4] = 128;
+  const first = chooseTextPlacement(pic, { ...options, boxes: [left] });
+  near(first.contrast, contrastRatio("#fff", "#800000"));
+  // Each row has one crossing at distance 1, two at distance 2.
+  near(first.variation, (128 / 255) * Math.sqrt(3 / (2 * (15 + 14))));
+  assert.equal(chooseTextPlacement(pic, options).index, 1);
+  const subject = { x: 20, y: -4, width: 10, height: 40 };
+  assert.equal(
+    chooseTextPlacement(pic, { ...options, obstacles: [null, subject], gap: 2 })
+      .index,
+    1,
+  );
+  assert.equal(
+    chooseTextPlacement(pic, { ...options, obstacles: [subject], gap: 2.1 })
+      .index,
+    0,
+  );
+  assert.equal(
+    chooseTextPlacement(pic, { ...options, obstacles: [subject], gap: 5 }),
+    null,
+  );
+  const next = buffer(48, 16, [0, 0, 0, 255]);
+  for (let y = 0; y < 16; y++)
+    for (let x = 40; x < 48; x++) next.data[(y * 48 + x) * 4] = 128;
+  assert.equal(chooseTextPlacement([pic, next], options).index, 0);
+  assert.equal(
+    chooseTextPlacement([next, pic], { ...options, boxes: [right, left] }).box
+      .x,
+    32,
+  );
+  assert.equal(
+    chooseTextPlacement(pic, {
+      ...options,
+      boxes: [{ ...left, x: -0.01 }, { ...right, y: 0.01 }, null],
+    }),
+    null,
+  );
+});
+
+test("placement validates the complete search before accepting even a perfect first match", () => {
+  const b = buffer(1, 1, [255, 255, 255, 255]),
+    box = { x: 0, y: 0, width: 1, height: 1 };
+  const options = { boxes: [box], colors: ["#000"] };
+  for (const bad of [
+    { colors: [] },
+    { colors: ["#abc1"] },
+    { colors: ["red"] },
+    { colors: Array(9).fill("#eee") },
+    { boxes: [] },
+    { boxes: Array(33).fill(null) },
+    { boxes: [box, { ...box, x: NaN }] },
+    { boxes: [box, { ...box, width: 0 }] },
+    { boxes: [{ ...box, x: 1e30 }] },
+    { obstacles: Array(65).fill(null) },
+    { obstacles: [{ ...box, y: Infinity }] },
+    { gap: -1 },
+    { gap: NaN },
+    { minContrast: 0.9 },
+    { minContrast: 21.1 },
+    { minContrast: Infinity },
+  ])
+    assert.throws(() => chooseTextPlacement(b, { ...options, ...bad }));
+  for (const bad of [
+    [],
+    Array(9).fill(b),
+    [b, { ...b, colorSpace: "display-p3" }],
+    [b, buffer(2, 1, [0, 0, 0, 0])],
+    { ...b, data: new Uint8Array(4) },
+    { ...b, width: 0 },
+    { ...b, height: 2 },
+  ])
+    assert.throws(() => chooseTextPlacement(bad, options));
+  const page = buffer(512, 512, [255, 255, 255, 255]);
+  const full = { ...box, width: 512, height: 512 };
+  const allowed = { ...options, boxes: Array(16).fill(full) };
+  const refs = Array(8).fill(page);
+  assert.equal(chooseTextPlacement(refs, allowed).index, 0);
+  assert.throws(
+    () =>
+      chooseTextPlacement(refs, { ...options, boxes: [...allowed.boxes, box] }),
+    /pixel budget/,
+  );
+});
+
 test("directional light follows output-space axes and half distances without feedback between passes", () => {
   const axis = { angle: 0, halfLength: 18, strength: 2 };
   const render = (axes, alpha = 255, bloom = 0) => {

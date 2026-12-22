@@ -140,6 +140,8 @@ node $zi produce idea.zim delivery --check-proofs --render --workers 2 --wait
 
 画面已有集中亮点时，可用 [`streaks`](.versions/{{revision}}/docs/design/16-VISUAL-TOOLS.md#从亮点拉出定向光芒) 控制定向光。用 `sdk --module light` 取接口和范围。先保留一张无光效的高峰帧，按画幅短边设置衰减长度，用 `protect` 给字幕、标题或标志留出区域，最后排字。对照原图和实际播放，检查光效是否妨碍阅读。
 
+背景复杂时，用 [`chooseTextPlacement`](.versions/{{revision}}/docs/design/16-VISUAL-TOOLS.md#在实际背景上给标题选位) 比较排字候选。用 `sdk --module layout --module canvas` 查看接口。先用 `measureTextBlock` 获取各候选的墨迹，明确保护主体。对每个画幅单独选位，视频用固定的一组参考姿态锁住整镜。返回 `null` 时调整构图或绘制底板，再检查样图。
+
 从原文到成片可参考 [在线与离线验收路径](.versions/{{revision}}/docs/design/34-LIVE-AUTHORING.md)。用 `quality --verify-captions --verify-seek` 检查视频。看到 `caption_unchanged` 时复核字幕被遮挡、写死或仅作时间信号的可能性，特别是片尾。原始 PNG、真实口播稿与字幕分别核对。不要只看检查项数量判断美感。
 
 两版视频帧数、画幅和帧率一致时，可从 `render` 或 `produce` 取对应的作业目录，执行 [`compare-frames`](.versions/{{revision}}/docs/design/26-REVIEW.md#比较两版成片的指定区域) 逐帧检查。例为 `node $zi compare-frames $oldJob $newJob output/recheck --x 0 --y 588 --width 1280 --height 132 --proof --wait`。按实际画幅替换矩形。确认 `phase` 为 `succeeded`，再看 `output.region.changedFrames`、`ranges` 和 `peak`。有变化时用 `output.proof.path` 看区域对照。对照图留在本地，未经授权不发送。

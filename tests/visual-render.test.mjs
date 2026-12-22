@@ -9,6 +9,106 @@ import { createBrowserRenderer } from "../dist/packages/browser/src/renderer.js"
 import { browserOptions, loadDemo } from "../scripts/fixtures.mjs";
 
 test(
+  "a title keeps one clear position through a moving stripe and reflows on a light portrait",
+  { timeout: 90000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-type-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await writeFile(
+      join(root, "ink.ts"),
+      `import {chooseTextPlacement} from "/@zimotion/v1/layout.js";
+import {defineCanvas,measureTextBlock,fitText} from "/@zimotion/v1/canvas.js";
+export default defineCanvas((c,{frame,view:{width:w,height:h}})=>{
+ const wide=w>h;
+ const cells=[0,1].map(i=>wide?{x:w*i/2,y:0,width:w/2,height:h}:{x:0,y:h*i/2,width:w,height:h/2});
+ const style={family:"sans-serif",min:16,max:24,weight:700};
+ const title="VIA";
+ const boxes=cells.map(r=>measureTextBlock(c,title,r,style).ink);
+ function paint(f:number){
+  c.fillStyle=wide?"#101820":"#f1ddac"; c.fillRect(0,0,w,h);
+  c.fillStyle=wide?"#fff":"#101820";
+  if(wide)c.fillRect(w/4-f,0,2*f,h);
+  else c.fillRect(0,3*h/4-f,w,2*f);
+ }
+ const refs=(frame%2?[3,0]:[0,3]).map(f=>{paint(f);return c.getImageData(0,0,w,h)});
+ const pick=chooseTextPlacement(refs,{boxes,colors:["#101820","#fff"]});
+ if(!pick || pick.index!==(wide?1:0))throw new Error("Unexpected title slot");
+ paint(frame);
+ c.fillStyle=pick.color;
+ fitText(c,title,cells[pick.index]!,style);
+});`,
+    );
+    for (const [width, height] of [
+      [256, 128],
+      [128, 256],
+    ]) {
+      await writeFile(
+        join(root, "zimotion.json"),
+        JSON.stringify({
+          schemaVersion: 2,
+          width,
+          height,
+          durationFrames: 4,
+          fps: { numerator: 24, denominator: 1 },
+          shots: [
+            {
+              id: "type",
+              scene: "ink",
+              startFrame: 0,
+              endFrame: 4,
+              sourceStartFrame: 0,
+            },
+          ],
+          scenes: [
+            {
+              id: "ink",
+              kind: "typescript",
+              durationFrames: 4,
+              entry: "ink.js",
+            },
+          ],
+        }),
+      );
+      const { project, resources } = openProject(root);
+      const workers = [];
+      try {
+        for (let i = 0; i < 2; i++)
+          workers.push(
+            await createBrowserRenderer(project, resources, browserOptions()),
+          );
+        const frames = [];
+        for (let f = 0; f < 4; f++) frames.push(await workers[0].capture(f));
+        const wide = width > height;
+        const cut = (p) =>
+          PNG.sync
+            .read(p)
+            .data.filter((_, i) =>
+              wide
+                ? Math.floor(i / 4) % width >= width / 2
+                : i < 2 * width * height,
+            );
+        const title = cut(frames[0]);
+        const ink = title.filter(
+          (v, i) => i % 4 === 0 && (wide ? v > 210 : v < 45),
+        );
+        assert.ok(ink.length > 60);
+        for (const f of [2, 0, 3, 1]) {
+          assert.deepEqual(cut(frames[f]), title);
+          if (f) assert.ok(!frames[f].equals(frames[f - 1]));
+          for (const image of await Promise.all(
+            workers.map((w) => w.capture(f)),
+          ))
+            assert.ok(image.equals(frames[f]));
+        }
+      } finally {
+        await Promise.all(workers.map((w) => w.close()));
+        for (const w of workers) assert.equal(w.isConnected(), false);
+      }
+    }
+  },
+);
+
+test(
   "HTML streaks track a rotating light axis while the foreground stays sharp in random-access renders",
   { timeout: 90000 },
   async (t) => {

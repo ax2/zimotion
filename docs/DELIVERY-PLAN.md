@@ -10,6 +10,7 @@
 
 | 次序与状态 | 范围和依赖 | 退出证据 |
 |---|---|---|
+| P0 · 在实际背景上排字，本机已验证 | ZM-257。按[候选墨迹、保留区和背景像素](design/16-VISUAL-TOOLS.md#在实际背景上给标题选位)选位置与字色，可用多姿态固定选择。 | 模型方封面另存改编，独立程序五组输入共 20 张样图，长标题只改变排字区。另验移动亮条、双进程与跨画幅。[实测](design/34-LIVE-AUTHORING.md#按实际背景给标题选位) · [数值](../tests/visual.test.mjs) · [实图](../tests/visual-render.test.mjs) |
 | P0 · 在原帧中核对指定位置，本机已验证 | ZM-256。[比较两次成功渲染](design/26-REVIEW.md#比较两版成片的指定区域)的全部原图，按需生成局部对照图。 | 五组 2,764 对原帧，找回抽查遗漏的连续 19 帧变化。两支修正稿的字幕区域逐帧一致。[实测范围](design/34-LIVE-AUTHORING.md#定向光与排字复测) · [数值和异常](../tests/frame-comparison.test.mjs) · [CLI 与 MCP](../tests/mcp-render.test.mjs) |
 | P0 · 定向光与排字，本机已验证 | ZM-356。按现有亮点生成[带方向的反光](adr/086-light-streaks.md)。可用排字矩形保护前景和背景。 | 两份不同程序共 1,130 帧，逐帧核对保护区与压缩结果。独立工程四种画幅。[实际改编与发现的问题](design/34-LIVE-AUTHORING.md#定向光与排字复测) · [数值测试](../tests/visual.test.mjs) · [并行实图](../tests/visual-render.test.mjs) |
 | P1 · 交付时选择 MP4 画质，本机已验证 | ZM-355。单片、生产、批量与交接保留[指定的画质选择](adr/085-video-quality.md)。 | 两份可编辑工程共 581 张原帧、五张静图与配音保持一致。全片解码[核对细节与体积](design/34-LIVE-AUTHORING.md#比较成片和原图的差异)。[失败恢复](../tests/job-render.test.mjs) · [批量核验](../tests/batch-render.test.mjs) · [交接复核](../tests/program-render.test.mjs) |

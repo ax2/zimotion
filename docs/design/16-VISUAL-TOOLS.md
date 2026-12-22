@@ -2,6 +2,50 @@
 
 这些接口在场景 SDK v1 中。单张封面、横幅、信息图、产品转台和长片可以自由组合相同的组件。将构图与动作写进自己的 TS 函数或 HTML 模块，数据与题材留在工程内。使用这些模块无需外部模型、着色器包或额外服务。
 
+## 在实际背景上给标题选位
+
+先画背景、主体和光影。用 `measureTextBlock` 测量同一标题在几种可接受构图中的墨迹。把这些矩形与指定的候选色交给 `layout` 的 `chooseTextPlacement`。例如横幅的左右两端可以选，方图和竖图则在顶部和底部选。给产品、人物和其他重要细节留出明确的保留区。
+
+```ts
+import { fitText, measureTextBlock } from "/@zimotion/v1/canvas.js";
+import { chooseTextPlacement, type Rect } from "/@zimotion/v1/layout.js";
+
+// 背景已经绘制完毕。用画布像素坐标，保持默认变换和不透明画笔。
+function paintTitle(c: CanvasRenderingContext2D, text: string, keep: Rect[]) {
+  const { width: w, height: h } = c.canvas;
+  const s = Math.min(w, h);
+  const layouts = w / h > 1.5
+    ? [0.08, 0.54].map(x => ({ x: x * w, y: h * 0.36, width: w * 0.38, height: h * 0.28 }))
+    : [0.08, 0.74].map(y => ({ x: w * 0.08, y: y * h, width: w * 0.84, height: h * 0.18 }));
+  const style = {
+    min: Math.ceil(s * 0.032), max: Math.ceil(s * 0.092), maxLines: 2,
+    family: '"Microsoft YaHei", sans-serif', weight: 700, wrap: "balanced" as const,
+  };
+  const boxes = layouts.map(r => measureTextBlock(c, text, r, style).ink);
+  const pick = chooseTextPlacement(c.getImageData(0, 0, w, h), {
+    boxes, obstacles: keep, gap: s * 0.035, colors: ["#fff6dc", "#191622"],
+  });
+  if (!pick) return null;
+  c.save();
+  try {
+    c.fillStyle = pick.color;
+    fitText(c, text, layouts[pick.index]!, style);
+    return pick;
+  } finally {
+    c.restore();
+  }
+}
+```
+
+标题必须能在所给字号范围内排进各候选框。墨迹为空的 `null` 会被跳过。选好后用 `index` 取最初的排版区域，`box` 则是用于检查的墨迹范围。旋转或缩放文字时，先把墨迹四角换算到输出坐标。每种画幅独立测量。`measurePathText` 的墨迹也可作为候选。
+
+- **选色与留白**　每个位置最多试 8 个不透明十六进制色，返回第一个在所有被覆盖像素上都达到 `minContrast` 的颜色。默认下限 4.5。`contrast` 是实测最低值。碰到保留区内部、留白、画布外部或非完全不透明像素的位置会被排除。实色检查不覆盖半透明笔刷、阴影或后续合成。
+- **构图**　合格位置中优先选择纹理变化较小的区域，平手取先列出的位置。`variation` 在 0 至 1 之间，描述两种距离下局部颜色变化的均方根。主体内部也可能非常平滑，请用 `obstacles` 明确保护。没有可用位置时返回 `null`。应更改构图、另选颜色或画好底板后再测。
+- **运动**　可以传 1 到 8 个同尺寸的 sRGB 背景。对每种颜色检查全部参考图，按各位置最复杂的那幅图比较纹理。先用一组固定姿态算好位置和颜色，再贯穿整镜使用。只在当前帧选位可能导致标题跳动。不要依赖先播放到某一帧才决定后续布局。取样以外的运动仍需复看。
+- **开销**　区域取画布内与墨迹矩形相交的全部像素，最多 32 个候选框、64 个障碍框。各可测框的像素数乘背景数量后合计不得超过 33,554,432，重复覆盖也计入。`getImageData` 需要读取画布，整屏读回可能很慢。可以只传包含所有候选的局部像素，同步平移各矩形坐标。
+
+见[选位参数](../../packages/core/src/text-placement-v1.schema.json)和[选择依据与计算限制](../adr/088-text-placement.md)。`sdk --module layout --module canvas` 可以查看本机版本的接口。已有工程须主动使用该函数，`quality` 仍独立检查排字范围和文字间相交。
+
 ## 先建立形体，再做光
 
 从[通用程序](14-PROGRAM-AUTHORING.md)起步。替换新工程中 `scenes/main.ts` 的内容，再运行 `produce`。这段程序把两个参数映射到空间中的点，因此改变 `point` 函数便能更换全部几何。改成单帧时，角度仍有明确定义。
@@ -168,6 +212,28 @@ function ribbon(u: number, frame: number, durationFrames: number) {
 - 整段循环用 `frame / durationFrames`，不在最后一帧重复起点。局部片段用自己的帧号和时长。相同坐标与种子可乱序重放。不要对历史帧依次累加扰动。
 
 [参数约束](../../packages/core/src/noise-field-v1.schema.json) · [算法和边界](../adr/083-noise-field.md) · [把纹理放到曲面上](28-MATERIALS.md#在一块曲面上画两种材质)
+
+## 让高光顺着折痕移动
+
+密集的褶皱、螺旋凹槽或编织物会放大网格近似误差。先让同一条棱沿固定 `u` 或 `v` 延伸，再转动截面。下面的每个重复单元都正好跨 12 格。褶皱半径只跟 `u` 有关，空间位置随 `v` 扭转。镶边纹理可用同一份 `ridge(u)`，避免亮线和凸棱走散。
+
+```ts
+import { surface } from "/@zimotion/v1/geometry.js";
+
+const count = 24;
+const turn = Math.PI * 2;
+const ridge = (u: number) => Math.cos(turn * count * u);
+const fluted = surface({
+  wrapU: true, uSegments: count * 12, vSegments: 64,
+  point(u, v) {
+    const a = turn * u + 0.64 * Math.sin(Math.PI * v);
+    const radius = 0.74 + 0.04 * ridge(u);
+    return [radius * Math.cos(a), radius * Math.sin(a), 2 * v - 1];
+  },
+});
+```
+
+若正面反光随折线出现锯齿，先单独关闭纹理和阴影，再用相同视角分别提高几何分段数和像素超采样。观察亮边是否与三角形边界一起移动。已在几何上削平的尖角无法靠增加每像素的采样数恢复。若保持同一形状需要对已有的角度函数求逆，先确认函数在每圈上严格单调，并检查首尾接缝。非单调形状要分段处理。
 
 ## 几何、材质和相机
 

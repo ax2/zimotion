@@ -34,7 +34,7 @@ export async function openCompositor(
     ],
   ]);
   for (const name of [
-    ...(withCaptions ? ["scene", "layout", "canvas"] : []),
+    ...(withCaptions ? ["scene", "color", "layout", "canvas"] : []),
     ...(withEffects
       ? ["clock", "validation", "animation", "motion", "composite"]
       : []),

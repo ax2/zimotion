@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import cueMap from "../../core/src/cue-map-v1.schema.json" with { type: "json" };
+import textPlacement from "../../core/src/text-placement-v1.schema.json" with { type: "json" };
 import noiseField from "../../core/src/noise-field-v1.schema.json" with { type: "json" };
 import lightOptions from "../../core/src/light-options-v1.schema.json" with { type: "json" };
 import stageOptions from "../../core/src/stage-options-v1.schema.json" with { type: "json" };
@@ -15,7 +16,7 @@ const catalog = new Map<string, string | null>([
   ["scene", "TypeScript scene entry, HTML frame bridge and resource cleanup"],
   [
     "layout",
-    "Responsive layout, safe margins and image placement with text and obstacle clearance",
+    "Responsive layout, safe margins, image clearance and text placement over one or more actual backgrounds",
   ],
   [
     "canvas",
@@ -110,6 +111,10 @@ export function getSceneSdk(modules?: readonly string[]) {
     schemaVersion: 1 as const,
     modules: publicModules.map((item) => ({
       ...item,
+      ...(item.name === "layout" &&
+        declarations.has(item.name) && {
+          textPlacementSchema: structuredClone(textPlacement),
+        }),
       ...(item.name === "light" &&
         declarations.has(item.name) && {
           lightOptionsSchema: structuredClone(lightOptions),

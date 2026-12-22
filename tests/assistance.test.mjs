@@ -80,7 +80,24 @@ test("SDK discovery uses the running version's public declarations, including tr
   );
   assert.match(light.declaration, /streaks\?: StreakOptions/);
   assert.ok(catalog.every((m) => !m.lightOptionsSchema));
+  assert.ok(catalog.every((m) => !m.textPlacementSchema));
   const subset = getSceneSdk(["canvas", "stage"]).modules;
+  const layout = subset.find((m) => m.name === "layout");
+  assert.match(layout.declaration, /chooseTextPlacement/);
+  assert.deepEqual(
+    layout.textPlacementSchema,
+    JSON.parse(
+      await readFile("packages/core/src/text-placement-v1.schema.json", "utf8"),
+    ),
+  );
+  assert.equal(layout.textPlacementSchema.properties.minContrast.default, 4.5);
+  assert.equal(layout.textPlacementSchema.properties.boxes.maxItems, 32);
+  assert.equal(layout.textPlacementSchema.properties.colors.maxItems, 8);
+  const opaque = new RegExp(
+    layout.textPlacementSchema.properties.colors.items.pattern,
+  );
+  assert.ok(opaque.test("#acFf") && opaque.test("#0011eeFF"));
+  assert.ok(!opaque.test("#ffeeff55") && !opaque.test("#1234"));
   const schemas = subset.filter((m) => m.materialSchema);
   assert.deepEqual(
     schemas.map((m) => m.name),
@@ -210,6 +227,7 @@ test("offline CLI, stdio MCP and SDK expose identical scoped context without pai
   await writeFile(join(base, "scenes", "unused.html"), "unused private draft");
   const ctx = await prepareProgramDraft(base, brief);
   assert.match(ctx.request.instructions, /createSurfaceMask/);
+  assert.match(ctx.request.instructions, /along mesh rows or columns/);
   assert.match(ctx.request.instructions, /createNoiseField/);
   const optical = await prepareProgramDraft(base, {
     ...brief,
@@ -224,8 +242,18 @@ test("offline CLI, stdio MCP and SDK expose identical scoped context without pai
     modules: ["canvas"],
   });
   assert.doesNotMatch(flat.request.instructions, /createSurfaceMask/);
+  assert.doesNotMatch(flat.request.instructions, /along mesh rows or columns/);
   assert.doesNotMatch(flat.request.instructions, /createNoiseField/);
   assert.doesNotMatch(flat.request.instructions, /streaks/);
+  assert.match(flat.request.instructions, /chooseTextPlacement/);
+  const limited = await prepareProgramDraft(base, {
+    ...brief,
+    modules: ["color"],
+  });
+  assert.doesNotMatch(limited.request.instructions, /chooseTextPlacement/);
+  assert.ok(
+    !limited.request.input.sdk.modules.some((m) => m.textPlacementSchema),
+  );
   const client = await connect(root);
   t.after(() => client.close());
   const tools = await client.tools();

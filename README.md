@@ -30,6 +30,8 @@ pnpm zimotion story article.txt --instruction "将这段内容做成未来风格
 
 用 [`applyLight` 的定向光芒](docs/design/16-VISUAL-TOOLS.md#从亮点拉出定向光芒)让反射随画面里的亮点移动。可用同一个矩形为封面排字、给字幕留白，并保护这片区域免受定向光影响。
 
+用 [`chooseTextPlacement` 给文字选位](docs/design/16-VISUAL-TOOLS.md#在实际背景上给标题选位)。提供可用的构图和配色，程序按背景像素与主体保留区选择。多张参考画面可以共用一个位置与字色。
+
 两版渲染完成后，可用 [`compare-frames`](docs/design/26-REVIEW.md#比较两版成片的指定区域) 在原图中逐帧核对字幕、标志等位置。用 `--proof` 保存局部变化最多的那一帧的前后对照图。此操作不需要重新渲染。
 
 使用内置在线模型时，给命令加上 `--usage` 可查看[每次调用的用量和耗时](docs/design/32-PROVIDER-USAGE.md)。比较多个已交付的版本时，可以在本机[建立匿名审片页](docs/design/31-AUTHORING-BENCHMARK.md)。同一题可逐帧切换，分别记录原意、画面、动作和观看意愿。无需上传成片。

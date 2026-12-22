@@ -6,6 +6,7 @@ for (const name of [
   "assets-v1.schema.json",
   "motion-v1.schema.json",
   "cue-map-v1.schema.json",
+  "text-placement-v1.schema.json",
   "noise-field-v1.schema.json",
   "light-options-v1.schema.json",
   "material-v1.schema.json",
