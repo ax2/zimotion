@@ -1,4 +1,11 @@
 import { AuthoringError, assertAuthoringActive } from "./diagnostics.js";
+import {
+  failureStatus,
+  usageRecord,
+  type ResponseFormat,
+  type OpenAIUsage,
+  type OpenAIUsageListener,
+} from "./openai-usage.js";
 
 function fail(code: string, message: string, hint: string): never {
   throw new AuthoringError(code, "provider.openai", message, hint);
@@ -81,11 +88,12 @@ export async function requestStructuredOutput(
     instructions: string;
     input: unknown;
     schema: unknown;
-    name: string;
+    name: ResponseFormat;
     maxTokens: number;
     image?: Uint8Array;
   },
   signal?: AbortSignal,
+  onUsage?: OpenAIUsageListener,
 ) {
   assertAuthoringActive(signal);
   if (typeof model !== "string" || !model.trim() || model.length > 128)
@@ -104,70 +112,79 @@ export async function requestStructuredOutput(
   const deadline = AbortSignal.timeout(90_000);
   let response: Response;
   let body: unknown;
+  const started = performance.now();
+  let status: OpenAIUsage["status"] = "parsed";
   try {
-    response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      redirect: "error",
-      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-      headers: {
-        Authorization: "Bearer " + key,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: model.trim(),
-        instructions,
-        input: image
-          ? [
-              {
-                role: "user",
-                content: [
-                  { type: "input_text", text: JSON.stringify(input) },
-                  {
-                    type: "input_image",
-                    image_url:
-                      "data:image/png;base64," +
-                      Buffer.from(image).toString("base64"),
-                    detail: "high",
-                  },
-                ],
-              },
-            ]
-          : JSON.stringify(input),
-        store: false,
-        max_output_tokens: maxTokens,
-        text: {
-          format: {
-            type: "json_schema",
-            name,
-            strict: true,
-            schema,
-          },
+    try {
+      response = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        redirect: "error",
+        signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+        headers: {
+          Authorization: "Bearer " + key,
+          "Content-Type": "application/json",
         },
-      }),
-    });
-    if (!response.ok) await response.body?.cancel();
-    else body = await response.json();
-  } catch {
-    assertAuthoringActive(signal);
-    if (deadline.aborted)
+        body: JSON.stringify({
+          model: model.trim(),
+          instructions,
+          input: image
+            ? [
+                {
+                  role: "user",
+                  content: [
+                    { type: "input_text", text: JSON.stringify(input) },
+                    {
+                      type: "input_image",
+                      image_url:
+                        "data:image/png;base64," +
+                        Buffer.from(image).toString("base64"),
+                      detail: "high",
+                    },
+                  ],
+                },
+              ]
+            : JSON.stringify(input),
+          store: false,
+          max_output_tokens: maxTokens,
+          text: {
+            format: {
+              type: "json_schema",
+              name,
+              strict: true,
+              schema,
+            },
+          },
+        }),
+      });
+      if (!response.ok) await response.body?.cancel();
+      else body = await response.json();
+    } catch {
+      assertAuthoringActive(signal);
+      if (deadline.aborted)
+        fail(
+          "PROVIDER_TIMEOUT",
+          "OpenAI did not respond within 90 seconds",
+          "Retry when available or continue offline.",
+        );
       fail(
-        "PROVIDER_TIMEOUT",
-        "OpenAI did not respond within 90 seconds",
-        "Retry when available or continue offline.",
+        "PROVIDER_TRANSPORT",
+        "Could not read a response from OpenAI",
+        "Check network access and retry the request.",
       );
-    fail(
-      "PROVIDER_TRANSPORT",
-      "Could not read a response from OpenAI",
-      "Check network access and retry the request.",
-    );
-  }
-  assertAuthoringActive(signal);
-  if (!response.ok)
-    fail(
-      "PROVIDER_HTTP",
-      "OpenAI returned HTTP " + response.status,
-      "Check model access, credentials, account limits and network settings.",
-    );
+    }
+    assertAuthoringActive(signal);
+    if (!response.ok)
+      fail(
+        "PROVIDER_HTTP",
+        "OpenAI returned HTTP " + response.status,
+        "Check model access, credentials, account limits and network settings.",
+      );
 
-  return readResponse(body);
+    return readResponse(body);
+  } catch (error) {
+    status = failureStatus(error);
+    throw error;
+  } finally {
+    onUsage?.(usageRecord(name, status, started, body));
+  }
 }

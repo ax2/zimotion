@@ -4,6 +4,8 @@ ZiMotion 把文字策划、配音、视觉程序和正式渲染分开，方便�
 
 ## 内置模型
 
+可为 `direct` 和 `draft` 加上 `--usage` 查看每次请求的[返回用量和耗时](32-PROVIDER-USAGE.md)。未知值记为 null。
+
 从仓库运行 `pnpm build`。下面的 PowerShell 命令使用调用者选择的支持结构化输出的 OpenAI Responses 模型。仅在有权发送材料和使用账号额度时设置 `OPENAI_API_KEY` 并执行。模型名由调用者设置。每次选择新目录。
 
 ```powershell

@@ -102,6 +102,8 @@ function parse(spec) {
   return values;
 }
 let location = operation;
+let calls;
+const receipt = (output) => (calls ? { ...output, usage: calls } : output);
 try {
   let result;
   if (
@@ -116,6 +118,7 @@ try {
   } else {
     if (!command) throw argumentError("Unknown operation: " + operation);
     const values = parse(command);
+    if (values.usage) calls = [];
     location = resolve(
       values.project ??
         values.directory ??
@@ -124,12 +127,16 @@ try {
         values.output ??
         ".",
     );
-    result = await executeAuthoring(operation, values);
+    result = await executeAuthoring(
+      operation,
+      values,
+      calls ? { onUsage: (entry) => calls.push(entry) } : {},
+    );
   }
-  console.log(JSON.stringify(result));
+  console.log(JSON.stringify(receipt(result)));
   if (operation === "batch-check" && !result.valid) process.exitCode = 1;
 } catch (error) {
   const report = diagnostic(operation, error, location);
-  console.error(JSON.stringify(report));
+  console.error(JSON.stringify(receipt(report)));
   process.exitCode = report.code === "CLI_USAGE" ? 2 : 1;
 }

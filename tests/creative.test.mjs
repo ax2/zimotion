@@ -22,6 +22,26 @@ const fixturePath = fileURLToPath(
 const cli = fileURLToPath(new URL("../scripts/zimotion.mjs", import.meta.url));
 const run = promisify(execFile);
 
+test("a two-shot storyboard compiles without a detail shot", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "zimotion-two-shot-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const plan = structuredClone(fixture);
+  const [detail] = plan.outline.storyboard.splice(1, 1);
+  plan.request.durationSeconds -= detail.durationSeconds;
+  const { directory } = await buildCreativeProject(
+    plan,
+    join(root, "pair.zim"),
+  );
+  const { project } = openProject(directory);
+  assert.deepEqual(
+    project.shots.map(({ startFrame, endFrame }) => [startFrame, endFrame]),
+    [
+      [0, 90],
+      [90, 210],
+    ],
+  );
+});
+
 test("a provider and an external creative plan build the same editable project", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "zimotion-creative-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -130,7 +150,10 @@ test("OpenAI Responses uses the outline schema, and incomplete, refused, invalid
     else process.env.OPENAI_API_KEY = original;
   });
   const file = join(root, "plan.json");
-  const provider = createOpenAIPlanningProvider("fixture-model");
+  const usage = [];
+  const provider = createOpenAIPlanningProvider("fixture-model", (entry) =>
+    usage.push(entry),
+  );
   const envelope = (part, status = "completed") => ({
     status,
     output: [{ type: "reasoning" }, { type: "message", content: [part] }],
@@ -171,6 +194,7 @@ test("OpenAI Responses uses the outline schema, and incomplete, refused, invalid
     code: "PROVIDER_CONFIG",
   });
   assert.equal(fetch.mock.callCount(), 0);
+  assert.deepEqual(usage, []);
   process.env.OPENAI_API_KEY = "unit-test-credential";
   for (const [body, code] of [
     [
@@ -213,4 +237,25 @@ test("OpenAI Responses uses the outline schema, and incomplete, refused, invalid
   reply = output(fixture.outline);
   await planToFile(fixture.request, file, provider);
   assert.deepEqual(JSON.parse(await readFile(file, "utf8")), fixture);
+  assert.deepEqual(
+    usage.map((x) => x.status),
+    [
+      "refused",
+      "incomplete",
+      "invalid",
+      "parsed",
+      "http_error",
+      "cancelled",
+      "parsed",
+    ],
+  );
+  assert.ok(
+    usage.every(
+      (x) => x.step === "plan" && x.totalTokens === null && x.elapsedMs >= 0,
+    ),
+  );
+  assert.doesNotMatch(
+    JSON.stringify(usage),
+    /private reply|unit-test-credential|fixture-model/,
+  );
 });

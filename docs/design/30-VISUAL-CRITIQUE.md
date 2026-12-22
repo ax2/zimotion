@@ -1,6 +1,6 @@
 # 让模型看见选定画面
 
-适用于普通 TS、HTML、单张图片和有声视频。先看正在评的版本，再决定是否需要改。审片模型只能看到选定缩略图，对运动和声音应另行检查。实施范围见 [ADR-066](../adr/066-visual-critique.md)。
+适用于普通 TS、HTML、单张图片和有声视频。先看正在评的版本，再决定是否需要改。审片模型可看选定缩略图和明确附带的文字，对运动和声音应另行检查。实施范围见 [ADR-066](../adr/066-visual-critique.md)。
 
 ## 先在本机确认
 
@@ -21,6 +21,22 @@ $preview.request
 
 `evidence` 不运行场景、不调用模型。它会核对报告对应的工程、输入、画幅、时间和每张原图的像素摘要，按固定帧文件名读取原图。透明区域按黑底处理，不复制文件元数据。图片中可见的内容本身仍可能敏感。
 
+## 可选的原文核对
+
+口播项目可以另选 [Story v1](29-NARRATION.md) 作为评审依据。比如原文说“发车间隔缩短”，数字核对无法判断画面大标题里的“提速”是否误导。用以下指令在本机核对要交给审片者的图文。
+
+```powershell
+$reference = @('--reference-story', 'story.json')
+$preview = node scripts/zimotion.mjs evidence $project $qa.report output/with-source.png --instruction $instruction @chosen @reference | ConvertFrom-Json
+$preview.request.input.frames | ConvertTo-Json -Depth 6
+```
+
+核对 `reference.quote` 和 `reference.narration`。前者是稿件中可在原文找到的连续引句，后者是该镜的口播句。引句即使很短也可能包含整篇原文。程序会先验证整稿与字幕、语言、镜头和区间的对应关系。只把所选帧对应的文字加入请求。无法据此判断所有事实或验证实际发音。批注也可能复述原文。
+
+确认允许转交所选文字与画面后，使用在线审片时在下方 `critique` 命令加上相同的 `@reference`。没有核对引句的需求时，两次均省略该参数。选中的引句或口播内容变化，须重新检查请求摘要。原有 `--story` 用于写程序，不会开启原文核对。两者独立。
+
+SDK 的 `EvidenceOptions.referenceStory` 接受 Story v1 对象。MCP 的 `zimotion_evidence` 可使用 `referenceStory` 对象或工作区内的文件路径。若宿主会转发参数，应确认它有权读取所传完整材料。见 [ADR-068](../adr/068-selected-story-references.md)。
+
 ## 外部创作助手
 
 使用 `zimotion_evidence` 时，在工作区内指定 project、report、output、instruction 和 frames。检查返回的 PNG 和对应的 samples。只对看到的画面写出可以复查的判断，例如“第 0 帧数字与暗底对比太低，保留字号，取消入场的透明度变化”。不要根据几张图片推断整片或声音。
@@ -29,7 +45,9 @@ $preview.request
 
 ## 显式使用在线模型
 
-确认可把画面和要求发送到所选模型、允许使用账号额度后，选择支持图片输入和结构化输出的 OpenAI Responses 模型。沿用 `OPENAI_API_KEY`。模型接收与预览时相同的指令、图像、帧号、尺寸、帧率和所选帧的检查代码。不附加原文、源文件、原始报告、路径或音轨。
+需要区分审片与改稿消耗时，为 `critique` 加上 `--usage`，运行失败时检查诊断中的[用量记录](32-PROVIDER-USAGE.md)。
+
+确认可把画面和要求发送到所选模型、允许使用账号额度后，选择支持图片输入和结构化输出的 OpenAI Responses 模型。沿用 `OPENAI_API_KEY`。模型接收与预览时相同的指令、图像、帧号、尺寸、帧率和所选帧的检查代码。默认不带原文。只有指定 `--reference-story` 时，才额外附带选中镜头的引句和口播句。审片请求不另附源文件、原始报告、路径或音轨。
 
 ```powershell
 node scripts/zimotion.mjs critique $project $qa.report output/notes.json --model $model --instruction $instruction @chosen --evidence-sha256 $preview.evidenceSha256

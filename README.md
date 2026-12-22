@@ -16,7 +16,9 @@ pnpm zimotion story article.txt --instruction "将这段内容做成未来风格
 
 ## 让 AI 看图改稿
 
-已审查的普通工程可用 `quality` 生成实图报告，再用 `evidence` 查看选定帧。外部 Agent 可把逐帧批注交给 `context`。显式使用在线 `critique` 时先核对缩略图，按需生成一份待审程序。见[选帧与审片](docs/design/30-VISUAL-CRITIQUE.md)。
+已审查的普通工程可用 `quality` 生成实图报告，再用 `evidence` 查看选定帧。口播工程可选择 `--reference-story story.json`，一并核对所选镜头的原文引句和口播。外部 Agent 可把逐帧批注交给 `context`。显式使用在线 `critique` 时先核对缩略图和请求内容，按需生成一份待审程序。见[选帧与审片](docs/design/30-VISUAL-CRITIQUE.md)。
+
+使用内置在线模型时，给命令加上 `--usage` 可查看[每次调用的用量和耗时](docs/design/32-PROVIDER-USAGE.md)。比较多个已交付的版本时，可以在本机[建立匿名审片页](docs/design/31-AUTHORING-BENCHMARK.md)。同一题可逐帧切换，分别记录原意、画面、动作和观看意愿。无需上传成片。
 
 ## 快速开始
 

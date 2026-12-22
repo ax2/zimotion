@@ -42,6 +42,12 @@
           "uniqueItems": true,
           "x-flag": "frame"
         },
+        "referenceStory": {
+          "type": "string",
+          "minLength": 1,
+          "x-flag": "reference-story",
+          "description": "Include source quotes and narration for selected shots in the evidence request."
+        },
         "data": {
           "type": "string",
           "minLength": 1
@@ -97,9 +103,19 @@
           "uniqueItems": true,
           "x-flag": "frame"
         },
+        "referenceStory": {
+          "type": "string",
+          "minLength": 1,
+          "x-flag": "reference-story",
+          "description": "Share selected quotes and narration with the model only if included in the approved evidence."
+        },
         "data": {
           "type": "string",
           "minLength": 1
+        },
+        "usage": {
+          "type": "boolean",
+          "description": "Return per-attempt token counts and elapsed time, including on operation failure."
         },
         "model": {
           "type": "string",
@@ -290,6 +306,10 @@
         "directory": {
           "type": "string",
           "minLength": 1
+        },
+        "usage": {
+          "type": "boolean",
+          "description": "Return per-attempt token counts and elapsed time, including on operation failure."
         },
         "model": {
           "type": "string",
@@ -494,6 +514,10 @@
         "output": {
           "type": "string",
           "minLength": 1
+        },
+        "usage": {
+          "type": "boolean",
+          "description": "Return per-attempt token counts and elapsed time, including on operation failure."
         },
         "model": {
           "type": "string",
@@ -1157,6 +1181,10 @@
         "destination": {
           "type": "string",
           "minLength": 1
+        },
+        "usage": {
+          "type": "boolean",
+          "description": "Return per-attempt token counts and elapsed time, including on operation failure."
         },
         "model": {
           "type": "string",

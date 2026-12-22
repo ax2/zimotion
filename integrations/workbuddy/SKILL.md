@@ -35,7 +35,7 @@ Set-Location -LiteralPath $run.FullName
 1. 将原文保存到独立工作区的 UTF-8 article.txt，按用户原话调用 `story`，根据返回的格式写出 story.json。原样保留 request，检查每句能在原文找到依据、数字和单位准确，口播适合听。需要原文逐字朗读时带 `--verbatim`。
 2. 用用户指定的录音或本地已安装的合成语音校时。不要伪造素材授权。使用合成音时告诉用户。校时稿只用于试听和定位。
 3. 按实际时间轴创作视觉程序，每次依据原文和目标受众重新设计，兼顾画面层次与阅读节奏。封面重新构图，视频用活动字幕和实测声音。按 context 的 baseSha256 提交完整场景改稿，保留原版。先审查源码再运行。
-4. 查看实际预览和审片报告，修改看不清的文字、无意义的运动和声画错位，复看切点和邻镜。核对音轨、时长、字幕及两种封面。仅在作业成功后交付工程、视频、字幕和图片。
+4. 查看实际预览和审片报告，修改看不清的文字、无意义的运动和声画错位，复看切点和邻镜。也要核对标题、图形与原文指的是不是同一指标、同一单位和同一时段。可用 `evidence --reference-story story.json` 在本机逐帧查看所选引句与口播句，不要擅自转交原文。核对音轨、时长、字幕及两种封面。仅在作业成功后交付工程、视频、字幕和图片。
 
 ```powershell
 $zi = Join-Path $engine "scripts/zimotion.mjs"
@@ -50,6 +50,15 @@ node $zi diff timed.zim film.zim comparison
 node $zi quality film.zim review --variant film --audio --verify-seek
 node $zi caption-export film.zim speech.srt --id speech
 node $zi produce film.zim delivery --render --workers 2 --wait
+```
+
+## 对比多份成片
+
+需要匿名比较时，读快照中的 `docs/design/31-AUTHORING-BENCHMARK.md`。将同一原文的多份 production.json 保存在用户工作区。用实际成片报告填写路径和适配情况。已有同一成片时用 reused，缺失成本留空。运行以下命令。批次下的 view 目录只用于授权观看，audit.json 含版本对应关系，应单独保存。没有收到真实票据时不填写观众偏好。
+
+```powershell
+$trial = Join-Path $engine "scripts/authoring-trial.mjs"
+node $trial prepare trial.json evaluation
 ```
 
 ## 优先创作可修改的程序

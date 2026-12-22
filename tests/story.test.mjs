@@ -297,15 +297,27 @@ test("explicit Responses transport splits editorial work and artwork, with no ex
       ],
     });
   });
+  const usage = [];
+  const collect = (entry) => usage.push(entry);
   const providers = {
-    writer: createOpenAIStoryProvider("author"),
-    production: { speech, artist: createOpenAIProgramProvider("artist") },
+    writer: createOpenAIStoryProvider("author", collect),
+    production: {
+      speech,
+      artist: createOpenAIProgramProvider("artist", collect),
+    },
   };
   const result = await directStory(request, join(root, "job"), providers, {
     template: "page",
   });
   assert.equal(result.status, "needs-review");
   assert.deepEqual(result.draft.changed, ["scenes/main.html"]);
+  assert.deepEqual(
+    usage.map((x) => [x.step, x.status, x.inputTokens]),
+    [
+      ["story", "parsed", null],
+      ["program", "parsed", null],
+    ],
+  );
   assert.equal(bodies.length, 2);
   assert.deepEqual(JSON.parse(bodies[0].input), prepareStory(request).request);
   assert.equal(JSON.parse(bodies[1].input).story.segments[1].startFrame, 4);

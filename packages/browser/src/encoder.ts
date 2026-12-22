@@ -11,9 +11,9 @@ import type { Resources } from "./renderer.js";
 
 const run = promisify(execFile);
 
-function validateVideoPackets(
+export function validateVideoPackets(
   report: string,
-  project: Project,
+  project: Pick<Project, "width" | "height" | "fps" | "durationFrames">,
   hasAudio: boolean,
 ) {
   const lines = report.trim().split(/\r?\n/u);

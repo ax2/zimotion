@@ -29,6 +29,52 @@
     },
     "hint": {
       "type": "string"
+    },
+    "usage": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step",
+          "status",
+          "elapsedMs",
+          "inputTokens",
+          "cachedInputTokens",
+          "outputTokens",
+          "reasoningTokens",
+          "totalTokens"
+        ],
+        "properties": {
+          "step": { "enum": ["plan", "story", "program", "critique"] },
+          "status": {
+            "enum": [
+              "parsed",
+              "incomplete",
+              "refused",
+              "invalid",
+              "cancelled",
+              "timeout",
+              "http_error",
+              "transport_error"
+            ]
+          },
+          "elapsedMs": { "type": "integer", "minimum": 0 },
+          "inputTokens": { "$ref": "#/$defs/tokenCount" },
+          "cachedInputTokens": { "$ref": "#/$defs/tokenCount" },
+          "outputTokens": { "$ref": "#/$defs/tokenCount" },
+          "reasoningTokens": { "$ref": "#/$defs/tokenCount" },
+          "totalTokens": { "$ref": "#/$defs/tokenCount" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "tokenCount": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 9007199254740991
     }
   }
 }

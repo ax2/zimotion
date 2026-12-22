@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import {
@@ -40,7 +43,7 @@ const answer = {
     },
   ],
 };
-async function fixture(t) {
+async function fixture(t, reference) {
   const root = await mkdtemp(join(tmpdir(), "zm-evidence-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const project = join(root, "project"),
@@ -60,6 +63,20 @@ async function fixture(t) {
     schemaVersion: 2,
     ...layout,
     inputs,
+    ...(reference && {
+      captions: [
+        {
+          id: "speech",
+          language: reference.script.language,
+          mode: "scene",
+          cues: reference.script.segments.map((s, i) => ({
+            startFrame: 3 * i,
+            endFrame: 3 * i + 3,
+            text: s.narration,
+          })),
+        },
+      ],
+    }),
     scenes: [{ id: "scene", entry, kind: "html", durationFrames: 6 }],
     shots: [
       {
@@ -220,6 +237,239 @@ test("selection binds measured pixels, excludes unrelated evidence and produces 
     await mcp.close();
   }
 });
+test("selected speech references are explicit, transcript checked and included in the approved evidence only", async (t) => {
+  const referenceStory = {
+    schemaVersion: 1,
+    request: {
+      source:
+        "Private preface. At dusk the interval was ten minutes. Other unpublished sentence.",
+      instruction: "Private request.",
+    },
+    script: {
+      title: "Private draft title",
+      language: "en-US",
+      direction: "Private direction",
+      segments: [
+        {
+          id: "intro",
+          quote: "At dusk the interval was ten minutes.",
+          narration: "The gap was ten minutes.",
+          visual: "Private staging",
+        },
+        {
+          id: "turn",
+          quote: "Other unpublished sentence.",
+          narration: "Second hidden cue.",
+          visual: "Unselected",
+        },
+      ],
+    },
+  };
+  const { project, root, file, out } = await fixture(t, referenceStory);
+  const brief = { instruction: "Check the chart.", frames: [1] };
+  const plain = await prepareVisualEvidence(
+    project,
+    file,
+    join(root, "plain.png"),
+    brief,
+  );
+  const packet = await prepareVisualEvidence(
+    project,
+    file,
+    join(root, "with.png"),
+    { ...brief, referenceStory },
+  );
+  const expected = {
+    quote: "At dusk the interval was ten minutes.",
+    narration: "The gap was ten minutes.",
+  };
+  assert.deepEqual(packet.request.input.frames, [
+    { frame: 1, warnings: [], reference: expected },
+  ]);
+  assert.doesNotMatch(
+    JSON.stringify(packet.request),
+    /Private preface|Private request|Private draft|Private direction|Private staging|Other unpublished|Second hidden|Unselected|intro/,
+  );
+  assert.doesNotMatch(JSON.stringify(plain.request), /ten minutes/);
+  assert.notEqual(plain.evidenceSha256, packet.evidenceSha256);
+  assert.deepEqual(await readFile(plain.sheet), await readFile(packet.sheet));
+  let sent = 0;
+  const send = (ref) =>
+    critiqueProject(
+      project,
+      file,
+      out,
+      { ...brief, referenceStory: ref, evidenceSha256: packet.evidenceSha256 },
+      {
+        async inspect(request) {
+          sent++;
+          assert.deepEqual(request.input, packet.request.input);
+          return { entries: [answer.entries[0]] };
+        },
+      },
+    );
+  const altered = structuredClone(referenceStory);
+  altered.script.segments[0].quote = "the interval was ten minutes.";
+  await assert.rejects(send(altered), { code: "CRITIQUE_INPUT" });
+  await assert.rejects(send(undefined), { code: "CRITIQUE_INPUT" });
+  const mismatch = structuredClone(referenceStory);
+  mismatch.script.segments[1].narration = "A different line.";
+  await assert.rejects(send(mismatch), { code: "STORY_MISMATCH" });
+  assert.equal(sent, 0);
+  const story = join(root, "story.json");
+  await writeFile(story, JSON.stringify(referenceStory));
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    fileURLToPath(new URL("../scripts/zimotion.mjs", import.meta.url)),
+    "evidence",
+    project,
+    file,
+    join(root, "cli.png"),
+    "--instruction",
+    brief.instruction,
+    "--frame",
+    "1",
+    "--reference-story",
+    story,
+  ]);
+  assert.equal(JSON.parse(stdout).evidenceSha256, packet.evidenceSha256);
+  const mcp = await connect(root);
+  try {
+    for (const [i, ref] of [referenceStory, "story.json"].entries()) {
+      const local = await mcp.run("evidence", {
+        ...brief,
+        project,
+        report: file,
+        output: "ref" + i + ".png",
+        referenceStory: ref,
+      });
+      assert.equal(local.evidenceSha256, packet.evidenceSha256);
+      assert.deepEqual(local.request, packet.request);
+    }
+    const escaped = await mcp.call("evidence", {
+      ...brief,
+      project,
+      report: file,
+      output: "reject.png",
+      referenceStory: "../story.json",
+    });
+    assert.equal(escaped.structuredContent.code, "WORKSPACE_PATH");
+  } finally {
+    await mcp.close();
+  }
+  await send(referenceStory);
+  assert.equal(sent, 1);
+});
+
+test("opt-in CLI receipts report both attempts after an incomplete rewrite without logging model content", async (t) => {
+  const { root, project, file, preview, out } = await fixture(t);
+  const cli = fileURLToPath(
+    new URL("../scripts/zimotion.mjs", import.meta.url),
+  );
+  const args = [
+    "critique",
+    project,
+    file,
+    out,
+    "--instruction",
+    options.instruction,
+    "--model",
+    "private-model",
+    "--frame",
+    "4",
+    "--frame",
+    "1",
+    "--evidence-sha256",
+    preview.evidenceSha256,
+    "--file",
+    entry,
+    "--destination",
+    join(root, "draft"),
+  ];
+  const launch = (extra, flags, token) =>
+    promisify(execFile)(process.execPath, [...extra, cli, ...args, ...flags], {
+      env: { ...process.env, OPENAI_API_KEY: token },
+    });
+  for (const flags of [[], ["--usage"]]) {
+    await assert.rejects(launch([], flags, ""), (err) => {
+      const diagnostic = JSON.parse(err.stderr);
+      assert.equal(diagnostic.code, "PROVIDER_CONFIG");
+      assert.deepEqual(diagnostic.usage, flags.length ? [] : undefined);
+      return true;
+    });
+  }
+  const replies = [
+    {
+      status: "completed",
+      usage: {
+        input_tokens: 24,
+        output_tokens: 3,
+        total_tokens: 27,
+        input_tokens_details: { cached_tokens: 0 },
+        output_tokens_details: { reasoning_tokens: 1 },
+      },
+      output: [
+        {
+          type: "message",
+          content: [{ type: "output_text", text: JSON.stringify(answer) }],
+        },
+      ],
+    },
+    {
+      status: "incomplete",
+      usage: {
+        input_tokens: 7,
+        output_tokens: 2,
+        total_tokens: "not numeric",
+        input_tokens_details: { cached_tokens: 99 },
+        output_tokens_details: { reasoning_tokens: -1 },
+        account: "private-data",
+      },
+    },
+  ];
+  const preload =
+    "const replies=" +
+    JSON.stringify(replies) +
+    ";globalThis.fetch=async()=>Response.json(replies.shift())";
+  const mock = [
+    "--import",
+    "data:text/javascript;base64," + Buffer.from(preload).toString("base64"),
+  ];
+  await assert.rejects(launch(mock, ["--usage"], "private-token"), (err) => {
+    const diagnostic = JSON.parse(err.stderr);
+    assert.equal(diagnostic.code, "PROVIDER_INCOMPLETE");
+    assert.doesNotMatch(
+      err.stderr,
+      /private-token|private-data|private-model|PRIVATE CODE/,
+    );
+    assert.deepEqual(
+      diagnostic.usage.map(({ elapsedMs, ...x }) => x),
+      [
+        {
+          step: "critique",
+          status: "parsed",
+          inputTokens: 24,
+          outputTokens: 3,
+          totalTokens: 27,
+          cachedInputTokens: 0,
+          reasoningTokens: 1,
+        },
+        {
+          step: "program",
+          status: "incomplete",
+          inputTokens: 7,
+          outputTokens: 2,
+          totalTokens: null,
+          cachedInputTokens: null,
+          reasoningTokens: null,
+        },
+      ],
+    );
+    return true;
+  });
+  assert.equal(JSON.parse(await readFile(out, "utf8")).entries.length, 2);
+  await assert.rejects(access(join(root, "draft")), { code: "ENOENT" });
+});
+
 test("mismatched inputs, forged selection, malformed PNG, stale code or changed evidence block the call", async (t) => {
   const { project, file, out, folder, report, args } = await fixture(t);
   let calls = 0;
@@ -282,6 +532,14 @@ test("explicit online review sends exactly the approved PNG once and only notes 
         : { files: [{ path: entry, text: html + "<!-- checked -->" }] };
     return Response.json({
       status: "completed",
+      usage: {
+        input_tokens: 110,
+        output_tokens: 39,
+        total_tokens: 149,
+        input_tokens_details: { cached_tokens: 10 },
+        output_tokens_details: { reasoning_tokens: 12 },
+        message: "private account details",
+      },
       output: [
         {
           type: "message",
@@ -290,19 +548,36 @@ test("explicit online review sends exactly the approved PNG once and only notes 
       ],
     });
   });
+  const usage = [];
+  const collect = (entry) => usage.push(entry);
   const revision = {
     destination: join(root, "next"),
     files: [entry],
-    provider: createOpenAIProgramProvider("artist"),
+    provider: createOpenAIProgramProvider("artist", collect),
   };
   const result = await critiqueProject(
     project,
     file,
     out,
     { ...args, revision },
-    createOpenAICritiqueProvider("viewer"),
+    createOpenAICritiqueProvider("viewer", collect),
   );
   assert.equal(result.status, "needs-review");
+  assert.deepEqual(
+    usage.map((x) => x.step),
+    ["critique", "program"],
+  );
+  for (const { step, elapsedMs, ...details } of usage) {
+    assert.ok(Number.isSafeInteger(elapsedMs) && elapsedMs >= 0);
+    assert.deepEqual(details, {
+      status: "parsed",
+      inputTokens: 110,
+      outputTokens: 39,
+      totalTokens: 149,
+      cachedInputTokens: 10,
+      reasoningTokens: 12,
+    });
+  }
   assert.deepEqual(result.revise, [4]);
   assert.equal(bodies.length, 2);
   assert.equal(bodies[0].store, false);

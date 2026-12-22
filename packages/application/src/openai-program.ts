@@ -1,7 +1,11 @@
 import type { ProgramProvider } from "./program-assistance.js";
 import { requestStructuredOutput } from "./openai-responses.js";
+import type { OpenAIUsageListener } from "./openai-usage.js";
 
-export function createOpenAIProgramProvider(model: string): ProgramProvider {
+export function createOpenAIProgramProvider(
+  model: string,
+  onUsage?: OpenAIUsageListener,
+): ProgramProvider {
   return {
     generateFiles({ instructions, input, responseSchema }, signal) {
       return requestStructuredOutput(
@@ -14,6 +18,7 @@ export function createOpenAIProgramProvider(model: string): ProgramProvider {
           maxTokens: 16000,
         },
         signal,
+        onUsage,
       );
     },
   };

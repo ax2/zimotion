@@ -121,12 +121,19 @@ export async function executeAuthoring(operation, v, limits = {}) {
     ...(v.story !== undefined && {
       story: typeof v.story === "string" ? await readStory(v.story) : v.story,
     }),
+    ...(v.referenceStory !== undefined && {
+      referenceStory:
+        typeof v.referenceStory === "string"
+          ? await readStory(v.referenceStory)
+          : v.referenceStory,
+    }),
     ...(v.data !== undefined && { inputs: await readProgramInputs(v.data) }),
     ...(v.variant !== undefined && { variant: v.variant }),
   };
   switch (operation) {
     case "evidence":
       return prepareVisualEvidence(v.project, v.report, v.output, {
+        referenceStory: options.referenceStory,
         instruction: v.instruction,
         frames: v.frames,
         inputs: options.inputs,
@@ -145,17 +152,18 @@ export async function executeAuthoring(operation, v, limits = {}) {
             instruction: v.instruction,
             frames: v.frames,
             inputs: options.inputs,
+            referenceStory: options.referenceStory,
             evidenceSha256: v.evidenceSha256,
             ...(v.files && {
               revision: {
                 files: v.files,
                 destination: v.destination,
                 story: options.story,
-                provider: createOpenAIProgramProvider(v.model),
+                provider: createOpenAIProgramProvider(v.model, limits.onUsage),
               },
             }),
           },
-          createOpenAICritiqueProvider(v.model),
+          createOpenAICritiqueProvider(v.model, limits.onUsage),
           signal,
         ),
       );
@@ -183,11 +191,11 @@ export async function executeAuthoring(operation, v, limits = {}) {
           request,
           v.directory,
           {
-            writer: createOpenAIStoryProvider(v.model),
+            writer: createOpenAIStoryProvider(v.model, limits.onUsage),
             ...(v.speech && {
               production: {
                 speech: voiceProvider(v),
-                artist: createOpenAIProgramProvider(v.model),
+                artist: createOpenAIProgramProvider(v.model, limits.onUsage),
               },
             }),
           },
@@ -270,7 +278,7 @@ export async function executeAuthoring(operation, v, limits = {}) {
           v.project,
           v.destination,
           { ...v, ...options },
-          createOpenAIProgramProvider(v.model),
+          createOpenAIProgramProvider(v.model, limits.onUsage),
           signal,
         ),
       );
@@ -368,7 +376,7 @@ export async function executeAuthoring(operation, v, limits = {}) {
         planToFile(
           await readCreativeJson(v.request),
           v.output,
-          createOpenAIPlanningProvider(v.model),
+          createOpenAIPlanningProvider(v.model, limits.onUsage),
           signal,
         ),
       );

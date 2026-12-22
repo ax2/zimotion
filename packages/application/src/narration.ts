@@ -250,7 +250,7 @@ export async function narrateStory(
 
 // Only pass the selected creative directions and actual clock to the second
 // author. The source article, quotations, paths and audio stay local.
-export function storyContext(project: Project, value: unknown) {
+export function matchStory(project: Project, value: unknown) {
   const { script } = parseStory(value);
   const mismatch = () =>
     new AuthoringError(
@@ -268,7 +268,7 @@ export function storyContext(project: Project, value: unknown) {
     project.shots.length !== script.segments.length
   )
     throw mismatch();
-  const segments = script.segments.map(({ id, narration, visual }, i) => {
+  script.segments.forEach(({ id, narration }, i) => {
     const shot = project.shots[i]!,
       cue = track.cues[i]!;
     if (
@@ -278,6 +278,14 @@ export function storyContext(project: Project, value: unknown) {
       cue.endFrame !== shot.endFrame
     )
       throw mismatch();
+  });
+  return { script, track, project };
+}
+
+export function storyContext(base: Project, value: unknown) {
+  const { script, project, track } = matchStory(base, value);
+  const segments = script.segments.map(({ id, narration, visual }, i) => {
+    const shot = project.shots[i]!;
     return {
       id,
       narration,

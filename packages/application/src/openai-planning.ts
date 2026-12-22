@@ -1,6 +1,7 @@
 import schema from "./creative-v1.schema.json" with { type: "json" };
 import type { CreativeProvider } from "./creative.js";
 import { requestStructuredOutput } from "./openai-responses.js";
+import type { OpenAIUsageListener } from "./openai-usage.js";
 
 const instructions = [
   "Create a short, art-directed exhibition title film from the user's brief.",
@@ -12,7 +13,10 @@ const instructions = [
   "The total of storyboard durations must equal durationSeconds. Copy the exact brief title to the closing shot.",
 ].join(" ");
 
-export function createOpenAIPlanningProvider(model: string): CreativeProvider {
+export function createOpenAIPlanningProvider(
+  model: string,
+  onUsage?: OpenAIUsageListener,
+): CreativeProvider {
   return {
     generateOutline(request, signal) {
       return requestStructuredOutput(
@@ -25,6 +29,7 @@ export function createOpenAIPlanningProvider(model: string): CreativeProvider {
           maxTokens: 6000,
         },
         signal,
+        onUsage,
       );
     },
   };

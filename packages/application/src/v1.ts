@@ -88,6 +88,7 @@ export {
   type ProgramRequest,
 } from "./program-assistance.js";
 export { createOpenAIProgramProvider } from "./openai-program.js";
+export type { OpenAIUsage, OpenAIUsageListener } from "./openai-usage.js";
 export { importAsset, type ImportAssetOptions } from "./import-asset.js";
 export { mixProject, type MixOptions } from "./mix.js";
 export {

@@ -98,7 +98,7 @@ function draw(
   const tall = width / height < 1.2;
   const close = kind === "closing";
   const detail = kind === "detail";
-  const flow = smooth(elapsed / 19);
+  const flow = smooth((elapsed + (detail ? 8 : 0)) / 19);
   const phase =
     progress * (close ? 0.31 : 1.05) +
     (detail ? 1.7 + 0.67 * (shotIndex - 1) : close ? 2.65 : 0.42);
@@ -238,13 +238,7 @@ export default defineScene(async ({ frame }) => {
     canvas.width = width;
     canvas.height = height;
   }
-  draw(
-    ctx,
-    shot.kind,
-    progress,
-    shot.kind === "detail" ? elapsed + 8 : elapsed,
-    content.shots.indexOf(shot),
-  );
+  draw(ctx, shot.kind, progress, elapsed, content.shots.indexOf(shot));
   const key = `${shot.start}-${innerWidth}-${innerHeight}`;
   if (key !== copyKey) {
     copy.dataset.kind = shot.kind;

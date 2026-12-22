@@ -12,11 +12,11 @@
     "node": ">=24.12.0"
   },
   "scripts": {
-    "lint": "prettier --check package.json pnpm-workspace.yaml \"packages/**/*.{ts,html,css,json}\" \"scripts/*.mjs\" \"tests/*.mjs\" \"examples/**/*.{ts,html,json,mjs}\" tsconfig.json",
+    "lint": "prettier --check package.json pnpm-workspace.yaml \"packages/**/*.{ts,html,css,json}\" \"scripts/*.{mjs,html}\" \"tests/*.mjs\" \"examples/**/*.{ts,html,json,mjs}\" tsconfig.json",
     "typecheck": "tsc --noEmit",
     "build": "tsc && node scripts/copy-schema.mjs",
-    "test": "pnpm build && node --test tests/core.test.mjs tests/directory.test.mjs tests/layers.test.mjs tests/motion.test.mjs tests/jobs.test.mjs tests/authoring.test.mjs tests/frame-study.test.mjs tests/creative.test.mjs tests/mcp.test.mjs tests/artwork.test.mjs tests/program.test.mjs tests/audio.test.mjs tests/assets.test.mjs tests/visual.test.mjs tests/assistance.test.mjs tests/source-diff.test.mjs tests/explore.test.mjs tests/captions.test.mjs tests/video.test.mjs tests/controls.test.mjs tests/batch.test.mjs tests/paths.test.mjs tests/composite.test.mjs tests/transition.test.mjs tests/review.test.mjs tests/time-review.test.mjs tests/review-feedback.test.mjs tests/story.test.mjs tests/critique.test.mjs",
-    "test:render": "pnpm build && node --test --test-concurrency=1 tests/render.test.mjs tests/checkpoints.test.mjs tests/portable-render.test.mjs tests/images.test.mjs tests/layer-render.test.mjs tests/motion-render.test.mjs tests/job-render.test.mjs tests/authoring-render.test.mjs tests/frame-study-render.test.mjs tests/signal-render.test.mjs tests/last-light-render.test.mjs tests/tranquility-render.test.mjs tests/refraction-render.test.mjs tests/creative-render.test.mjs tests/mcp-render.test.mjs tests/artwork-render.test.mjs tests/program-render.test.mjs tests/audio-render.test.mjs tests/assets-render.test.mjs tests/visual-render.test.mjs tests/assistance-render.test.mjs tests/explore-render.test.mjs tests/captions-render.test.mjs tests/video-render.test.mjs tests/tune-render.test.mjs tests/batch-render.test.mjs tests/paths-render.test.mjs tests/composite-render.test.mjs tests/transition-render.test.mjs tests/review-render.test.mjs tests/time-review-render.test.mjs tests/review-desk-render.test.mjs tests/material-render.test.mjs tests/story-render.test.mjs",
+    "test": "pnpm build && node --test tests/core.test.mjs tests/directory.test.mjs tests/layers.test.mjs tests/motion.test.mjs tests/jobs.test.mjs tests/authoring.test.mjs tests/frame-study.test.mjs tests/creative.test.mjs tests/mcp.test.mjs tests/artwork.test.mjs tests/program.test.mjs tests/audio.test.mjs tests/assets.test.mjs tests/visual.test.mjs tests/assistance.test.mjs tests/source-diff.test.mjs tests/explore.test.mjs tests/captions.test.mjs tests/video.test.mjs tests/controls.test.mjs tests/batch.test.mjs tests/paths.test.mjs tests/composite.test.mjs tests/transition.test.mjs tests/review.test.mjs tests/time-review.test.mjs tests/review-feedback.test.mjs tests/story.test.mjs tests/critique.test.mjs tests/authoring-trial.test.mjs",
+    "test:render": "pnpm build && node --test --test-concurrency=1 tests/render.test.mjs tests/checkpoints.test.mjs tests/portable-render.test.mjs tests/images.test.mjs tests/layer-render.test.mjs tests/motion-render.test.mjs tests/job-render.test.mjs tests/authoring-render.test.mjs tests/frame-study-render.test.mjs tests/signal-render.test.mjs tests/last-light-render.test.mjs tests/tranquility-render.test.mjs tests/refraction-render.test.mjs tests/creative-render.test.mjs tests/mcp-render.test.mjs tests/artwork-render.test.mjs tests/program-render.test.mjs tests/audio-render.test.mjs tests/assets-render.test.mjs tests/visual-render.test.mjs tests/assistance-render.test.mjs tests/explore-render.test.mjs tests/captions-render.test.mjs tests/video-render.test.mjs tests/tune-render.test.mjs tests/batch-render.test.mjs tests/paths-render.test.mjs tests/composite-render.test.mjs tests/transition-render.test.mjs tests/review-render.test.mjs tests/time-review-render.test.mjs tests/review-desk-render.test.mjs tests/material-render.test.mjs tests/story-render.test.mjs tests/authoring-trial-render.test.mjs",
     "demo": "node scripts/render-demo.mjs",
     "export:demo": "node scripts/export-demo.mjs",
     "render:project": "node scripts/render-demo.mjs --project",
@@ -26,7 +26,8 @@
     "image": "node scripts/image.mjs project",
     "inspect:frame": "node scripts/inspect-frame.mjs",
     "cover": "node scripts/image.mjs cover",
-    "bench:m0": "node scripts/benchmark.mjs"
+    "bench:m0": "node scripts/benchmark.mjs",
+    "bench:authoring": "node scripts/authoring-trial.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.5.0",
