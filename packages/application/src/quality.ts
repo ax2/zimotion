@@ -13,9 +13,11 @@ import {
 import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import type {
-  TextBounds,
-  TextObserver,
+import {
+  reportBounds,
+  type MeasuredText,
+  type TextBounds,
+  type TextObserver,
 } from "../../browser/src/text-bounds.js";
 import { PNG } from "pngjs";
 import { contactSheet } from "./thumbnail.js";
@@ -227,8 +229,15 @@ async function inspectSnapshot(
       truncated: truncated || scan.truncated,
     });
     const { width, height } = model;
-    const warn = (code: TextCode, example: TextBounds | undefined) => {
-      if (example) warnings.push({ shot, frame, layer, code, example });
+    const warn = (code: TextCode, example: MeasuredText | undefined) => {
+      if (example)
+        warnings.push({
+          shot,
+          frame,
+          layer,
+          code,
+          example: reportBounds(example),
+        });
     };
     const clipped = (line: TextBounds) =>
       line.clipped || outsideClip(line, line.clip);

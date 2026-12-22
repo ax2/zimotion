@@ -10,7 +10,7 @@
 
 | 次序与状态 | 范围和依赖 | 退出证据 |
 |---|---|---|
-| P0 · 文字相交复核，本机已验证 | ZM-248。[按最终画幅检查文字](design/26-REVIEW.md#找到可能互相遮挡的文字)，标出交集并接入批注。审片页在容器大小改变时同步缩放。 | 21 个已有工程重查 132 个视频采样帧和 63 张交付样帧，样帧字节不变。另将竖屏信息图按 1920 × 1080 输出，查到单位和字幕外框相交。改稿后六个采样点提示消失，原竖屏 163 帧、MP4 和两种封面保持一致。[阈值](adr/073-text-overlap.md) · [离线审片与窄屏测试](../tests/review-desk-render.test.mjs) |
+| P0 · 文字相交复核，本机已验证 | ZM-248。[按最终画幅检查文字](design/26-REVIEW.md#找到可能互相遮挡的文字)，标出交集并接入批注。审片页在容器大小改变时同步缩放。 | 21 个已有工程重查 132 个视频采样帧和 63 张交付样帧，样帧字节不变。另将竖屏信息图按 1920 × 1080 输出，查到单位和字幕外框相交。改稿后六个采样点提示消失，原竖屏 163 帧、MP4 和两种封面保持一致。复核[斜排和明确换行](adr/074-oriented-text.md)后，横竖屏旧工程 36 张 PNG 保持一致，消除六处斜排误报。保留[阈值](adr/073-text-overlap.md)与[离线审片、窄屏和真实交叠测试](../tests/review-desk-render.test.mjs)。 |
 | P0 · 首稿编译与分工，本机已验证 | ZM-247。[编导和视觉作者分开选模型](design/29-NARRATION.md#给编导与视觉作者分别选模型)，可选[一次编译纠错](adr/072-program-repair.md)。 | [本地响应回放](../tests/story.test.mjs)验证两种模型标识、一次编导、逐句配音和一次纠错。[授权与失败测试](../tests/assistance.test.mjs)覆盖敏感字面量、无效文件、越权、过期与取消。[实际出图](../tests/assistance-render.test.mjs)与外部改稿对齐。另以中文实测 Windows 配音，纠错后场景、WAV、时间线和三张 PNG 与审过的原版逐字节一致。未使用在线模型。 |
 | P0 · 离线交付与重建，本机已验证 | ZM-246。[交付和接收核对](design/33-HANDOFF.md)共用选定输出、实际输入和作业结果。默认只交媒体与离线索引，按需附稿件、字幕、可编辑工程。 | 21 份工程解压后核对 273 个清单条目，44 句离线定位和 42 张封面可用。换目录后重建 3,462 帧，21 份 MP4 和 63 张 PNG 逐字节一致。仅代表同一环境。[前版多画幅 CI](https://github.com/ax2/zimotion/actions/runs/50959022395) · [交付与错误测试](../tests/program-render.test.mjs) · [浏览器实测](../tests/story-render.test.mjs) |
 | P0 · 按交付尺寸检查，本机已验证 | ZM-245。[逐项检查交付 PNG](design/14-PROGRAM-AUTHORING.md#核对每种尺寸的图片)，审片意见绑定尺寸和输入。 | [实际试验](design/31-AUTHORING-BENCHMARK.md#只改封面时保留原片)发现 20 张方图共用的裁切错误。重排后 60 个样帧无提示，另核对 3,084 张视频原帧和 20 份 MP4，改封面前后逐字节一致。[命令行及 MCP 测试](../tests/program-render.test.mjs)覆盖单项诊断和失败清理。 |
@@ -91,7 +91,7 @@
 
 工作包 C 使用同一份 HTML 工程同时提交两个作业，对比单、双 Worker 的 72 个 PNG。单 Worker 作业经过取消、移除原工程、执行进程终止和检查点损坏，再由两个客户端竞争恢复。另一用例修复编码器后复用全部 24 帧生成 MP4。断连替换和释放由可注入 Worker 的调度测试覆盖。[跨进程用例](../tests/job-render.test.mjs) · [调度测试](../tests/jobs.test.mjs) · [作业契约](adr/019-render-jobs.md)
 
-工作包 D 以 48 帧 Mixed 验证完整流程。导出的工程移走原件后可独立渲染，切镜两侧的离线预览图与正式 PNG 逐字节一致；浏览器用例覆盖窄屏选择、源帧定位与全帧播放。缺失素材给出工程相对路径和修复提示，错误退出码可供脚本判断。工作包 E 复用该入口生成五类作品的预览页、成片、验收日志与工程交付件。[作者流程验收](../tests/authoring-render.test.mjs) · [源工程与诊断验收](../tests/authoring.test.mjs)
+工作包 D 以 48 帧 Mixed 验证完整流程。导出的工程移走原件后可独立渲染，切镜两侧的离线预览图与正式 PNG 逐字节一致。浏览器用例覆盖窄屏选择、源帧定位与全帧播放。即使首个刷新时间早于点击，播放也不能越过起点回退。缺失素材给出工程相对路径和修复提示，错误退出码可供脚本判断。工作包 E 复用该入口生成五类作品的预览页、成片、验收日志与工程交付件。[作者流程验收](../tests/authoring-render.test.mjs) · [源工程与诊断验收](../tests/authoring.test.mjs)
 
 工作包 E 包含五类可编辑样片。第五部《静海着陆点》验证真实底图、档案照片、坐标和时间线的可追溯性，以及按帧控制的字幕、横竖构图和静态图导出。Linux CI 保存五部作品的源工程、关键帧和成片。[动态文字](../examples/m1/echo.zim/README.md) · [科普信息图](../examples/m1/frame-study.zim/README.md) · [科技宣传片](../examples/m1/signal.zim/README.md) · [动态漫画](../examples/m1/last-light.zim/README.md) · [历史地图纪录片](../examples/m1/tranquility.zim/README.md)
 

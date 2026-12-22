@@ -116,6 +116,74 @@ test("text overlap compares complete frame coordinates, respects thresholds and 
   assert.equal(full.result(), undefined);
 });
 
+test("tilted labels use the actual intersection across mirrored, clipped and collapsed shapes", () => {
+  const label = (node, y) => ({
+    source: "canvas",
+    node,
+    fontSize: 12,
+    left: 10,
+    right: 110,
+    top: y,
+    bottom: y + 60,
+    corners: [
+      [10, y],
+      [110, y + 50],
+      [110, y + 60],
+      [10, y + 10],
+    ],
+    clip: { left: 0, top: 0, right: 240, bottom: 180 },
+  });
+  const check = (a, b) => {
+    const scan = frameTextOverlap();
+    scan.add("first", [a]);
+    scan.add("second", [b]);
+    return scan.result();
+  };
+  const a = label(1, 10);
+  assert.equal(check(a, label(2, 22)), undefined);
+  assert.equal(check(a, label(2, 20)), undefined);
+  assert.equal(check(a, label(2, 19.6)), undefined);
+  assert.equal(check(a, { ...label(2, 12), clipped: true }), undefined);
+  const collapsed = [
+    [10, 10],
+    [110, 60],
+    [110, 60],
+    [10, 10],
+  ];
+  assert.equal(check(a, { ...a, corners: collapsed }), undefined);
+  const b = label(2, 15);
+  b.corners.reverse();
+  for (const hit of [check(a, b), check(b, a)]) {
+    assert.deepEqual(hit.intersection, {
+      left: 10,
+      top: 15,
+      right: 110,
+      bottom: 70,
+    });
+    assert.equal(hit.overlapRatio, 0.5);
+    assert.ok(!("corners" in hit.example) && !("corners" in hit.other));
+  }
+  const title = {
+    source: "dom",
+    node: 1,
+    fontSize: 12,
+    clip: a.clip,
+    left: 60,
+    top: 10,
+    right: 110,
+    bottom: 70,
+  };
+  for (const hit of [check(a, title), check(title, a)]) {
+    assert.equal(hit.overlapRatio, 0.5);
+    assert.deepEqual(hit.intersection, {
+      left: 60,
+      top: 35,
+      right: 110,
+      bottom: 70,
+    });
+  }
+});
+
 test("v1 authoring creates editable starters and reports actionable CLI and asset errors", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "zimotion-author-"));
   t.after(() => rm(root, { recursive: true, force: true }));

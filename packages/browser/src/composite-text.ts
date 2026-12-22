@@ -3,9 +3,9 @@ import type {
   CompositeFrame,
   CompositeStep,
 } from "../../core/src/index.js";
-import type { TextBounds } from "./text-bounds.js";
+import type { MeasuredText, TextPoint } from "./text-bounds.js";
 
-function corners(rect: Clip) {
+export function corners(rect: Clip) {
   return [
     [rect.left, rect.top],
     [rect.right, rect.top],
@@ -50,12 +50,13 @@ export function outsideClip(rect: Clip, clip: Clip) {
 /** Measure the original four ink corners through the stack. Replacing a
  * rotated box with its envelope at each level would inflate inverse turns. */
 export function compositedText(
-  lines: TextBounds[],
+  lines: MeasuredText[],
   stack: readonly CompositeStep[] | undefined,
-): TextBounds[] {
+): MeasuredText[] {
   if (!stack?.length) return lines;
   return lines.map((line) => {
-    let points: readonly (readonly [number, number])[] = corners(line);
+    let points: readonly TextPoint[] = line.corners ?? corners(line);
+    let oriented = !!line.corners;
     let clipped = outsideClip(line, line.clip),
       revealing = false;
     let bounds: Clip = line,
@@ -71,6 +72,7 @@ export function compositedText(
         height,
         matrix: [xx, yx, xy, yy, tx, ty],
       } = effect;
+      oriented ||= xy !== 0 || yx !== 0;
       points = points.map(
         ([x, y]) => [xx * x + xy * y + tx, yx * x + yy * y + ty] as const,
       );
@@ -106,6 +108,7 @@ export function compositedText(
     return {
       ...line,
       ...bounds,
+      ...(oriented && { corners: points }),
       clip,
       fontSize: line.fontSize * (major ? det / major : 0),
       ...(clipped && { clipped: true }),

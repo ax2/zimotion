@@ -135,7 +135,7 @@ node $zi export film.zim delivery.zim
 node $zi render delivery.zim jobs --wait
 ```
 
-`init` 也可选择 `typescript` 或 `html` 模板。编辑工程中的源文件后，重新运行 `check` 可检查模型、依赖和素材摘要，加 `--frame` 会实际采集指定帧。PNG 工程可用 `--target image`。预览默认展示每个镜头的首末帧，`--all` 生成所有帧并启用播放和逐帧浏览，耗时和磁盘用量随帧数增加。
+`init` 也可选择 `typescript` 或 `html` 模板。编辑工程中的源文件后，重新运行 `check` 可检查模型、依赖和素材摘要，加 `--frame` 会实际采集指定帧。PNG 工程可用 `--target image`。预览默认展示每个镜头的首末帧，`--all` 生成所有帧并启用播放和逐帧浏览，耗时和磁盘用量随帧数增加。播放从选中帧开始，在末帧再次播放会回到开头。
 
 `export` 保留作者源码、传递模块、声明素材和常规许可证文件，`--include notes.md` 可随工程交付指定文档。`render` 默认后台运行，用 `jobs status|wait|cancel|resume <作业目录>` 管理。生成公众号封面可用 `zimotion cover`，参数见下文。
 

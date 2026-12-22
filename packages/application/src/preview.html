@@ -343,11 +343,13 @@
           start = performance.now();
         play.textContent = "暂停";
         function step(now) {
+          // The current refresh may have started before the play click.
+          const elapsed = Math.max(0, now - start);
           const i = Math.min(
             f.length - 1,
             first +
               Math.floor(
-                ((now - start) * m.fps.numerator) / (1000 * m.fps.denominator),
+                (elapsed * m.fps.numerator) / (1000 * m.fps.denominator),
               ),
           );
           if (i !== index) show(i);

@@ -248,6 +248,14 @@ test("text bounds and visible type scale accumulate transforms without inflating
   );
   for (const k of ["left", "right", "top", "bottom", "fontSize"])
     near(line[k], ink[k]);
+  const [tilted] = compositedText(
+    [{ ...ink, source: "canvas" }],
+    [step({ rotation: -0.36 })],
+  );
+  assert.equal(tilted.corners.length, 4);
+  const [restored] = compositedText([tilted], [step({ rotation: 0.36 })]);
+  for (const k of ["left", "right", "top", "bottom", "fontSize"])
+    near(restored[k], ink[k]);
   const [small] = compositedText(
     [ink],
     [

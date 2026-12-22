@@ -1,6 +1,6 @@
 import type { Clip } from "../../core/src/index.js";
 import type { FrameData } from "./bridge.js";
-import type { TextBounds } from "./text-bounds.js";
+import type { MeasuredText } from "./text-bounds.js";
 
 // Serialized by Playwright. A scene may attach its canvas only after drawing.
 export async function captureCanvasText({
@@ -22,7 +22,7 @@ export async function captureCanvasText({
   }
   const draws: {
     canvas: HTMLCanvasElement;
-    box: TextBounds;
+    box: MeasuredText;
     verticalX: number;
     verticalY: number;
   }[] = [];
@@ -64,8 +64,8 @@ export async function captureCanvasText({
       const corners = [
         matrix.transformPoint({ x: left, y: top }),
         matrix.transformPoint({ x: right, y: top }),
-        matrix.transformPoint({ x: left, y: bottom }),
         matrix.transformPoint({ x: right, y: bottom }),
+        matrix.transformPoint({ x: left, y: bottom }),
       ];
       const xs = corners.map((point) => point.x);
       const ys = corners.map((point) => point.y);
@@ -92,6 +92,9 @@ export async function captureCanvasText({
           right: Math.max(...xs),
           top: Math.min(...ys),
           bottom: Math.max(...ys),
+          ...((matrix.b || matrix.c) && {
+            corners: corners.map(({ x, y }) => [x, y] as const),
+          }),
           clip,
         },
         verticalX: matrix.c,
@@ -107,7 +110,7 @@ export async function captureCanvasText({
     prototype.fillText = fillText;
     prototype.strokeText = strokeText;
   }
-  const lines: TextBounds[] = [];
+  const lines: MeasuredText[] = [];
   for (const { canvas, box, verticalX, verticalY } of draws) {
     if (
       !canvas.isConnected ||
@@ -144,6 +147,9 @@ export async function captureCanvasText({
       right: x + box.right * sx,
       top: y + box.top * sy,
       bottom: y + box.bottom * sy,
+      ...(box.corners && {
+        corners: box.corners.map(([u, v]) => [x + u * sx, y + v * sy] as const),
+      }),
       fontSize: box.fontSize * Math.hypot(verticalX * sx, verticalY * sy),
       clip: {
         left: Math.max(clip.left * innerWidth, x),

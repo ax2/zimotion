@@ -101,6 +101,53 @@ async function moveReport(root, result, name) {
   return { url: pathToFileURL(page).href, report };
 }
 
+test("tilted canvas labels and explicit HTML breaks still collide with independent text", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "zimotion-angled-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dir = await author(root, "labels", 0);
+  await writeFile(
+    join(dir, "scenes/design.html"),
+    `<!doctype html>
+  <style>body{margin:0;background:#ccdeeb}div,span{position:absolute;left:42px;top:30px;font:20px/.8 sans-serif}span{top:46px}
+  canvas{width:224px;height:126px}</style>
+  <div>ALPHA<br>BETA<br>GAMMA</div><span>OTHER</span>
+  <canvas width="448" height="252"></canvas><script>
+  const c=document.querySelector("canvas").getContext("2d");
+  window.zimotion.onFrame(({frame})=>{
+    document.querySelector("div").hidden=frame<2;
+    document.querySelector("span").hidden=frame!==3;
+    c.resetTransform();
+    c.clearRect(0,0,448,252);
+    if(frame<2){
+      c.setTransform(2,1,-.25,2,100,76);
+      c.font="18px sans-serif";
+      c.fillText("SENSOR",0,0);
+      c.fillText("SECOND",0,frame===0?24:4);
+    }
+  });
+  </script>`,
+  );
+  const q = await checkVisualQuality(dir, join(root, "inspect"), [], browser, {
+    start: 0,
+    end: 4,
+    verifySeek: true,
+  });
+  assert.ok(q.seek.matched);
+  const hits = q.warnings.filter((w) => w.code === "text_overlap");
+  assert.deepEqual(
+    hits.map((w) => [w.frame, w.example.source, w.other.source]),
+    [
+      [1, "canvas", "canvas"],
+      [3, "dom", "dom"],
+    ],
+  );
+  assert.notEqual(hits[1].example.node, hits[1].other.node);
+  assert.doesNotMatch(
+    await readFile(q.report, "utf8"),
+    /"corners"|"flow"|ALPHA|SENSOR/u,
+  );
+});
+
 test(
   "overlaps identify ink on a still, mixed text and captions, keep outlines clean and survive offline notes",
   { timeout: 120000 },

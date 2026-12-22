@@ -216,7 +216,7 @@ node $zi render afterlight.zim afterlight-jobs --workers 2 --wait
 
 单工程检查使用 `node $zi quality afterlight.zim quality --frame 132` 或 zimotion_quality。查看 warnings 的镜头和帧号，打开 page 核实黑场、纯色和定格意图。遇到 text_clipped、text_unsafe、text_small 时，结合 layer 和 example 核对文字行框、字号及入场动画。通过 example.source 区分 DOM 和 Canvas 2D，结合 canvasLines 核对直接绘字的覆盖范围。报告采样范围和 textLayers 覆盖情况。
 
-遇到 `text_overlap` 时，在 `viewer` 里点“文字范围重叠”查看标记，核对 `example` 和 `other` 两处文字。优先处理读不清的标题、数据、单位和字幕。不要机械移开有意叠印的文字。保留原件，在受影响的画幅修正，用同一输入、相同帧位重查所有输出。字幕底板、素材自带的文字和未抽到的过渡帧仍需看图确认。
+遇到 `text_overlap` 时，在 `viewer` 里点“文字范围重叠”查看标记，核对 `example` 和 `other` 两处文字。斜排标记是水平外框，Canvas 绘制与图层变换的重叠比例按变换后的四角计算。优先处理读不清的标题、数据、单位和字幕。不要机械移开有意叠印的文字。保留原件，在受影响的画幅修正，用同一输入、相同帧位重查所有输出。标题内部行距、字幕底板、素材自带的文字和未抽到的过渡帧仍需看图确认。
 
 改稿复查使用 `node $zi review afterlight.zim revised.zim reviews --shot shot-2 --frame 132` 或 zimotion_review。读取 verdict、targetFrames、unexpectedFrames，并打开 before 和 after 比较画面。报告仅覆盖列出的采样帧。
 

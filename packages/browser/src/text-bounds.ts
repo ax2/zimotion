@@ -14,6 +14,20 @@ export interface TextBounds {
   clipped?: boolean;
   revealing?: boolean;
 }
+export type TextPoint = readonly [number, number];
+
+/** Geometry and line grouping used only during measurement. */
+export interface MeasuredText extends TextBounds {
+  readonly corners?: readonly TextPoint[];
+  readonly flow?: number;
+}
+
+export function reportBounds(line: MeasuredText): TextBounds {
+  if (!line.corners && line.flow === undefined) return line;
+  const { corners, flow, ...bounds } = line;
+  return bounds;
+}
+
 export type TextObserver = (
   frame: number,
   layer: string,
@@ -22,7 +36,7 @@ export type TextObserver = (
 
 // Runs inside the scene page. Keep all runtime dependencies local.
 export function measureTextBounds(clip: Clip) {
-  const lines: TextBounds[] = [];
+  const lines: MeasuredText[] = [];
   // CSS Overflow 3 §3.3. With a visible HTML root the body's overflow is
   // applied to the viewport. A body with only fixed children can be 0px tall.
   const root = getComputedStyle(document.documentElement);
@@ -33,6 +47,7 @@ export function measureTextBounds(clip: Clip) {
     root.contain === "none" &&
     body.contain === "none";
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const flows = new WeakMap<Node, number>();
   const range = document.createRange();
   let node = 0;
   for (let text = walker.nextNode(); text; text = walker.nextNode()) {
@@ -85,6 +100,16 @@ export function measureTextBounds(clip: Clip) {
         bounds.bottom = Math.min(bounds.bottom, y + parent.clientHeight);
       }
     }
+    // An explicit line break splits a label into sibling text nodes. Treat
+    // those lines like a soft wrap, retaining their individual diagnostic IDs.
+    const br = text.previousSibling;
+    const flow =
+      br instanceof HTMLBRElement &&
+      br.previousSibling &&
+      !/flex|grid|contents/u.test(style.display)
+        ? (flows.get(br.previousSibling) ?? node)
+        : node;
+    flows.set(text, flow);
     range.selectNodeContents(text);
     for (const rect of range.getClientRects()) {
       if (!rect.width || !rect.height) continue;
@@ -93,6 +118,7 @@ export function measureTextBounds(clip: Clip) {
       lines.push({
         source: "dom",
         node,
+        ...(flow !== node && { flow }),
         fontSize: parseFloat(style.fontSize),
         left,
         top,

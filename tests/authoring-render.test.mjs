@@ -130,6 +130,44 @@ test(
       await writeFile(file, JSON.stringify(short));
       const all = await run("preview", project, "review", "--all");
       await page.goto(pathToFileURL(all.page).href);
+      // A frame already in progress can have a timestamp before the click.
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const play = document.getElementById("play");
+          const seek = document.getElementById("seek");
+          const request = window.requestAnimationFrame;
+          const cancel = window.cancelAnimationFrame;
+          let tick;
+          window.requestAnimationFrame = (callback) => {
+            tick = callback;
+            return 1;
+          };
+          window.cancelAnimationFrame = () => {
+            tick = undefined;
+          };
+          try {
+            return [0, 1].map((start) => {
+              seek.value = String(start);
+              seek.dispatchEvent(new Event("input"));
+              const before = performance.now() - 1;
+              play.click();
+              tick(before);
+              const first = Number(seek.value);
+              tick(performance.now() + 1000);
+              return [first, Number(seek.value), play.textContent];
+            });
+          } finally {
+            window.requestAnimationFrame = request;
+            window.cancelAnimationFrame = cancel;
+            seek.value = "0";
+            seek.dispatchEvent(new Event("input"));
+          }
+        }),
+        [
+          [0, 2, "播放"],
+          [1, 2, "播放"],
+        ],
+      );
       await page.getByRole("button", { name: "播放", exact: true }).click();
       await page.waitForFunction(
         () => document.getElementById("seek").value === "2",
