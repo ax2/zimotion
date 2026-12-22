@@ -183,10 +183,24 @@ export async function executeAuthoring(operation, v, limits = {}) {
       if (operation === "story") return prepareStory(request);
       if (
         !v.speech &&
-        (v.voice || v.license || v.width || v.height || v.fps || v.template)
+        (v.voice ||
+          v.license ||
+          v.width ||
+          v.height ||
+          v.fps ||
+          v.template ||
+          v.programModel !== undefined ||
+          v.repairOnce !== undefined)
       )
         throw new TypeError(
           "Choose --speech windows for production options, or use direct without them to prepare a script.",
+        );
+      if (
+        v.programModel !== undefined &&
+        (!v.programModel.trim() || v.programModel.length > 128)
+      )
+        throw new TypeError(
+          "Choose a nonempty --program-model of at most 128 characters.",
         );
       return withCancellation((signal) =>
         directStory(
@@ -197,7 +211,11 @@ export async function executeAuthoring(operation, v, limits = {}) {
             ...(v.speech && {
               production: {
                 speech: voiceProvider(v),
-                artist: createOpenAIProgramProvider(v.model, limits.onUsage),
+                artist: createOpenAIProgramProvider(
+                  v.programModel ?? v.model,
+                  limits.onUsage,
+                ),
+                repairOnce: v.repairOnce,
               },
             }),
           },

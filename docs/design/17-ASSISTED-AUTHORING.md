@@ -62,9 +62,20 @@ node $zi draft idea.zim draft.zim --file scenes/main.ts --file zimotion.json --i
 node $zi diff idea.zim draft.zim draft-review.html
 ```
 
-适配器调用 [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)，要求[严格结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs)，只接受模型填写 `files`。版本和目的地由本机绑定。设置 `store: false`、90 秒超时与 16,000 输出 token 上限。没有自动付费重试。服务侧的数据处理仍取决于[账号和端点的数据控制](https://developers.openai.com/api/docs/guides/your-data)。
+适配器调用 [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)，要求[严格结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs)，只接受模型填写 `files`。版本和目的地由本机绑定。设置 `store: false`、90 秒超时与 16,000 输出 token 上限。默认只请求一次。服务侧的数据处理仍取决于[账号和端点的数据控制](https://developers.openai.com/api/docs/guides/your-data)。
 
 `draft` 成功只意味着得到了 `needs-review`。它保留原件，在新目录写入静态检查通过的普通工程。`review` 给出每个文件去掉相同首尾后的行区间与两个摘要。合并多个不连续改动时，中间未变的行可能也在区间内。准确的逐行变更请用 `diff`。
+
+## 只纠正一次编译错误
+
+给上述 `draft` 命令追加 `--repair-once --usage`，可授权同一程序作者在必要时再请求一次。SDK 使用 `draftProgram` 的 `DraftBrief.repairOnce`。仅当选中 TypeScript 文件时可用。请同时考虑额外费用与发出的内容。
+
+1. 本地编译器必须能定位全部 1–12 条诊断。每条都须指向本轮已选且内容已改变的 `.ts` 或 `.mts` 文件。报错文件的候选全文合计最多 96 KiB。
+2. 纠错请求携带原始指令、已选 SDK、报错文件的候选全文和 `input.repair.issues`。每条记录包含相对路径 `path`、错误号 `code`、行 `line` 和 UTF-16 列 `column`，行列均从 1 开始。编译器自由文本可能含其他文件中的字面量，只留在本地诊断里。不要直接把完整日志交给外部服务。
+3. 只能修正上述报错文件。其他改动沿用首稿。按原始摘要和全量工程再检查一次。成功时 `repair.issues` 保留首稿错误坐标，`review` 与原始工程比较。仍需审查源码和实际画面。
+4. 拒绝、网络异常、错误格式、超出范围、再次失败或取消都会停止。静态检查不会运行场景，运行时错误与画面问题须通过预览和渲染核验。外部 Agent 可读取 `zimotion_revise` 的本地 `issues` 自行修改。MCP 不发起模型纠错。
+
+[设计决定与授权范围](../adr/072-program-repair.md) · [按请求查看用量](32-PROVIDER-USAGE.md)
 
 ## 先读源码，再核验画面
 

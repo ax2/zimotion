@@ -316,6 +316,19 @@
           "minLength": 1,
           "maxLength": 128
         },
+        "programModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S",
+          "x-flag": "program-model",
+          "description": "Use this model for the program and any explicitly requested compiler repair."
+        },
+        "repairOnce": {
+          "type": "boolean",
+          "x-flag": "repair-once",
+          "description": "Allow at most one additional model request to correct a TypeScript proposal."
+        },
         "speech": {
           "type": "string",
           "enum": ["windows"]
@@ -355,7 +368,18 @@
         "directory",
         "instruction",
         "model"
-      ]
+      ],
+      "dependentRequired": {
+        "programModel": ["speech"],
+        "repairOnce": ["speech"]
+      },
+      "if": {
+        "required": ["repairOnce"],
+        "properties": { "repairOnce": { "const": true } }
+      },
+      "then": {
+        "properties": { "template": { "const": "program" } }
+      }
     },
     {
       "type": "object",
@@ -1240,6 +1264,11 @@
         "operation": {
           "const": "draft"
         },
+        "repairOnce": {
+          "type": "boolean",
+          "x-flag": "repair-once",
+          "description": "Allow at most one additional model request to correct a TypeScript proposal."
+        },
         "story": { "type": "string", "minLength": 1 },
         "project": {
           "type": "string",
@@ -1316,6 +1345,18 @@
         "files",
         "model"
       ],
+      "if": {
+        "required": ["repairOnce"],
+        "properties": { "repairOnce": { "const": true } }
+      },
+      "then": {
+        "properties": {
+          "files": {
+            "type": "array",
+            "contains": { "type": "string", "pattern": "\\.m?ts$" }
+          }
+        }
+      },
       "dependentRequired": {
         "notes": ["report"],
         "report": ["notes"],

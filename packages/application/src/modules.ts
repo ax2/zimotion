@@ -5,12 +5,32 @@ import type { Resource } from "../../browser/src/renderer.js";
 import { isProjectFilePath } from "../../core/src/assets.js";
 import { resourceUrl } from "./files.js";
 import type { projectReader } from "./files.js";
-import { AuthoringError } from "./diagnostics.js";
+import { CompilationError, type TypeScriptIssue } from "./diagnostics.js";
 
 import { sdkPrefix, sdkModules, sdkFile } from "./scene-sdk.js";
 
 const virtualRoot = "/__zimotion_project__/";
 const jsMime = "text/javascript; charset=utf-8";
+
+// Do not parse or forward formatted messages. They can include literal types
+// from other files. A partial set of locations cannot authorize a repair.
+function issueLocations(diagnostics: readonly ts.Diagnostic[]) {
+  if (diagnostics.length > 12) return;
+  const issues: TypeScriptIssue[] = [];
+  for (const { file, start, code } of diagnostics) {
+    if (!file?.fileName.startsWith(virtualRoot) || start === undefined) return;
+    const path = file.fileName.slice(virtualRoot.length);
+    if (
+      !isProjectFilePath(path) ||
+      !/\.m?ts$/u.test(path) ||
+      file.isDeclarationFile
+    )
+      return;
+    const { line, character } = file.getLineAndCharacterOfPosition(start);
+    issues.push({ path, line: line + 1, column: character + 1, code });
+  }
+  return issues;
+}
 
 function addSdkRuntime(resources: Map<string, Resource>) {
   for (const stem of sdkModules) {
@@ -202,8 +222,7 @@ export function compileModules(
   const program = ts.createProgram(roots, options, host);
   const diagnostics = ts.getPreEmitDiagnostics(program);
   if (diagnostics.length) {
-    throw new AuthoringError(
-      "TYPESCRIPT_INVALID",
+    throw new CompilationError(
       diagnostics[0]?.file?.fileName.replace(virtualRoot, "") ??
         "zimotion.json",
       ts.formatDiagnostics(diagnostics, {
@@ -211,7 +230,7 @@ export function compileModules(
         getCurrentDirectory: () => virtualRoot,
         getNewLine: () => "\n",
       }),
-      "Fix the reported TypeScript errors at the indicated line and column, then run check again.",
+      issueLocations(diagnostics),
     );
   }
   const emitted = program.emit(

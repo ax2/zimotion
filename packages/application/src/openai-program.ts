@@ -14,7 +14,9 @@ export function createOpenAIProgramProvider(
           instructions,
           input,
           schema: responseSchema,
-          name: "zimotion_program_files_v1",
+          name: input.repair
+            ? "zimotion_program_repair_v1"
+            : "zimotion_program_files_v1",
           maxTokens: 16000,
         },
         signal,

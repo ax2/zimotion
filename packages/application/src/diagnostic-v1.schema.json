@@ -30,9 +30,25 @@
     "hint": {
       "type": "string"
     },
+    "issues": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "line", "column", "code"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "pattern": "\\.m?ts$" },
+          "line": { "type": "integer", "minimum": 1 },
+          "column": { "type": "integer", "minimum": 1 },
+          "code": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
     "usage": {
       "type": "array",
-      "maxItems": 2,
+      "maxItems": 3,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -47,7 +63,9 @@
           "totalTokens"
         ],
         "properties": {
-          "step": { "enum": ["plan", "story", "program", "critique"] },
+          "step": {
+            "enum": ["plan", "story", "program", "critique", "repair"]
+          },
           "status": {
             "enum": [
               "parsed",

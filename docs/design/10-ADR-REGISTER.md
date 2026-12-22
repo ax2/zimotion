@@ -206,3 +206,4 @@ M2 的本地 stdio 工具复用作者服务和作业目录，支持外部 Agent 
 - [069 · 调用用量](../adr/069-provider-usage.md)保留按请求统计和未知值。
 - [070 · 逐画幅检查](../adr/070-output-proof-checks.md)复用实际 PNG 进行诊断。
 - [071 · 离线交付](../adr/071-portable-handoff.md)规定成片核对、资料选择与可移植目录。
+- [072 · 分阶段选模型和编译纠错](../adr/072-program-repair.md)规定费用开关、诊断范围与最多一次的纠错。

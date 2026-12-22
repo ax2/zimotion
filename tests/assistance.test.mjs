@@ -283,6 +283,7 @@ test("selected scopes, stale requests, cancellation, reserved destinations and c
   };
   for (const invalid of [
     { files: [] },
+    { repairOnce: true },
     { files: Array(9).fill(original.file) },
     { files: [original.file, original.file] },
     { instruction: " " },
@@ -408,6 +409,254 @@ test("selected scopes, stale requests, cancellation, reserved destinations and c
     (await readProgramSource(ts.base)).baseSha256,
     before.baseSha256,
   );
+});
+
+test("repair exposes only the failed authorized proposal and coordinates, retains the other edits and reports the final diff", async (t) => {
+  const { base, dest, root } = await project(t, "program");
+  const path = "scenes/main.ts";
+  const secret = "unselected-literal-type";
+  await writeFile(
+    join(base, "scenes/palette.mts"),
+    `export const ink = "${secret}" as const;`,
+  );
+  const original =
+    'import {ink} from "./palette.mjs";\r\n' +
+    (await readFile(join(base, path), "utf8"));
+  await writeFile(join(base, path), original);
+  const manifest = JSON.parse(
+    await readFile(join(base, "zimotion.json"), "utf8"),
+  );
+  manifest.inputs.title = "unrelated-manifest-change";
+  const other = { path: "zimotion.json", text: JSON.stringify(manifest) };
+  const proposed = original.replace(
+    "\r\n",
+    '\r\nconst color:"blue" = ink;\r\n',
+  );
+  const corrected = proposed.replace('color:"blue"', "color:string");
+  const issues = [{ path, line: 2, column: 7, code: 2322 }];
+  const first = { files: [other, { path, text: proposed }] };
+  const client = await connect(root);
+  t.after(() => client.close());
+  const { baseSha256 } = await readProgramSource(base);
+  const failure = await client.call("revise", {
+    project: "source.zim",
+    destination: "bad.zim",
+    changes: { schemaVersion: 1, baseSha256, ...first },
+  });
+  assert.equal(failure.isError, true);
+  const local = JSON.parse(failure.content[0].text);
+  assert.equal(local.code, "TYPESCRIPT_INVALID");
+  assert.ok(local.message.includes(secret));
+  assert.deepEqual(local.issues, issues);
+  let calls = 0;
+  const result = await draftProgram(
+    base,
+    dest,
+    {
+      ...brief,
+      files: [path, other.path],
+      baseSha256,
+      repairOnce: true,
+    },
+    {
+      async generateFiles(request) {
+        calls++;
+        const { input, responseSchema } = request;
+        if (calls === 1) {
+          assert.equal(input.repair, undefined);
+          input.instruction = "replaced by adapter";
+          responseSchema.properties.files.items.properties.path.enum.push(
+            "scenes/palette.mts",
+          );
+          return first;
+        }
+        assert.equal(calls, 2);
+        assert.deepEqual(input.files, [{ path, text: proposed }]);
+        assert.equal(input.instruction, brief.instruction);
+        assert.deepEqual(input.repair, { issues });
+        assert.deepEqual(Object.keys(input).sort(), [
+          "files",
+          "instruction",
+          "repair",
+          "sdk",
+        ]);
+        assert.deepEqual(
+          responseSchema.properties.files.items.properties.path.enum,
+          [path],
+        );
+        for (const hidden of [
+          secret,
+          manifest.inputs.title,
+          baseSha256,
+          "__zimotion_project__",
+          JSON.stringify(root).slice(1, -1),
+        ])
+          assert.ok(!JSON.stringify(request).includes(hidden));
+        return { files: [{ path, text: corrected }] };
+      },
+    },
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(result.repair, { issues });
+  assert.equal(result.status, "needs-review");
+  assert.deepEqual(result.changed, [other.path, path]);
+  assert.equal(result.review[1].beforeSha256, hash(original));
+  assert.equal(result.review[1].afterSha256, hash(corrected));
+  assert.equal(await readFile(join(dest, path), "utf8"), corrected);
+  assert.equal(await readFile(join(dest, other.path), "utf8"), other.text);
+  assert.equal((await readProgramSource(base)).baseSha256, baseSha256);
+  assert.deepEqual((await readdir(root)).sort(), ["review.zim", "source.zim"]);
+});
+
+test("only eligible compile errors get one repair, never a broader second request or a partial draft", async (t) => {
+  const { root, base, dest } = await project(t, "program");
+  const path = "scenes/main.ts",
+    helper = "scenes/ink.mts";
+  const original =
+    'import {ink} from "./ink.mjs";\nconst color:string=ink;\n' +
+    (await readFile(join(base, path), "utf8"));
+  await writeFile(join(base, helper), 'export const ink = "amber";');
+  await writeFile(join(base, path), original);
+  const broken = "const x:number='bad';\n" + original;
+  const candidate = (text, file = path) => ({ files: [{ path: file, text }] });
+  const brokenDraft = candidate(broken);
+  const check = async (first, code, second, repairOnce = true) => {
+    let calls = 0;
+    const controller = new AbortController();
+    await assert.rejects(
+      draftProgram(
+        base,
+        dest,
+        { ...brief, files: [path, helper], repairOnce },
+        {
+          async generateFiles({ input }) {
+            calls++;
+            if (calls === 1) return first;
+            assert.ok(input.repair);
+            if (typeof second === "function") return second(controller);
+            return second;
+          },
+        },
+        controller.signal,
+      ),
+      { code },
+    );
+    assert.equal(calls, second === undefined ? 1 : 2);
+    assert.deepEqual(await readdir(root), ["source.zim"]);
+  };
+  await check(brokenDraft, "TYPESCRIPT_INVALID", undefined, false);
+  await check(candidate("{}", "zimotion.json"), "PROGRAM_SCOPE");
+  await check({ files: [] }, "SOURCE_INVALID");
+  await check(candidate("export const ink=0;", helper), "TYPESCRIPT_INVALID");
+  await check(
+    candidate("export const ink=0;\nconst y:number='bad';", helper),
+    "TYPESCRIPT_INVALID",
+  );
+  await check(
+    candidate(broken + "//" + "文".repeat(33000)),
+    "TYPESCRIPT_INVALID",
+  );
+  await check(
+    candidate(
+      Array.from({ length: 13 }, (_, i) => `const item${i}:number='a';`).join(
+        "\n",
+      ) + original,
+    ),
+    "TYPESCRIPT_INVALID",
+  );
+  await check(brokenDraft, "TYPESCRIPT_INVALID", brokenDraft);
+  await check(
+    brokenDraft,
+    "PROGRAM_SCOPE",
+    candidate("export const ink='rose';", helper),
+  );
+  await check(brokenDraft, "CREATIVE_CANCELLED", (controller) => {
+    controller.abort();
+    return candidate(original);
+  });
+  await check(brokenDraft, "SOURCE_STALE", async () => {
+    await writeFile(join(base, path), original + "\n// user change");
+    return candidate(original);
+  });
+});
+
+test("draft on the CLI defaults to one call and reports a failed opt-in repair separately", async (t) => {
+  const { root, base, dest } = await project(t, "program");
+  const path = "scenes/main.ts";
+  const text = JSON.stringify({
+    files: [{ path, text: "const x:number='bad';" }],
+  });
+  const replies = [
+    {
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "output_text", text }] }],
+    },
+    {
+      status: "completed",
+      output: [
+        {
+          type: "message",
+          content: [{ type: "refusal", refusal: "private response" }],
+        },
+      ],
+    },
+  ];
+  const preload =
+    "const replies=" +
+    JSON.stringify(replies) +
+    ";globalThis.fetch=async()=>Response.json(replies.shift())";
+  for (const flags of [[], ["--repair-once"]]) {
+    await assert.rejects(
+      exec(
+        process.execPath,
+        [
+          "--import",
+          "data:text/javascript;base64," +
+            Buffer.from(preload).toString("base64"),
+          "scripts/zimotion.mjs",
+          "draft",
+          base,
+          dest,
+          "--file",
+          path,
+          "--instruction",
+          "draw a wave",
+          "--model",
+          "fixture-artist",
+          "--usage",
+          ...flags,
+        ],
+        {
+          windowsHide: true,
+          env: { ...process.env, OPENAI_API_KEY: "local-only" },
+        },
+      ),
+      (error) => {
+        const failure = JSON.parse(error.stderr);
+        assert.doesNotMatch(
+          error.stderr,
+          /local-only|private response|fixture-artist/u,
+        );
+        assert.equal(
+          failure.code,
+          flags.length ? "PROVIDER_REFUSAL" : "TYPESCRIPT_INVALID",
+        );
+        if (!flags.length)
+          assert.deepEqual(failure.issues, [
+            { path, line: 1, column: 7, code: 2322 },
+          ]);
+        assert.deepEqual(
+          failure.usage.map(({ step, status }) => [step, status]),
+          [
+            ["program", "parsed"],
+            ...(flags.length ? [["repair", "refused"]] : []),
+          ],
+        );
+        return true;
+      },
+    );
+    assert.deepEqual(await readdir(root), ["source.zim"]);
+  }
 });
 
 test("the explicit Responses adapter sends the previewed payload once, hides errors, and produces an ordinary revision equivalent to manual editing", async (t) => {

@@ -18,7 +18,7 @@ node scripts/zimotion.mjs direct article.txt output/session --instruction "把�
 
 | 字段 | 含义 |
 | --- | --- |
-| step | plan 为原分镜，story 为口播编导，program 为视觉程序，critique 为看图审片 |
+| step | plan 为原分镜，story 为口播编导，program 为视觉程序，repair 为一次编译纠错，critique 为看图审片 |
 | status | parsed 表示已解析出结构化内容，之后还要经过工程规则检查。其他值包括 incomplete、refused、invalid、cancelled、timeout、http_error、transport_error |
 | elapsedMs | 从本机尝试请求到解析或失败的耗时，不含配音、后续程序校验和渲染 |
 | inputTokens、outputTokens、totalTokens | 模型服务在本次响应中报告的输入、输出、总量 |
@@ -27,6 +27,10 @@ node scripts/zimotion.mjs direct article.txt output/session --instruction "把�
 计数缺失、不是非负安全整数或分项超出已知的对应总项时记录 null。调用超时或中断时，本机无法由此断定服务是否计费。不要从返回文字长度估算费用。参见 [OpenAI 计数说明](https://developers.openai.com/api/docs/guides/token-counting) 和 [Responses 用量字段](https://github.com/openai/openai-node/blob/master/src/resources/responses/responses.ts)。
 
 用量数组不记录正文、模型名、凭证、响应文本和账号字段。命令本身的其他字段仍可能有本地路径或创作材料。评测时另记模型、执行范围、重试次数及账单金额。有证据时将美元金额填入[同题试验](31-AUTHORING-BENCHMARK.md)的 costUsd。没有可核实金额时省略。外部创作助手、配音、渲染和人的工作时间分别记录。
+
+## 调用次数
+
+只写口播稿的 `direct` 和 `plan` 各至多一次。`direct --speech windows` 默认至多两次，`draft` 默认至多一次。仅在[明确允许一次纠错](17-ASSISTED-AUTHORING.md#只纠正一次编译错误)并满足条件时，两者可分别增加到三次、两次。`repair` 使用创作程序的模型。`critique` 仅审片至多一次，显式要求改稿时共至多两次。用量记录里的 `parsed` 不代表代码已编译或画面已审查。
 
 ## SDK
 

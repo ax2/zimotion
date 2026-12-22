@@ -16,6 +16,7 @@ export interface DirectionProviders {
   readonly production?: {
     readonly speech: SpeechProvider;
     readonly artist: ProgramProvider;
+    readonly repairOnce?: boolean;
   };
 }
 
@@ -31,6 +32,14 @@ export async function directStory(
   assertAuthoringActive(signal);
   const { request } = prepareStory(value);
   const settings = narrationSettings(options);
+  const repairOnce = providers.production?.repairOnce === true;
+  if (repairOnce && settings.template !== "program")
+    throw new AuthoringError(
+      "PROGRAM_BRIEF",
+      "template",
+      "Compiler repair requires a TypeScript program",
+      "Use --template program or omit --repair-once for an HTML page.",
+    );
   const root = resolve(directory);
   const file = join(root, "story.json");
   await mkdir(dirname(root), { recursive: true });
@@ -69,7 +78,12 @@ export async function directStory(
     const draft = await draftProgram(
       timed.directory,
       join(root, "draft.zim"),
-      { story, instruction: story.request.instruction, files: [timed.file] },
+      {
+        story,
+        instruction: story.request.instruction,
+        files: [timed.file],
+        repairOnce,
+      },
       artist,
       signal,
     );

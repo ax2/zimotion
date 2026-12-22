@@ -15,9 +15,21 @@ node scripts/zimotion.mjs direct article.txt output/film --instruction "做成�
 1. 内置模型只接收创作要求、所选原文、保留项和格式约束。完整的 `story.json` 含原文和引句，分享前检查内容。请自行核对语义、数字、单位和引用依据。
 2. Windows 合成器按 `script.language` 匹配已安装的语音，逐句生成音频。需要 Windows PowerShell 5.1、系统语音和本地 FFmpeg。用 `--voice` 指定同语言的语音显示名。文字按纯文本传入，不接受语音标记。合成器留出的尾部纯零样本最多保留 180 毫秒。请在分发前确认许可并标明合成语音。
 3. `timed.zim` 固化声音、字幕和时间。第二次模型请求只带创作要求、方向、标题、逐句文案、镜头意图和帧区间、输出规格、已选场景源码和安装版本的 SDK。不会自动发送文章、引用、音轨、其他文件或用户凭证。用户写进文案、创作要求或程序中的信息也将随选定内容发出。
-4. `draft.zim` 是已静态检查的待审程序。仅授权模型修改场景，执行前检查代码，特别是 HTML 中的活动脚本。模型请求不自动重试。断网、拒绝或编译失败时复用已完成的稿件与校时工程，不覆盖原件。
+4. `draft.zim` 是已静态检查的待审程序。仅授权模型修改场景，执行前检查代码，特别是 HTML 中的活动脚本。默认不会额外请求模型。断网、拒绝或编译失败时复用已完成的稿件与校时工程，不覆盖原件。
 
 省略 `--speech windows` 可只调用一次编导模型，审完稿再用其他声音。程序入口默认 TS，`--template page` 改用 HTML。正片默认 1920 × 1080、30 fps。支持偶数宽高 2–8192 和 1–120 fps 的整数或分数，如 `--width 1080 --height 1920 --fps 30000/1001`。同时生成横封面 `wide` 与方封面 `square` 的输出声明，程序可独立排版。正式出片前请在目标尺寸复核。
+
+## 给编导与视觉作者分别选模型
+
+在自己的账号里选好支持结构化输出的两个模型，将其名称分别赋给 `$writer` 与 `$artist`。下面的命令允许发送原文、生成脚本与视觉程序，还明确允许一次额外的编译纠错。最多三个请求，均可能计费。
+
+```powershell
+node scripts/zimotion.mjs direct article.txt output/film-v2 --instruction "将这段内容做成未来风格的中文口播视频，用 zh-CN。让画面呈现原文的推理过程。" --model $writer --speech windows --program-model $artist --repair-once --usage
+```
+
+`--model` 写口播稿，`--program-model` 读实测时间和所选素材写程序。省略后者时两步使用相同模型。只要脚本时去掉配音和程序选项。HTML 仍可选择程序模型，不能启用 TypeScript 纠错。
+
+启用 `--repair-once` 后，若程序未能通过编译且符合[纠错条件](17-ASSISTED-AUTHORING.md#只纠正一次编译错误)，仅由程序模型再处理报错文件。成功时 `draft.repair.issues` 记录初次错误位置。原文、稿件、配音和未报错的文件不会被另外发送。已写入程序或指令的内容会随它们发出。再次失败时保留 `story.json` 和 `timed.zim`，可接着走下方的外部创作流程。SDK 通过 `directStory` 的 `production.repairOnce` 选择该行为。
 
 ## 用外部 Agent 编导
 

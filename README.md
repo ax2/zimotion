@@ -14,6 +14,8 @@ pnpm zimotion story article.txt --instruction "将这段内容做成未来风格
 
 这个命令在本地准备给 WorkBuddy 等外部 Agent 的请求和脚本格式。Agent 填写口播稿后用 `narrate` 校时，用 `context --story` 和 `revise` 编写场景。希望调用内置模型时，可显式用 `direct` 生成口播稿或继续到待审程序。镜头内容、色彩和绘制方式由作者设计。
 
+需要分开选模型时，用 `direct --model` 指定编导，再用 `--speech windows --program-model` 指定本地配音与视觉程序模型。只有显式加上 `--repair-once` 才允许程序模型为 TypeScript 编译错误再尝试一次，可能产生额外费用。`--usage` 逐次列出返回用量。[完整命令与发送范围](docs/design/29-NARRATION.md#给编导与视觉作者分别选模型)
+
 ## 让 AI 看图改稿
 
 已审查的普通工程可用 `quality` 生成实图报告，再用 `evidence` 查看选定帧。口播工程可选择 `--reference-story story.json`，一并核对所选镜头的原文引句和口播。外部 Agent 可把逐帧批注交给 `context`。显式使用在线 `critique` 时先核对缩略图和请求内容，按需生成一份待审程序。见[选帧与审片](docs/design/30-VISUAL-CRITIQUE.md)。

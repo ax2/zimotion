@@ -347,6 +347,138 @@ test("explicit Responses transport splits editorial work and artwork, with no ex
   );
 });
 
+test("a separate program model can repair once without replaying editorial work, references or speech", async (t) => {
+  const root = await workspace(t);
+  const before = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = "local-transport-only";
+  t.after(() => {
+    if (before === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = before;
+  });
+  const calls = [],
+    usage = [],
+    spoken = [];
+  let finalText;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://api.openai.com/v1/responses");
+    const {
+      model,
+      text: { format },
+      input: raw,
+    } = JSON.parse(options.body);
+    const input = JSON.parse(raw);
+    calls.push([model, format.name]);
+    let response = script;
+    if (calls.length === 2) {
+      assert.equal(input.story.segments[1].endFrame, 10);
+      const [{ path, text }] = input.files;
+      finalText = text.replace("#121114", "#141c24");
+      response = {
+        files: [{ path, text: "const hue:number='bad';\n" + finalText }],
+      };
+    }
+    if (calls.length === 3) {
+      assert.equal(input.story, undefined);
+      assert.equal(input.review, undefined);
+      const [{ path, text }] = input.files;
+      assert.equal(text, "const hue:number='bad';\n" + finalText);
+      assert.deepEqual(input.repair.issues, [
+        { path, line: 1, column: 7, code: 2322 },
+      ]);
+      response = { files: [{ path, text: finalText }] };
+    }
+    return Response.json({
+      status: "completed",
+      usage: { total_tokens: 100 * calls.length },
+      output: [
+        {
+          type: "message",
+          content: [{ type: "output_text", text: JSON.stringify(response) }],
+        },
+      ],
+    });
+  });
+  const collect = (entry) => usage.push(entry);
+  const providers = {
+    writer: createOpenAIStoryProvider("writer", collect),
+    production: {
+      speech: {
+        ...speech,
+        async speak(input) {
+          spoken.push(input.id);
+          return speech.speak(input);
+        },
+      },
+      artist: createOpenAIProgramProvider("artist", collect),
+      repairOnce: true,
+    },
+  };
+  await assert.rejects(
+    directStory(request, join(root, "page"), providers, { template: "page" }),
+    { code: "PROGRAM_BRIEF" },
+  );
+  assert.deepEqual(calls, []);
+  assert.deepEqual(await readdir(root), []);
+  const result = await directStory(request, join(root, "job"), providers);
+  assert.deepEqual(calls, [
+    ["writer", "zimotion_story_v1"],
+    ["artist", "zimotion_program_files_v1"],
+    ["artist", "zimotion_program_repair_v1"],
+  ]);
+  assert.deepEqual(
+    usage.map(({ step, totalTokens }) => [step, totalTokens]),
+    [
+      ["story", 100],
+      ["program", 200],
+      ["repair", 300],
+    ],
+  );
+  assert.deepEqual(spoken, ["lift", "weave"]);
+  assert.equal(result.status, "needs-review");
+  assert.equal(result.draft.repair.issues.length, 1);
+  assert.equal(
+    (await readProgramSource(result.draft.directory, result.timed.file)).text,
+    finalText,
+  );
+});
+
+test("direct rejects production-only options before contacting a writer or creating an output", async (t) => {
+  const root = await workspace(t);
+  const input = join(root, "article.txt");
+  await writeFile(input, request.source);
+  for (const flags of [
+    ["--program-model", "artist"],
+    ["--repair-once"],
+    ["--speech", "windows", "--program-model", " "],
+  ]) {
+    await assert.rejects(
+      promisify(execFile)(
+        process.execPath,
+        [
+          "scripts/zimotion.mjs",
+          "direct",
+          input,
+          join(root, "output"),
+          "--instruction",
+          request.instruction,
+          "--model",
+          "writer",
+          "--usage",
+          ...flags,
+        ],
+        { windowsHide: true, env: { ...process.env, OPENAI_API_KEY: "" } },
+      ),
+      (error) => {
+        const report = JSON.parse(error.stderr);
+        assert.match(report.message, /--speech windows|--program-model/u);
+        assert.deepEqual(report.usage, []);
+        return true;
+      },
+    );
+  }
+  assert.deepEqual(await readdir(root), ["article.txt"]);
+});
+
 test("a failed artist can be retried from the saved script and measured project", async (t) => {
   const root = await workspace(t),
     first = join(root, "script");

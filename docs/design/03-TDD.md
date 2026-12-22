@@ -226,6 +226,8 @@ Asset Manifest v1 记录 ID、路径、MIME、内容摘要、来源和授权。�
 
 [编导与配音](../adr/065-narrated-programs.md)将编导请求、可审口播稿和实测时间线分开。内置模型与外部 Agent 使用相同的结构和 SDK，模型输出先限权再编译。语音提供者可单独替换。语音素材和逐句时间固化到 v2 工程，反馈修改沿用现有审片报告、基线摘要和程序改稿。
 
+[一次编译纠错](../adr/072-program-repair.md)由 Application 在校验失败后按显式授权调用程序作者。使用 TypeScript 的结构化位置与错误号，核对所有诊断均属于本次实际改动的已选文件。仅重发这些文件的首稿与原指令、SDK 和诊断坐标。沿用原始基线合并、重编译和发布。默认关闭，CLI 的 `--usage` 单列此次调用。
+
 内置 AI 与外部 Agent 共享 Prompt、Brief、Storyboard、Asset Plan、Project Model、Registry、Validation、Render Job 和 Quality Report。
 
 Provider 必须声明能力。模型凭证只能在受控 Provider 层读取，不得传入场景代码或插件。

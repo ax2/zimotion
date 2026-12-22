@@ -84,6 +84,7 @@ export {
   prepareProgramDraft,
   draftProgram,
   type ProgramBrief,
+  type DraftBrief,
   type ProgramProvider,
   type ProgramRequest,
 } from "./program-assistance.js";
@@ -132,7 +133,11 @@ export { renderImage } from "./image.js";
 export { startRenderJob, resumeRenderJob, waitForJob } from "./job-client.js";
 export { jobStatus, cancelJob } from "./jobs.js";
 export type { JobStatus } from "./jobs.js";
-export { diagnostic, AuthoringError } from "./diagnostics.js";
+export {
+  diagnostic,
+  AuthoringError,
+  type TypeScriptIssue,
+} from "./diagnostics.js";
 export {
   createCreativePlan,
   parseCreativePlan,

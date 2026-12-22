@@ -4,13 +4,19 @@ import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 import projectV1 from "../../core/src/project-v1.schema.json" with { type: "json" };
 import projectV2 from "../../core/src/project-v2.schema.json" with { type: "json" };
-import { AuthoringError, assertAuthoringActive } from "./diagnostics.js";
+import {
+  AuthoringError,
+  assertAuthoringActive,
+  CompilationError,
+  type TypeScriptIssue,
+} from "./diagnostics.js";
 import { assertOutputOutsideProject } from "./files.js";
 import {
   authoredProject,
   parseRevision,
   reviseProgram,
   selectedSourceText,
+  type SourceRevision,
 } from "./revision.js";
 import revision from "./revision-v1.schema.json" with { type: "json" };
 import { getSceneSdk } from "./scene-sdk.js";
@@ -23,6 +29,16 @@ export interface ProgramBrief extends FeedbackFiles {
   readonly files: readonly string[];
   readonly modules?: readonly string[];
   readonly baseSha256?: string;
+}
+
+export interface DraftBrief extends ProgramBrief {
+  readonly repairOnce?: boolean;
+}
+
+function exceedsSourceBudget(files: SourceRevision["files"]) {
+  return (
+    files.reduce((n, file) => n + Buffer.byteLength(file.text), 0) > 96 * 1024
+  );
 }
 
 const instructions = [
@@ -82,10 +98,7 @@ export async function prepareProgramDraft(
     path,
     text: selectedSourceText(base, path),
   }));
-  if (
-    selection.reduce((n, file) => n + Buffer.byteLength(file.text), 0) >
-    96 * 1024
-  )
+  if (exceedsSourceBudget(selection))
     invalid(
       "The selected source exceeds 96 KiB. Edit a smaller part of this project.",
     );
@@ -148,9 +161,13 @@ export async function prepareProgramDraft(
   };
 }
 
-export type ProgramRequest = Awaited<
+type PreparedRequest = Awaited<
   ReturnType<typeof prepareProgramDraft>
 >["request"];
+type Repair = { readonly issues: readonly TypeScriptIssue[] };
+export type ProgramRequest = Omit<PreparedRequest, "input"> & {
+  readonly input: PreparedRequest["input"] & { readonly repair?: Repair };
+};
 export interface ProgramProvider {
   generateFiles(
     request: ProgramRequest,
@@ -211,14 +228,7 @@ function span(path: string, before: string, after: string) {
   };
 }
 
-export async function draftProgram(
-  directory: string,
-  destination: string,
-  brief: ProgramBrief,
-  provider: ProgramProvider,
-  signal?: AbortSignal,
-) {
-  assertAuthoringActive(signal);
+function checkDestination(directory: string, destination: string) {
   assertOutputOutsideProject(directory, destination);
   if (lstatSync(destination, { throwIfNoEntry: false }))
     throw new AuthoringError(
@@ -227,25 +237,108 @@ export async function draftProgram(
       "Destination already exists",
       "Choose a new draft directory.",
     );
-  const { baseSha256, request } = await prepareProgramDraft(directory, brief);
-  const selected = new Map(request.input.files.map((f) => [f.path, f.text]));
+}
+
+async function propose(
+  request: ProgramRequest,
+  baseSha256: string,
+  provider: ProgramProvider,
+  signal?: AbortSignal,
+) {
   assertAuthoringActive(signal);
+  const selected = new Map(request.input.files.map((f) => [f.path, f.text]));
   let response: unknown;
   try {
-    response = await provider.generateFiles(request, signal);
+    // The caller owns the scope and original bytes even with a mutable adapter.
+    response = await provider.generateFiles(structuredClone(request), signal);
+  } finally {
+    assertAuthoringActive(signal);
+  }
+  return checkResponse(response, baseSha256, selected);
+}
+
+function prepareRepair(
+  request: PreparedRequest,
+  selected: ReadonlyMap<string, string>,
+  changes: SourceRevision,
+  issues: readonly TypeScriptIssue[],
+) {
+  const paths = new Set(issues.map((issue) => issue.path));
+  const files = changes.files.filter(
+    (f) =>
+      paths.has(f.path) &&
+      selected.has(f.path) &&
+      selected.get(f.path) !== f.text,
+  );
+  if (files.length !== paths.size || exceedsSourceBudget(files)) return;
+  const responseSchema = structuredClone(request.responseSchema);
+  responseSchema.properties.files.items.properties.path.enum = files.map(
+    (f) => f.path,
+  );
+  return {
+    instructions:
+      instructions +
+      " Repair the failed TypeScript proposal in files. The numeric codes are TypeScript diagnostics with 1-based line and UTF-16 column. Make minimal fixes. Preserve the proposal's timing, composition and facts. Do not suppress type checks or use any to hide errors.",
+    input: {
+      instruction: request.input.instruction,
+      sdk: request.input.sdk,
+      files,
+      repair: { issues },
+    },
+    responseSchema,
+  };
+}
+
+export async function draftProgram(
+  directory: string,
+  destination: string,
+  brief: DraftBrief,
+  provider: ProgramProvider,
+  signal?: AbortSignal,
+) {
+  assertAuthoringActive(signal);
+  checkDestination(directory, destination);
+  const { repairOnce } = brief;
+  const { baseSha256, request } = await prepareProgramDraft(directory, brief);
+  const selected = new Map(request.input.files.map((f) => [f.path, f.text]));
+  if (
+    repairOnce === true &&
+    !request.input.files.some((f) => /\.m?ts$/u.test(f.path))
+  )
+    invalid("Choose a TypeScript source file to enable --repair-once");
+  let changes = await propose(request, baseSha256, provider, signal);
+  let result: Awaited<ReturnType<typeof reviseProgram>>;
+  let repair: Repair | undefined;
+  try {
+    result = await reviseProgram(directory, changes, destination, signal);
   } catch (error) {
     assertAuthoringActive(signal);
-    throw error;
+    if (
+      repairOnce !== true ||
+      !(error instanceof CompilationError) ||
+      !error.issues
+    )
+      throw error;
+    const retry = prepareRepair(request, selected, changes, error.issues);
+    if (!retry) throw error;
+    await authoredProject(directory, baseSha256);
+    checkDestination(directory, destination);
+    const fixed = await propose(retry, baseSha256, provider, signal);
+    const replacements = new Map(fixed.files.map((f) => [f.path, f]));
+    changes = {
+      ...changes,
+      files: changes.files.map((f) => replacements.get(f.path) ?? f),
+    };
+    result = await reviseProgram(directory, changes, destination, signal);
+    repair = retry.input.repair;
   }
-  assertAuthoringActive(signal);
-  const changes = checkResponse(response, baseSha256, selected);
-  const result = await reviseProgram(directory, changes, destination, signal);
   const review = changes.files
     .filter((f) => result.changed.includes(f.path))
     .map((f) => span(f.path, selected.get(f.path)!, f.text));
   return {
     ...result,
     status: "needs-review" as const,
+    ...(repair && { repair }),
     review,
     next: "Read the changed files before executing this program. Static validation does not run the scenes.",
   };

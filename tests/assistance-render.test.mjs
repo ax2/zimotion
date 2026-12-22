@@ -77,17 +77,34 @@ test(
           { path: entry, text: code },
         ],
       };
+      const repairOnce = kind === "program";
+      let calls = 0;
       const internal = await draftProgram(
         join(root, project),
         join(root, kind + "-draft.zim"),
-        task,
+        { ...task, repairOnce },
         {
           async generateFiles(request) {
+            calls++;
+            if (request.input.repair) {
+              assert.deepEqual(request.input.repair.issues, [
+                { path: entry, line: 1, column: 7, code: 2322 },
+              ]);
+              return { files: [changes.files[1]] };
+            }
             assert.deepEqual(request, packet.request);
+            if (repairOnce)
+              return {
+                files: [
+                  changes.files[0],
+                  { path: entry, text: "const x:number='bad';\n" + code },
+                ],
+              };
             return changes;
           },
         },
       );
+      assert.equal(calls, repairOnce ? 2 : 1);
       const external = await client.run("revise", {
         project,
         changes: {

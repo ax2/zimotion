@@ -10,6 +10,28 @@ export class AuthoringError extends Error {
   }
 }
 
+export interface TypeScriptIssue {
+  readonly path: string;
+  readonly line: number;
+  readonly column: number;
+  readonly code: number;
+}
+
+export class CompilationError extends AuthoringError {
+  constructor(
+    location: string,
+    message: string,
+    readonly issues: readonly TypeScriptIssue[] | undefined,
+  ) {
+    super(
+      "TYPESCRIPT_INVALID",
+      location,
+      message,
+      "Fix the reported TypeScript errors at the indicated line and column, then run check again.",
+    );
+  }
+}
+
 export function diagnostic(
   operation: string,
   error: unknown,
@@ -25,6 +47,8 @@ export function diagnostic(
         location: cause.location,
         message: error instanceof Error ? error.message : String(error),
         hint: cause.hint,
+        ...(cause instanceof CompilationError &&
+          cause.issues && { issues: cause.issues }),
       };
     cause = cause.cause;
   }

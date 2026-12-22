@@ -4,6 +4,7 @@ const stages = {
   zimotion_creative_outline_v1: "plan",
   zimotion_story_v1: "story",
   zimotion_program_files_v1: "program",
+  zimotion_program_repair_v1: "repair",
   zimotion_visual_notes_v1: "critique",
 } as const;
 export type ResponseFormat = keyof typeof stages;
