@@ -20,6 +20,12 @@ pnpm zimotion story article.txt --instruction "将这段内容做成未来风格
 
 使用内置在线模型时，给命令加上 `--usage` 可查看[每次调用的用量和耗时](docs/design/32-PROVIDER-USAGE.md)。比较多个已交付的版本时，可以在本机[建立匿名审片页](docs/design/31-AUTHORING-BENCHMARK.md)。同一题可逐帧切换，分别记录原意、画面、动作和观看意愿。无需上传成片。
 
+## 一次整理成片、封面和可编辑工程
+
+对已审核的项目用 `produce --check-proofs` 出图，有视频时加上 `--render --wait`。审阅后将返回的 `production.json` 路径交给 `handoff`。默认交付目录只包含媒体、离线页面和清单。需要接手改稿时加 `--editable`，用 `--caption` 选字幕轨，用 `--story` 附上原文和脚本。带口播稿的页面可以逐句定位。[交付、隐私与移位重建](docs/design/33-HANDOFF.md)
+
+接收方可用 `pnpm zimotion verify-handoff 交付目录` 在不运行工程的情况下核对所有文件。持有另存的交付清单摘要时加 `--report-sha256` 核对清单本身。
+
 ## 快速开始
 
 需要 Node.js 24.12 或更新版本、pnpm 11.28.5 和 Chromium。导出视频时还需要支持 `libx264` 的 FFmpeg，有声导出还需 `aac` 编码器，可从 PATH 查找或通过 `ZIMOTION_FFMPEG` 指定。
@@ -237,6 +243,8 @@ pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --s
 | `zimotion_caption_export` | `{"project":"timed.zim","output":"timed.vtt","id":"voice"}` | 输出单轨 VTT 或 SRT。SRT 不保留逐词时间 |
 | `zimotion_explore` | `{"project":"idea.zim","output":"selection","choices":"choices.json","variants":["wide","portrait"],"frames":[16,61]}` | 同一程序对照多组参数，交接选定的 data 和 baseSha256 |
 | `zimotion_produce` | `{"project":"idea.zim","output":"proofs","variants":["wide","portrait"],"data":{"title":"新标题"},"checkProofs":true}` | 从同一程序批量出图并查看逐项检查记录，传 render 为 true 可启动视频作业 |
+| `zimotion_handoff` | `{"project":"idea.zim","report":"proofs/production-xxxxxx/production.json","destination":"viewer","data":{"title":"新标题"}}` | 使用实际回执路径和相同输入，核对所有选中产物并生成可复制目录。视频需先完成正式编码 |
+| `zimotion_verify_handoff` | `{"directory":"viewer"}` | 核对文件集合、大小和摘要，可传 `reportSha256` 比较另存的交付清单摘要 |
 | `zimotion_create` | `{"directory":"concepts","title":"万物有声"}` | 可选模板提案与横方对照图 |
 | `zimotion_init` | `{"directory":"idea.zim","template":"program"}` | 可重写的 TS 起点，HTML 使用 page |
 | `zimotion_build` | `{"plan":"afterlight-plan.json","destination":"film.zim"}` | 从方案文件或内嵌方案对象生成可编辑工程 |

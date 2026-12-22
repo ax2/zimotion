@@ -147,6 +147,7 @@ export async function inspectProof(
   return {
     image,
     quality: {
+      imageSha256: createHash("sha256").update(image).digest("hex"),
       report,
       reportSha256,
       viewer,

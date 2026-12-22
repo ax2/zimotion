@@ -1,9 +1,18 @@
-import { constants, readFileSync, realpathSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  constants,
+  createReadStream,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import {
   copyFile,
   link,
+  lstat,
   mkdir,
   mkdtemp,
+  open,
   rm,
   writeFile,
 } from "node:fs/promises";
@@ -70,6 +79,50 @@ export function parseJson(bytes: Buffer, path: string): unknown {
 }
 
 export { resourceUrl } from "../../core/src/assets.js";
+
+export async function fileDigest(path: string, allowEmpty = false) {
+  const info = await lstat(path);
+  if (!info.isFile() || (!allowEmpty && !info.size))
+    throw new Error("Missing or invalid deliverable");
+  const sha = createHash("sha256");
+  for await (const data of createReadStream(path)) sha.update(data);
+  return { sha256: sha.digest("hex"), bytes: info.size };
+}
+
+export async function readJsonWithDigest(
+  path: string,
+  limit: number,
+  invalid: (message: string) => never,
+) {
+  if (typeof path !== "string" || !path || !(await lstat(path)).isFile())
+    invalid("Expected an ordinary local JSON file");
+  const file = await open(path, "r");
+  try {
+    const stats = await file.stat();
+    if (!stats.isFile() || stats.size < 1 || stats.size > limit)
+      invalid("JSON file is empty or too large");
+    const bytes = Buffer.alloc(stats.size + 1);
+    let read = 0;
+    while (read < bytes.length) {
+      const { bytesRead } = await file.read(
+        bytes,
+        read,
+        bytes.length - read,
+        read,
+      );
+      if (!bytesRead) break;
+      read += bytesRead;
+    }
+    if (read !== stats.size) invalid("JSON changed while it was being read");
+    const body = bytes.subarray(0, read);
+    const data: unknown = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(body),
+    );
+    return { data, sha256: createHash("sha256").update(body).digest("hex") };
+  } finally {
+    await file.close();
+  }
+}
 
 export async function publishFile(
   destination: string,

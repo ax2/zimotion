@@ -32,6 +32,8 @@ import {
   readSourceRevision,
   activeOutput,
   produceProject,
+  handoffProject,
+  verifyHandoff,
   exploreProject,
   readProgramChoices,
   readProgramInputs,
@@ -329,6 +331,15 @@ export async function executeAuthoring(operation, v, limits = {}) {
       });
       return v.wait ? completed(ticket.directory) : ticket;
     }
+    case "verify-handoff":
+      return verifyHandoff(v.directory, { reportSha256: v.reportSha256 });
+    case "handoff":
+      return handoffProject(v.project, v.report, v.destination, {
+        ...options,
+        reportSha256: v.reportSha256,
+        captions: v.captions,
+        editable: v.editable,
+      });
     case "produce":
       return produceProject(v.project, v.output, {
         ...options,

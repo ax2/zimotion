@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { createJob, jobStatus } from "../dist/packages/application/src/jobs.js";
+import { reviewInputsSha256 } from "../dist/packages/application/src/review-sampling.js";
 import {
   parseProject,
   selectProgramOutput,
@@ -18,6 +28,8 @@ import {
   checkProject,
   openProgram,
   produceProject,
+  handoffProject,
+  verifyHandoff,
   exportProject,
 } from "../dist/packages/application/src/v1.js";
 import base from "../packages/application/templates/program.zim/zimotion.json" with { type: "json" };
@@ -114,6 +126,131 @@ test("v2 projects declare typed inputs and any portable still or film output; la
     Object.fromEntries(Array.from({ length: 65 }, (_, i) => ["a" + i, i])),
   ])
     assert.throws(() => parseInputs(bad));
+});
+
+test("handoff refuses unrendered proofs, non-matching specifications and queued jobs without touching the delivery", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "zm-out-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const project = join(root, "p.zim");
+  await initProject(project, "page");
+  const origin = await readProgramSource(project);
+  const spec = origin.project.outputs.find((o) => o.kind === "video");
+  const run = await mkdtemp(join(root, "production-"));
+  const report = join(run, "production.json"),
+    dest = join(root, "delivery");
+  const job = jobStatus(
+    createJob(project, join(run, spec.id), 1, false, { variant: spec.id }),
+  );
+  assert.equal(job.phase, "queued");
+  const meta = {
+    schemaVersion: 1,
+    baseSha256: origin.baseSha256,
+    inputsSha256: reviewInputsSha256(openProgram(project)),
+  };
+  const proof = {
+    ...spec,
+    bytes: 42,
+    quality: { imageSha256: "0".repeat(64) },
+  };
+  for (const [ext, reason] of [
+    [{}, /no render job/u],
+    [{ job }, /incomplete/u],
+    [{ job: { ...job, id: "../outside" } }, /no render job/u],
+    [{ width: spec.width + 1 }, /specification/u],
+  ]) {
+    await writeFile(
+      report,
+      JSON.stringify({ ...meta, outputs: [{ ...proof, ...ext }] }),
+    );
+    await assert.rejects(handoffProject(project, report, dest), reason);
+    assert.ok(!(await readdir(root)).includes("delivery"));
+  }
+  await assert.rejects(
+    handoffProject(project, report, dest, { editable: "true" }),
+    /boolean/u,
+  );
+  await assert.rejects(
+    handoffProject(project, report, dest, { captions: ["one", "one"] }),
+    /distinct/u,
+  );
+});
+
+test("offline verification covers the exact received files without executing HTML or compiling a project", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "zm-received-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const files = [];
+  await mkdir(join(root, "project.zim"));
+  for (const [path, text] of [
+    ["index.html", "<script>throw 'no'</script>"],
+    ["art.png", "unchanged"],
+    ["project.zim/zimotion.json", "invalid project"],
+    ["project.zim/LICENSE", ""],
+    ["inputs.json", "{}"],
+  ]) {
+    await writeFile(join(root, path), text);
+    files.push({
+      path,
+      bytes: Buffer.byteLength(text),
+      sha256: createHash("sha256").update(text).digest("hex"),
+    });
+  }
+  const manifest = {
+    schemaVersion: 1,
+    outputs: [
+      {
+        id: "art",
+        kind: "image",
+        frame: 0,
+        width: 20,
+        height: 12,
+        image: "art.png",
+      },
+    ],
+    captions: [],
+    editable: {
+      project: "project.zim",
+      inputs: "inputs.json",
+      baseSha256: "a".repeat(64),
+      inputsSha256: "b".repeat(64),
+    },
+    files,
+  };
+  const file = join(root, "handoff.json");
+  const save = (value) => writeFile(file, JSON.stringify(value));
+  await save(manifest);
+  const { reportSha256, pinned, files: count } = await verifyHandoff(root);
+  assert.equal(pinned, false);
+  assert.equal(count, 5);
+  const verify = () => verifyHandoff(root, { reportSha256 });
+  await writeFile(file, JSON.stringify(manifest, null, 2));
+  await assert.rejects(verify(), /report changed/u);
+  await save(manifest);
+  const art = join(root, "art.png");
+  await writeFile(art, "different");
+  await assert.rejects(verify(), /differs/u);
+  await writeFile(art, "unchanged");
+  const stray = join(root, "extra.txt");
+  await writeFile(stray, "private");
+  await assert.rejects(verify(), /Unexpected file/u);
+  assert.equal(await readFile(stray, "utf8"), "private");
+  await rm(stray);
+  const extra = join(root, "extra");
+  await mkdir(extra);
+  await assert.rejects(verify(), /Unexpected directory/u);
+  await rm(extra, { recursive: true });
+  await rm(art);
+  await assert.rejects(verify(), /Missing handoff file/u);
+  for (const change of [
+    { files: [...files, files[0]] },
+    { files: [...files, { ...files[0], path: "../out" }] },
+    { files: [...files, { ...files[0], path: "handoff.json" }] },
+    {
+      outputs: [{ kind: "video", image: "art.png", movie: "undisclosed.mp4" }],
+    },
+  ]) {
+    await save({ ...manifest, ...change });
+    await assert.rejects(verifyHandoff(root), { code: "HANDOFF_INTEGRITY" });
+  }
 });
 
 test("layout computes invariant safe margins and aligned contain/cover boxes", () => {

@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { lstat, open } from "node:fs/promises";
+import { readJsonWithDigest } from "./files.js";
 import type { ProgramInputs } from "../../core/src/clock.js";
 import { AuthoringError } from "./diagnostics.js";
 import type { authoredProject } from "./revision.js";
@@ -28,38 +27,6 @@ function invalid(message: string): never {
 }
 function fields(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-async function jsonFile(path: string, limit: number) {
-  if (typeof path !== "string" || !path || !(await lstat(path)).isFile())
-    invalid("Expected an ordinary local JSON file");
-  const file = await open(path, "r");
-  try {
-    const stats = await file.stat();
-    if (!stats.isFile() || stats.size < 1 || stats.size > limit)
-      invalid("Review JSON file is empty or too large");
-    const bytes = Buffer.alloc(stats.size + 1);
-    let read = 0;
-    while (read < bytes.length) {
-      const { bytesRead } = await file.read(
-        bytes,
-        read,
-        bytes.length - read,
-        read,
-      );
-      if (!bytesRead) break;
-      read += bytesRead;
-    }
-    if (read !== stats.size)
-      invalid("Review JSON changed while it was being read");
-    const body = bytes.subarray(0, read);
-    const data: unknown = JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(body),
-    );
-    return { data, sha256: createHash("sha256").update(body).digest("hex") };
-  } finally {
-    await file.close();
-  }
 }
 
 export function reviewBinding(
@@ -156,7 +123,7 @@ export function reviewBinding(
 }
 
 export function readReviewReport(path: string) {
-  return jsonFile(path, 16 * 1024 * 1024);
+  return readJsonWithDigest(path, 16 * 1024 * 1024, invalid);
 }
 
 function validateReview(
@@ -196,7 +163,7 @@ export async function reviewFeedback(
   try {
     const notes =
       typeof brief.notes === "string"
-        ? (await jsonFile(brief.notes, 512 * 1024)).data
+        ? (await readJsonWithDigest(brief.notes, 512 * 1024, invalid)).data
         : brief.notes;
     const report = await readReviewReport(brief.report);
     return validateReview(

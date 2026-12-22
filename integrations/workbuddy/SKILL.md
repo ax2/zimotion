@@ -50,8 +50,16 @@ node $zi diff timed.zim film.zim comparison
 node $zi quality film.zim review --variant film --audio --verify-seek
 node $zi produce film.zim proofs --check-proofs
 node $zi caption-export film.zim speech.srt --id speech
-node $zi produce film.zim delivery --render --workers 2 --wait
+$run = node $zi produce film.zim delivery --check-proofs --render --workers 2 --wait | ConvertFrom-Json
+# 核对 $run.page 及所有选定产物后
+node $zi handoff film.zim $run.report viewer --report-sha256 $run.reportSha256
 ```
+
+## 整理可移动的交付目录
+
+详见快照的 `docs/design/33-HANDOFF.md`。对经核验的 `produce --check-proofs` 总表调用 `handoff`，带上原来的 `--data` 和回执摘要。默认整理观众版。用户要求可编辑交付时增加 `--editable`，核对素材、输入及授权。按需用 `--caption speech` 导出字幕。仅当需要并可交接完整原文和稿件时再指定 `--story story.json`，页面可点句定位。MCP 使用 `zimotion_handoff`，先等视频作业全部成功。打开新目录里的 `index.html`，移位复核时使用 `project.zim` 和 `inputs.json`。不要把作业目录或审片目录整体发给用户。
+
+接收或移动后先用 `node $zi verify-handoff 交付目录 --report-sha256 交付清单摘要` 或 `zimotion_verify_handoff` 核对。此处用 handoff 返回的摘要，与 produce 返回的摘要用途不同。没有单独保存的清单摘要时，省略该选项只能核对内部一致性。不执行来源不明的程序。核对完成后在工作副本中改稿。
 
 ## 对比多份成片
 
@@ -80,7 +88,7 @@ node $zi produce idea.zim proofs --check-proofs
 ```powershell
 node $zi snapshot idea.zim wide.png --variant wide
 node $zi quality idea.zim review --variant portrait --verify-seek --frame 132
-node $zi produce idea.zim delivery --render --workers 2 --wait
+node $zi produce idea.zim delivery --check-proofs --render --workers 2 --wait
 ```
 
 用 `produce --check-proofs` 或 MCP `checkProofs: true` 逐项检查。查看 `page` 中每种尺寸的实际图片、`outputs[i].quality.warningCodes` 和对应的 `quality.viewer`。逐项核对文字、事实、主体和边距。用该项的 `quality.report` 及 `frame` 交给 `evidence`，或在审片页导出批注给 `context`。复用相同的 `--data`。每种尺寸只检查一帧，提示不会拦截显式请求的渲染。封面改稿后重查原有画幅和影片。

@@ -417,6 +417,68 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "x-positionals": ["project", "report", "destination"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "operation": { "const": "handoff" },
+        "project": { "type": "string", "minLength": 1 },
+        "report": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The production.json written by produce with checkProofs."
+        },
+        "destination": { "type": "string", "minLength": 1 },
+        "data": { "type": "string", "minLength": 1 },
+        "reportSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "report-sha256"
+        },
+        "editable": {
+          "type": "boolean",
+          "description": "Include the project, declared assets and actual input values."
+        },
+        "story": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Include this matching script including the source text."
+        },
+        "captions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "x-flag": "caption"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "project",
+        "report",
+        "destination"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "x-positionals": ["directory"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "operation": { "const": "verify-handoff" },
+        "directory": { "type": "string", "minLength": 1 },
+        "reportSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "report-sha256"
+        }
+      },
+      "required": ["schemaVersion", "operation", "directory"]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "x-positionals": ["project", "choices", "output"],
       "properties": {
         "schemaVersion": {

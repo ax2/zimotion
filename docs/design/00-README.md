@@ -7,6 +7,8 @@
 | 这次做什么、做到哪一步 | [交付计划](../DELIVERY-PLAN.md) · [当前产品与架构](../PROJECT-PLAN.md) · [运行命令](../../README.md) |
 | 谁要用、要做成什么样 | [愿景](01-PRODUCT-VISION.md) · [PRD](02-PRD.md) · [竞品研究](12-COMPETITIVE-RESEARCH.md) |
 | 如何让 Agent 编写任意程序并批量交付 | [程序创作与验收](14-PROGRAM-AUTHORING.md) · [接口决策](../adr/029-program-outputs.md) |
+| 如何从一段原文得到口播、原创场景和多种封面 | [编导、配音与程序](29-NARRATION.md) · [选帧核对与改稿](30-VISUAL-CRITIQUE.md) · [离线交付](33-HANDOFF.md) |
+| 如何对比不同创作路线与成本 | [匿名评审](31-AUTHORING-BENCHMARK.md) · [模型用量](32-PROVIDER-USAGE.md) |
 | 如何知道本机有哪些可用接口、审阅 AI 写的程序 | [AI 编程与审阅](17-ASSISTED-AUTHORING.md) · [协议](../adr/037-program-assistance.md) · [源码比较](../adr/038-source-comparison.md) |
 | 如何按同一时刻比较参数并交接选稿 | [同帧选稿](18-COMPARE-INPUTS.md) · [协议和上限](../adr/039-compare-inputs.md) |
 | 如何让人和 AI 共同调整参数 | [调参操作](21-INPUT-CONTROLS.md) · [控件契约](../adr/044-program-controls.md) · [本地预览](../adr/045-local-tuning.md) |

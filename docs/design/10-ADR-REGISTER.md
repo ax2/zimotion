@@ -196,3 +196,13 @@ M2 的本地 stdio 工具复用作者服务和作业目录，支持外部 Agent 
 - [062 · 定向高光和涂层](../adr/062-layered-materials.md)约定切线、反射方向与分层材质。
 - [063 · 空间采样](../adr/063-spatial-sampling.md)约定采样网格、透明边缘、颜色与资源预算。
 - [064 · 相机深度精度](../adr/064-depth-precision.md)约定网格范围与相机裁切。
+
+## ADR-065–071 · 从原文到可编辑交付
+
+- [065 · 口播与视觉编程](../adr/065-narrated-programs.md)按真实配音长度建时间线，交给模型写场景。
+- [066 · 选帧审片](../adr/066-visual-critique.md)规定可见图像、批注和返修范围。
+- [067 · 创作路线对照](../adr/067-authoring-benchmark.md)约定匿名评审和同题可比条件。
+- [068 · 核对原文](../adr/068-selected-story-references.md)仅在明确选用时附上所选镜头的依据。
+- [069 · 调用用量](../adr/069-provider-usage.md)保留按请求统计和未知值。
+- [070 · 逐画幅检查](../adr/070-output-proof-checks.md)复用实际 PNG 进行诊断。
+- [071 · 离线交付](../adr/071-portable-handoff.md)规定成片核对、资料选择与可移植目录。

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { extname } from "node:path";
+import type { Fps } from "../../core/src/clock.js";
 import {
   parseCaptionTracks,
   type CaptionTrack,
@@ -112,6 +113,23 @@ export async function importCaptions(
   };
 }
 
+export function captionText(
+  track: CaptionTrack,
+  type: SubtitleFormat,
+  fps: Fps,
+  output: string,
+) {
+  let text: string;
+  try {
+    text = serializeSubtitleText(track, type, fps);
+  } catch (error) {
+    invalid(output, String(error), error);
+  }
+  if (Buffer.byteLength(text) > maxBytes)
+    invalid(output, "Export would exceed the 4 MiB import limit");
+  return text;
+}
+
 export async function exportCaptions(
   directory: string,
   output: string,
@@ -128,15 +146,8 @@ export async function exportCaptions(
       ? project.captions?.find((item) => item.id === options.id)
       : undefined;
   if (!track) invalid("id", "Unknown caption track. Use check to list tracks.");
-  let text: string;
-  try {
-    text = serializeSubtitleText(track, type, project.fps);
-  } catch (error) {
-    invalid(output, String(error), error);
-  }
+  const text = captionText(track, type, project.fps, output);
   const bytes = Buffer.byteLength(text);
-  if (bytes > maxBytes)
-    invalid(output, "Export would exceed the 4 MiB import limit");
   const path = await publishFile(output, text);
   const summary = captionSummary(track);
   return {

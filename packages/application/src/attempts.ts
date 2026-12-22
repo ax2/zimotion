@@ -31,8 +31,13 @@ export interface Attempt {
 type Status = Attempt & { directory: string };
 type Initial<T extends Attempt> = (attempt: number, phase: Phase) => T;
 
-export const read = (path: string): unknown =>
-  JSON.parse(readFileSync(path, "utf8"));
+function requireFile(path: string) {
+  if (!lstatSync(path).isFile()) throw new Error("Invalid job file");
+}
+export const read = (path: string): unknown => {
+  requireFile(path);
+  return JSON.parse(readFileSync(path, "utf8"));
+};
 export const write = (path: string, value: unknown) =>
   writeFileSync(path, JSON.stringify(value) + "\n", { flag: "wx" });
 
@@ -68,7 +73,9 @@ export function publish(
 // Progress records contain only a phase and bounded numeric counters. Read
 // the last complete record even if the executor stopped during an append.
 function lastProgress<T extends Attempt>(run: string): T {
-  const fd = openSync(join(run, "progress.jsonl"), "r");
+  const path = join(run, "progress.jsonl");
+  requireFile(path);
+  const fd = openSync(path, "r");
   try {
     const size = fstatSync(fd).size;
     const tail = Buffer.alloc(Math.min(4096, size));
@@ -124,8 +131,11 @@ export function currentAttempt<T extends Attempt>(
     const exited =
       (progress.phase === "rendering" || progress.phase === "encoding") &&
       !alive(progress.pid);
-    const verdict = join(run, "result", "decision.json");
-    if (existsSync(verdict)) {
+    const result = join(run, "result");
+    const info = lstatSync(result, { throwIfNoEntry: false });
+    if (info) {
+      if (!info.isDirectory()) throw new Error("Invalid job result directory");
+      const verdict = join(result, "decision.json");
       const decision = read(verdict) as { cancel: true } | T;
       if ("cancel" in decision) cancelRequested = true;
       else progress = decision;

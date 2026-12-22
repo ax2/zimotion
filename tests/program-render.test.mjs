@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { test } from "node:test";
@@ -97,6 +104,69 @@ test(
         JSON.parse(await readFile(report, "utf8")).outputs,
         outputs,
       );
+      const pack = {
+        project,
+        report,
+        data,
+        destination: template + "-delivery",
+      };
+      if (badge.quality) {
+        const reportSha256 = await sha(report);
+        assert.equal(reportSha256, response.structuredContent.reportSha256);
+        assert.equal(await sha(job.output.video), job.output.videoSha256);
+        assert.equal(job.output.proofSha256, reel.quality.imageSha256);
+        const delivered = await client.run("handoff", {
+          ...pack,
+          reportSha256,
+        });
+        assert.deepEqual((await readdir(delivered.directory)).sort(), [
+          "badge.png",
+          "handoff.json",
+          "index.html",
+          "reel.mp4",
+          "reel.png",
+        ]);
+        assert.equal(await sha(delivered.report), delivered.reportSha256);
+        const files = JSON.parse(
+          await readFile(delivered.report, "utf8"),
+        ).files;
+        const checked = await client.run("verify_handoff", {
+          directory: delivered.directory,
+          reportSha256: delivered.reportSha256,
+        });
+        assert.equal(checked.pinned, true);
+        assert.equal(checked.files, files.length);
+        assert.equal(
+          checked.bytes,
+          files.reduce((n, f) => n + f.bytes, 0),
+        );
+        for (const item of files)
+          assert.equal(
+            await sha(join(delivered.directory, item.path)),
+            item.sha256,
+          );
+        const text =
+          (await readFile(delivered.page, "utf8")) +
+          (await readFile(delivered.report, "utf8"));
+        assert.ok(
+          !text.includes("程序创作") &&
+            !text.includes("job-") &&
+            !text.includes("production-"),
+        );
+        assert.ok(text.includes('src="reel.mp4"'));
+        const damaged = await readFile(job.output.video);
+        damaged[damaged.length - 1] ^= 1;
+        await writeFile(job.output.video, damaged);
+        const unsafe = await client.call("handoff", {
+          ...pack,
+          destination: "changed-video",
+        });
+        assert.equal(unsafe.structuredContent.code, "HANDOFF_INVALID");
+        assert.ok(!(await readdir(root)).includes("changed-video"));
+      } else {
+        const unverified = await client.call("handoff", pack);
+        assert.equal(unverified.structuredContent.code, "HANDOFF_INVALID");
+      }
       const shot = await cli(
         "snapshot",
         project,
@@ -258,6 +328,67 @@ export default defineCanvas((c,{view,inputs,frame,output})=>{
       variant: "square",
       entries: notes.entries,
     });
+    const handoff = join(root, "editable");
+    await writeFile(join(project, "private.txt"), "DO NOT EXPORT");
+    const portable = await cli(
+      "handoff",
+      project,
+      result.report,
+      handoff,
+      "--data",
+      path,
+      "--editable",
+      "--report-sha256",
+      result.reportSha256,
+    );
+    const moved = join(root, "移去 复查");
+    await rename(handoff, moved);
+    const verified = await cli(
+      "verify-handoff",
+      moved,
+      "--report-sha256",
+      portable.reportSha256,
+    );
+    assert.equal(verified.pinned, true);
+    assert.ok(verified.files >= 6);
+    const inputsFile = join(moved, "inputs.json");
+    assert.deepEqual(JSON.parse(await readFile(inputsFile, "utf8")), {
+      ...config.inputs,
+      ...inputs,
+    });
+    assert.ok(
+      !(await readdir(join(moved, "project.zim"))).includes("private.txt"),
+    );
+    const replay = await cli(
+      "snapshot",
+      join(moved, "project.zim"),
+      join(root, "verified.png"),
+      "--variant",
+      "square",
+      "--data",
+      inputsFile,
+    );
+    assert.equal(await sha(replay.path), await sha(square.path));
+    const pack = {
+      project,
+      report: result.report,
+      data: inputs,
+      destination: handoff,
+    };
+    for (const overrides of [
+      { reportSha256: "a".repeat(64) },
+      { data: { message: "OTHER" } },
+      { captions: ["unknown"] },
+    ]) {
+      const rejected = await client.call("handoff", { ...pack, ...overrides });
+      assert.equal(rejected.structuredContent.code, "HANDOFF_INVALID");
+    }
+    const damaged = await readFile(square.path);
+    damaged[damaged.length - 1] ^= 1;
+    await writeFile(square.path, damaged);
+    const corrupted = await client.call("handoff", pack);
+    assert.equal(corrupted.structuredContent.code, "HANDOFF_INVALID");
+    assert.ok(!(await readdir(root)).includes("editable"));
     const failure = await client.call("produce", {
       project,
       output: "failed",

@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { constants, createReadStream } from "node:fs";
+import { constants } from "node:fs";
 import {
   copyFile,
   lstat,
@@ -17,7 +17,7 @@ import { promisify } from "node:util";
 import { createPreviewRenderer } from "../../browser/src/renderer.js";
 import type { ProgramInputs, ProjectOutput } from "../../core/src/clock.js";
 import type { BatchStatus, BatchProgress } from "./batch.js";
-import { publishFile } from "./files.js";
+import { fileDigest, publishFile } from "./files.js";
 import {
   createCheckpointId,
   openFrameCheckpoints,
@@ -54,15 +54,6 @@ interface Delivery {
 }
 const digest = (input: string) =>
   createHash("sha256").update(input).digest("hex");
-
-async function fileDigest(path: string): Promise<Content> {
-  const info = await lstat(path);
-  if (!info.isFile() || !info.size)
-    throw new Error("Missing or invalid deliverable");
-  const sha = createHash("sha256");
-  for await (const data of createReadStream(path)) sha.update(data);
-  return { sha256: sha.digest("hex"), bytes: info.size };
-}
 
 async function folder(path: string, create = false) {
   if (create)

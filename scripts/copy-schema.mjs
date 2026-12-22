@@ -17,6 +17,8 @@ for (const name of [
 
 for (const name of [
   "job-v1.schema.json",
+  "handoff.css",
+  "handoff-v1.schema.json",
   "batch-v1.schema.json",
   "batch-records-v1.schema.json",
   "authoring-v1.schema.json",

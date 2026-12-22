@@ -3,13 +3,18 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import {
   directStory,
+  parseStory,
   narrateStory,
   exportCaptions,
   readProgramSource,
   produceProject,
+  handoffProject,
+  verifyHandoff,
   checkVisualQuality,
   prepareVisualEvidence,
   critiqueProject,
@@ -165,6 +170,7 @@ test(
     assert.equal(review.audio.verdict, "unchanged");
     const receipt = await produceProject(draft, join(root, "publish"), {
       render: true,
+      checkProofs: true,
       wait: true,
       workers: 2,
       browser,
@@ -176,6 +182,96 @@ test(
     assert.equal(stream.nb_read_frames, 10);
     assert.equal(stream.audio.pcmSha256, voice.pcmSha256);
     assert.equal(stream.audio.codec_name, "aac");
+    const delivery = join(root, "delivery");
+    const withCopy = structuredClone(story);
+    withCopy.request.source += ' </p><b id="untrusted">Copy & text</b>';
+    const handoff = await handoffProject(draft, receipt.report, delivery, {
+      story: withCopy,
+      editable: true,
+      captions: ["speech"],
+      reportSha256: receipt.reportSha256,
+    });
+    assert.equal(
+      (await readProgramSource(handoff.project)).baseSha256,
+      checked.baseSha256,
+    );
+    assert.deepEqual(
+      JSON.parse(await readFile(handoff.story, "utf8")),
+      parseStory(withCopy),
+    );
+    assert.deepEqual(
+      await readFile(join(delivery, handoff.captions[0].srt)),
+      await readFile(subtitles.path),
+    );
+    assert.match(
+      await readFile(join(delivery, handoff.captions[0].vtt), "utf8"),
+      /^WEBVTT/u,
+    );
+    assert.deepEqual(
+      await readFile(join(delivery, "film.mp4")),
+      await readFile(film.job.output.video),
+    );
+    const mismatched = structuredClone(story);
+    mismatched.script.segments[0].id = "other";
+    await assert.rejects(
+      handoffProject(draft, receipt.report, join(root, "wrong"), {
+        story: mismatched,
+      }),
+      { code: "STORY_MISMATCH" },
+    );
+    await assert.rejects(handoffProject(draft, receipt.report, delivery), {
+      code: "OUTPUT_EXISTS",
+    });
+    const relocated = join(root, "portable");
+    await rename(delivery, relocated);
+    const integrity = await verifyHandoff(relocated, {
+      reportSha256: handoff.reportSha256,
+    });
+    assert.equal(integrity.reportSha256, handoff.reportSha256);
+    const app = await chromium.launch(
+      browser.executablePath ? browser : { channel: "chromium" },
+    );
+    try {
+      const viewer = await app.newPage({
+        viewport: { width: 390, height: 780 },
+      });
+      viewer.setDefaultTimeout(10000);
+      const errors = [];
+      viewer.on("pageerror", (err) => errors.push(err.message));
+      viewer.on("request", (req) => {
+        if (!req.url().startsWith("file:")) errors.push(req.url());
+      });
+      await viewer.goto(pathToFileURL(join(relocated, "index.html")).href);
+      assert.equal(await viewer.locator("#untrusted").count(), 0);
+      assert.equal(
+        await viewer.locator("details p").textContent(),
+        withCopy.request.source,
+      );
+      assert.equal(await viewer.locator("button[aria-current]").count(), 0);
+      assert.ok(await viewer.locator(".poster").isVisible());
+      const buttons = viewer.locator("button[data-seconds]");
+      assert.equal(await buttons.count(), 2);
+      await buttons.nth(1).click();
+      await viewer.waitForFunction(
+        () => !document.querySelector("video").seeking,
+      );
+      const time = await viewer.locator("video").evaluate((v) => v.currentTime);
+      assert.equal(Math.floor((time * 30000) / 1001), 4);
+      assert.equal(await buttons.nth(1).getAttribute("aria-current"), "true");
+      assert.equal(await viewer.locator(".poster").isVisible(), false);
+      assert.ok(
+        await viewer.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      assert.deepEqual(errors, []);
+    } finally {
+      await app.close();
+    }
+    await assert.rejects(
+      handoffProject(edit.draft.directory, receipt.report, join(root, "stale")),
+      { code: "SOURCE_STALE" },
+    );
     for (const [output, width, height] of [
       [wide, 1880, 800],
       [square, 1080, 1080],

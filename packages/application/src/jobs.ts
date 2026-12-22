@@ -21,7 +21,7 @@ import {
 import { join, resolve } from "node:path";
 import { parseProject } from "../../core/src/project.js";
 import { prepareResources, restoreResources } from "./snapshot-resources.js";
-import { assertOutputOutsideProject } from "./files.js";
+import { assertOutputOutsideProject, fileDigest } from "./files.js";
 import { activeOutput, openProgram } from "./project.js";
 import type { ProgramOptions } from "../../core/src/outputs.js";
 import type { ProjectSnapshot } from "./project.js";
@@ -44,6 +44,8 @@ interface Progress extends Attempt {
     frames: string;
     chromium: string;
     video?: string;
+    videoSha256?: string;
+    proofSha256?: string;
     stream?: NonNullable<Awaited<ReturnType<typeof renderSnapshot>>["stream"]>;
   };
 }
@@ -71,17 +73,26 @@ export function createJob(
   );
 }
 
+function encodeSnapshot({ project, resources }: ProjectSnapshot) {
+  const store = prepareResources(resources);
+  return { store, snapshot: JSON.stringify({ project, ...store.index }) };
+}
+
+export function jobSnapshotSha256(source: ProjectSnapshot) {
+  return digest(encodeSnapshot(source).snapshot);
+}
+
 export function createSnapshotJob(
-  { project, resources }: ProjectSnapshot,
+  source: ProjectSnapshot,
   outputDir: string,
   workers: number,
   framesOnly = false,
 ) {
   checkWorkers(workers);
+  const { project } = source;
   if (activeOutput(project)?.kind === "image")
     throw new RangeError("Use snapshot or produce for an image output");
-  const store = prepareResources(resources);
-  const snapshot = JSON.stringify({ project, ...store.index });
+  const { store, snapshot } = encodeSnapshot(source);
   const definition: Definition = {
     schemaVersion: 1,
     id: randomUUID(),
@@ -144,15 +155,21 @@ function initial(attempt: number, phase: Phase): Progress {
   };
 }
 
+export function validJobId(id: unknown): id is string {
+  return (
+    typeof id === "string" &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(
+      id,
+    )
+  );
+}
+
 export function jobStatus(directory: string): JobStatus {
   directory = resolve(directory);
   const def = read(join(directory, "job.json")) as Definition;
   if (
     def.schemaVersion !== 1 ||
-    typeof def.id !== "string" ||
-    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(
-      def.id,
-    ) ||
+    !validJobId(def.id) ||
     !/^[a-f0-9]{64}$/u.test(def.snapshotSha256) ||
     !Number.isSafeInteger(def.totalFrames) ||
     def.totalFrames < 1 ||
@@ -230,6 +247,7 @@ export async function executeJob(directory: string, options: ExecutionOptions) {
         checkCancel();
       },
     });
+    const variant = activeOutput(snapshot.project);
     const success: Progress = {
       ...progress,
       phase: "succeeded",
@@ -238,6 +256,14 @@ export async function executeJob(directory: string, options: ExecutionOptions) {
         chromium: result.chromium,
         ...(result.stream && {
           video: join(run, "result", "render.mp4"),
+          ...(variant && {
+            videoSha256: (await fileDigest(candidate)).sha256,
+            proofSha256: (
+              await fileDigest(
+                join(frames, String(variant.frame).padStart(6, "0") + ".png"),
+              )
+            ).sha256,
+          }),
           stream: result.stream,
         }),
       },

@@ -70,10 +70,14 @@ node scripts/zimotion.mjs diff timed.zim draft.zim output/diff
 node scripts/zimotion.mjs quality draft.zim output/review --variant film --audio --motion --verify-seek
 node scripts/zimotion.mjs produce draft.zim output/proofs --base-sha256 $reviewedSha --check-proofs
 node scripts/zimotion.mjs caption-export draft.zim output/voice.srt --id speech
-node scripts/zimotion.mjs produce draft.zim output/delivery --base-sha256 $reviewedSha --render --workers 2 --wait
+$run = node scripts/zimotion.mjs produce draft.zim output/delivery --base-sha256 $reviewedSha --check-proofs --render --workers 2 --wait | ConvertFrom-Json
+# 查看 $run.page 和各项作业，再准备面向观众的目录
+node scripts/zimotion.mjs handoff draft.zim $run.report output/viewer --report-sha256 $run.reportSha256
 ```
 
 `$reviewedSha` 用审过的那一版 quality 返回的 `baseSha256`。检查语音重音、字幕遮挡、事实准确度、画面针对性、不同画幅的重排和成片解码结果。校时稿可以预览，但它只代表时间与声音。审片抽样不能保证其余每一帧的效果。背景声、自动识别已有录音、逐词强制对齐、口型和真人生成另行处理。
+
+交给作者继续编辑时，见[可编辑交付](33-HANDOFF.md)。显式附上 `--story story.json` 才会包含完整原文并提供逐句定位。
 
 ## SDK 和 MCP
 

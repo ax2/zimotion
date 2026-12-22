@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { PNG } from "pngjs";
@@ -245,15 +246,25 @@ export async function produceProject(
     }
     const receipt = {
       schemaVersion: 1 as const,
+      ...(reviewed && {
+        baseSha256: reviewed.baseSha256,
+        inputsSha256: reviewed.inputsSha256,
+      }),
       directory: run,
       page,
       sheet,
       report,
       outputs: results,
     };
-    await publishFile(report, JSON.stringify(receipt, null, 2) + "\n");
+    const bytes = JSON.stringify(receipt, null, 2) + "\n";
+    await publishFile(report, bytes);
     await publishFile(page, gallery(run, results));
-    return receipt;
+    return {
+      ...receipt,
+      ...(reviewed && {
+        reportSha256: createHash("sha256").update(bytes).digest("hex"),
+      }),
+    };
   } catch (error) {
     // A published background job must keep its snapshot even if a later launch fails.
     if (!submitted) await rm(run, { recursive: true, force: true });

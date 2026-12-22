@@ -189,6 +189,8 @@
           "type": "string",
           "minLength": 1
         },
+        "videoSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "proofSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
         "video": {
           "type": "string",
           "minLength": 1

@@ -103,6 +103,8 @@ export {
   readProgramInputs,
   type ProductionOptions,
 } from "./production.js";
+export { handoffProject, type HandoffOptions } from "./handoff.js";
+export { verifyHandoff } from "./verify-handoff.js";
 export { createArtwork, type ArtworkOptions } from "./artwork.js";
 export { initProject, exportProject } from "./source-export.js";
 export type { Template } from "./source-export.js";
