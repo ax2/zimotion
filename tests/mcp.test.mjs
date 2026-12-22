@@ -45,6 +45,7 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
       "caption_export",
       "caption_import",
       "check",
+      "compare_frames",
       "context",
       "cover",
       "create",
@@ -121,6 +122,14 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
     ["source", { project: "link/x.zim", file: "scenes/entry.ts" }],
     ["init", { directory: "../escape" }],
     ["verify_handoff", { directory: "link/delivery" }],
+    [
+      "compare_frames",
+      { directory: "from", revision: "../to", output: "test" },
+    ],
+    [
+      "compare_frames",
+      { directory: "from", revision: "to", output: "link/test" },
+    ],
     [
       "handoff",
       { project: ".", report: "link/file.json", destination: "reviewed" },

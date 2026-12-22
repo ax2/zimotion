@@ -129,10 +129,12 @@ export function createSnapshotJob(
   return join(parent, name);
 }
 
-function loadSnapshot(
+// A comparison needs the original canvas and clock, but must never load
+// resources or execute a scene from either job.
+export function readJobProject(
   directory: string,
-  definition: Definition,
-): ProjectSnapshot {
+  definition: Pick<Definition, "snapshotSha256" | "crf" | "totalFrames">,
+) {
   const bytes = readFileSync(join(directory, "snapshot.json"));
   if (digest(bytes) !== definition.snapshotSha256)
     throw new Error("Job snapshot SHA-256 mismatch");
@@ -151,11 +153,20 @@ function loadSnapshot(
     !Array.isArray(input.resources)
   )
     throw new Error("Invalid job snapshot");
-  const resources = restoreResources(
-    directory,
-    "storage" in input ? input.storage : undefined,
-    input.resources,
-  );
+  const entries: readonly unknown[] = input.resources;
+  return {
+    project,
+    entries,
+    storage: "storage" in input ? input.storage : undefined,
+  };
+}
+
+function loadSnapshot(
+  directory: string,
+  definition: Definition,
+): ProjectSnapshot {
+  const { project, entries, storage } = readJobProject(directory, definition);
+  const resources = restoreResources(directory, storage, entries);
   return { project, resources };
 }
 

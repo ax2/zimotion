@@ -54,6 +54,8 @@ const tools = {
     "Start with a title. Return inline wide/square proofs, editable cover and film projects, a plan and an offline selection page in a new directory. Choose both, bloom or tide. Render full films separately.",
   explore:
     "Render 2–12 labelled input sets against one project snapshot, up to 24 full-size samples across variants and frames. Accept a local comparison JSON path or an inline v1 object. Compare registered pixels offline and pass a selected data file and baseSha256 to produce.",
+  "compare-frames":
+    "Compare every original PNG of two completed local render jobs (directory and revision) in a new background job under output. No scene execution. For a region supply x, y, width, height in integer canvas pixels. Set proof to save a local comparison PNG where that region (otherwise the whole frame) changed most. No inline images. Use beforeSha256 and afterSha256 for archived output.frameSequence.sha256 values, required for jobs without a sequence digest. Follow with zimotion_jobs status or cancel. Retry by resubmitting the original directories.",
   "verify-handoff":
     "Check all files of a received handoff directory against handoff.json without executing or compiling the project. Pass the separately saved delivery reportSha256 when available. Missing, extra or modified files fail verification.",
   handoff:

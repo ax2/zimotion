@@ -114,6 +114,30 @@ $film.output.frameSequence.longestHolds | Format-Table shot,startFrame,endFrame
 - `holdThresholdFrames` 为停顿阈值，等于 0.2 秒向上取整，最低 3 帧。镜头内连续相同的 PNG 达到阈值时，计入 `holdCount` 和总停留帧数 `heldFrames`。跨切镜分开算。最长的八段列入 `longestHolds`，结束帧不包含在内。停留秒数等于帧数乘帧率分母再除以分子。
 - 检查停留前后的关键帧。片头可能迟迟没有动作，片尾也可能刻意给人留出阅读时间。微小噪点、字幕或颜色变化会打断连续相同的序列。需要量出变化幅度时，按下方办法复查连续帧。详见 [ADR-080](../adr/080-frame-sequence.md)。
 
+### 比较两版成片的指定区域
+
+只改光效时，可以保留一版原片，再检查每一帧中字幕、台标或插图的位置。用 `compare-frames` 指定两次已完成的渲染作业目录。用 `render` 时取返回的 `directory`。用 `produce` 时从同一输出的 `job.directory` 取值。两边须保留渲染作业和整套原帧，媒体交付目录里没有这些文件。移动作业时保留目录结构。
+
+以下例子检查两支 1280 × 720 影片底部的 132 行。坐标以最终画布左上角为原点。四个值都是整数，限定 `[x,x+width) × [y,y+height)`，矩形须完全位于画布内。省略全部四项即可只查整幅。
+
+```powershell
+$zi = 'scripts/zimotion.mjs'
+$a = '原版作业目录'
+$b = '改版作业目录'
+$check = node $zi compare-frames $a $b output/recheck --x 0 --y 588 --width 1280 --height 132 --proof --wait | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw '未完成比对，请查看作业诊断' }
+$check.output.full
+$check.output.region
+$check.output.proof
+```
+
+- `output.differentFiles` 按 PNG 文件字节计数。`full` 与 `region` 按解码后的 RGBA 分别统计整幅和所选区域。文件可以采用不同压缩方式而像素一致。成功表示完成核对，要判断区域是否未变，请看 `region.changedFrames` 是否为 0。
+- `changedPixels` 逐帧累计，包含透明度或任一颜色分量的变化。`maxChannelDelta` 是单通道最大绝对差，范围 0–255。出现变化时看 `firstFrame`、`lastFrame`，两者均为实际变化的帧号。`rangeCount` 为连续变化段数，`ranges` 按时间顺序列出前八段，每段的结束帧不计入。`peak` 指变化像素最多的首帧及其变化范围，坐标始终相对于整张画布。
+- `--proof` 可选。在所查区域变化最多的帧，取变化框和周围少量内容生成 A、B、Δ 三栏图，裁切范围不会超出所选区域。未指定矩形时以全画幅为准。`output.proof` 给出 `path`、`frame`、`crop` 和 `sha256`。区域没变时没有这项。差异图会突出细微变化。预览在黑底上显示，零透明度下隐藏的颜色分量发生变化也会计数。
+- 画幅、帧数、帧率要一致。逐帧按编号读取作业原图，要求普通非交错的 8 位 PNG，每张最多 1200 万像素与 32 MiB。缺帧、多余文件、解码失败、摘要不符或取消时均不发布比对结果。两边都校验 `output.frameSequence.sha256`。可另用 `--before-sha256`、`--after-sha256` 传入事先保存的两串原帧序列摘要。旧作业缺少摘要时需要补上相应值。
+- 默认后台执行。用 `jobs status`、`jobs cancel` 或 `jobs wait` 管理。`rendering` 阶段只读原图，`completed` 为已比对的帧数。重新执行时再次指定两个原作业目录。该操作不会运行工程、编码或调用在线模型，压缩效果、音轨和文字含义另查。
+- MCP 用 `zimotion_compare_frames`，传 `directory`、`revision`、`output` 与可选的 `x`、`y`、`width`、`height`、`beforeSha256`、`afterSha256`、`proof`。用 `zimotion_jobs` 查询或取消，无内联截图。SDK 用 `startFrameComparison(a, b, output, {region, proof: true})` 和 `frameComparisonStatus`、`waitForFrameComparison`、`cancelFrameComparison`。详见[状态格式](../../packages/application/src/frame-comparison-v1.schema.json)与[比较边界](../adr/087-region-comparison.md)。
+
 ### 一帧异常还是正常切镜
 
 `quality` 的 `--motion` 只比较同一镜头内部、帧号连续的两幅画面。默认抽样在原有帧之外尽量补入左右邻帧，逐帧区间严格按指定范围执行。已经占满预算且没有相邻帧时，状态为 `no_adjacent_pairs`，下一次应缩小区间。检查一张图片的默认状态为 `image`。

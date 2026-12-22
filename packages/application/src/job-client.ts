@@ -8,19 +8,27 @@ import type { JobStatus, RenderJobOptions } from "./jobs.js";
 
 export async function launchWorker<T>(
   directory: string,
-  type: "render" | "batch",
+  type: "render" | "batch" | { readonly compare: readonly [string, string] },
 ): Promise<T> {
   const worker = fileURLToPath(
     new URL(
-      type === "batch" ? "./batch-worker.js" : "./job-worker.js",
+      typeof type === "object"
+        ? "./comparison-worker.js"
+        : type === "batch"
+          ? "./batch-worker.js"
+          : "./job-worker.js",
       import.meta.url,
     ),
   );
-  const child = spawn(process.execPath, [worker, directory], {
-    detached: true,
-    windowsHide: true,
-    stdio: ["ignore", "ignore", "ignore", "ipc"],
-  });
+  const child = spawn(
+    process.execPath,
+    [worker, directory, ...(typeof type === "object" ? type.compare : [])],
+    {
+      detached: true,
+      windowsHide: true,
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+    },
+  );
   try {
     return await new Promise<T>((accept, reject) => {
       child.once("error", reject);

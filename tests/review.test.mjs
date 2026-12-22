@@ -379,6 +379,10 @@ test("exact RGBA deltas survive tiny edits, nonadjacent pixels, identical re-enc
   });
   assert.equal(single.image.data[tiny], 255);
   assert.ok(single.image.data[0] < 100);
+  const hidden = new PNG({ width: 2, height: 1 });
+  hidden.data.set([255, 255, 255, 0, 0, 0, 0, 0]);
+  const dark = changeImage(hidden, hidden).image.data;
+  assert.deepEqual(dark.subarray(0, 4), dark.subarray(4, 8));
   b.data[4 * 2] = 0;
   const both = changeImage(a, b);
   assert.deepEqual(both.metrics, {

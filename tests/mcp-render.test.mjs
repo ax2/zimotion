@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 import {
   mkdtemp,
   readFile,
@@ -32,6 +35,152 @@ async function terminal(client, directory, timeout = 90000) {
   } while (Date.now() < deadline);
   assert.fail("Timed out waiting for render job");
 }
+
+test(
+  "compare-frames checks short-lived changes in real jobs through MCP and the offline CLI after relocation",
+  { timeout: 100000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-region-"));
+    const client = await connect(root);
+    t.after(async () => {
+      await client.close();
+      await rm(root, { recursive: true, force: true });
+    });
+    const project = await mkdtemp(join(root, "original-"));
+    await writeFile(
+      join(project, "zimotion.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        width: 91,
+        height: 55,
+        durationFrames: 7,
+        fps: { numerator: 24000, denominator: 1001 },
+        scenes: [
+          {
+            id: "take",
+            entry: "paint.html",
+            kind: "html",
+            startFrame: 0,
+            endFrame: 7,
+          },
+        ],
+      }),
+    );
+    const paths = [],
+      pins = [];
+    for (const workers of [1, 2]) {
+      await writeFile(
+        join(project, "paint.html"),
+        `<!doctype html>
+        <body style="margin:0"><canvas width="91" height="55"></canvas>
+        <script>
+        const ctx=document.querySelector("canvas").getContext("2d");
+        window.zimotion.onFrame(({frame})=>{
+          ctx.fillStyle="#203040";ctx.fillRect(0,0,91,55);
+          if(${workers}===2){
+            ctx.fillStyle="#a04020";ctx.fillRect(frame,4,4,5);
+            if(frame===4||frame===5)ctx.fillRect(23,41,4,2);
+          }
+        });
+        </script>`,
+      );
+      const p = await client.run("render", {
+        project,
+        output: "jobs",
+        workers,
+        framesOnly: true,
+      });
+      const done = await terminal(client, p.directory);
+      assert.equal(done.phase, "succeeded", done.diagnostic);
+      const path = join(root, "saved-" + workers);
+      await rename(p.directory, path);
+      paths.push(path);
+      pins.push(done.output.frameSequence.sha256);
+    }
+    await rm(join(project, "paint.html"));
+    const [directory, revision] = paths;
+    const args = {
+      directory,
+      revision,
+      output: "analysis",
+      beforeSha256: pins[0],
+      afterSha256: pins[1],
+    };
+    assert.ok((await client.call("compare_frames", { ...args, x: 0 })).isError);
+    const request = await client.call("compare_frames", {
+      ...args,
+      x: 25,
+      y: 40,
+      width: 60,
+      height: 7,
+      proof: true,
+    });
+    assert.ok(!request.isError, request.content[0].text);
+    assert.equal(request.content.length, 1);
+    const ticket = request.structuredContent;
+    const done = await terminal(client, ticket.directory);
+    assert.equal(done.phase, "succeeded", done.diagnostic);
+    assert.equal(done.output.differentFiles, 7);
+    assert.equal(done.output.full.changedFrames, 7);
+    assert.equal(done.output.region.changedPixels, 8);
+    assert.equal(done.output.proof.frame, 4);
+    assert.deepEqual(done.output.proof.crop, {
+      x: 25,
+      y: 40,
+      width: 14,
+      height: 7,
+    });
+    assert.ok((await stat(done.output.proof.path)).size > 100);
+    assert.deepEqual(done.output.region.peak, {
+      frame: 4,
+      changedPixels: 4,
+      bounds: { x: 25, y: 41, width: 2, height: 2 },
+    });
+    assert.deepEqual(done.output.region.ranges, [
+      { startFrame: 4, endFrame: 6 },
+    ]);
+    const cli = fileURLToPath(
+      new URL("../scripts/zimotion.mjs", import.meta.url),
+    );
+    const run = async (...argv) =>
+      JSON.parse(
+        (
+          await promisify(execFile)(process.execPath, [cli, ...argv], {
+            windowsHide: true,
+          })
+        ).stdout,
+      );
+    const check = await run(
+      "compare-frames",
+      directory,
+      revision,
+      join(root, "cli"),
+      "--x",
+      "25",
+      "--y",
+      "40",
+      "--width",
+      "60",
+      "--height",
+      "7",
+      "--proof",
+      "--wait",
+    );
+    assert.deepEqual(check.output, {
+      ...done.output,
+      proof: { ...done.output.proof, path: check.output.proof.path },
+    });
+    assert.deepEqual(await run("jobs", "status", check.directory), check);
+    assert.ok(
+      (
+        await client.call("jobs", {
+          directory: ticket.directory,
+          action: "resume",
+        })
+      ).isError,
+    );
+  },
+);
 
 test(
   "MCP reconnects to a cancelled job and renders the same PNG as preview and inline review",

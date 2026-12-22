@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
-import { lstat, readFile } from "node:fs/promises";
+import { flattenOnBlack, readReviewFrame } from "./review-png.js";
 import { lstatSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { PNG } from "pngjs";
 import type { ProgramInputs } from "../../core/src/clock.js";
 import { objectWithKeys } from "../../core/src/validation.js";
 import { assertAuthoringActive, AuthoringError } from "./diagnostics.js";
@@ -80,45 +79,19 @@ async function imageFromReport(
   )
     invalid("Expected a measured quality image");
   const folder = join(root, "frames");
-  const path = join(folder, filename);
-  if (!(await lstat(folder)).isDirectory())
-    invalid("Expected a regular frames directory");
-  const info = await lstat(path);
+  const { image } = await readReviewFrame(
+    folder,
+    frame,
+    width,
+    height,
+    invalid,
+  );
   if (
-    !info.isFile() ||
-    info.size > 32 * 1024 * 1024 ||
-    info.size < 33 ||
-    width * height > 12_000_000
-  )
-    invalid("Expected a plain PNG up to 32 MiB and 12 megapixels");
-  const bytes = await readFile(path);
-  if (
-    bytes.length !== info.size ||
-    bytes.toString("hex", 0, 16) !== "89504e470d0a1a0a0000000d49484452" ||
-    bytes.readUInt32BE(16) !== width ||
-    bytes.readUInt32BE(20) !== height ||
-    bytes[24] !== 8 ||
-    bytes[28] !== 0
-  )
-    invalid("Frame file or dimensions changed");
-  const image = PNG.sync.read(bytes);
-  if (
-    image.width !== width ||
-    image.height !== height ||
     createHash("sha256").update(image.data).digest("hex") !==
-      sample.metrics.rgbaSha256
+    sample.metrics.rgbaSha256
   )
     invalid("The measured pixels changed");
-  // paintThumbnail consumes opaque RGB. Flatten on black before resampling so
-  // invisible RGB in transparent source pixels never reaches the reviewer.
-  for (let at = 0; at < image.data.length; at += 4) {
-    const alpha = image.data[at + 3]!;
-    if (alpha === 255) continue;
-    for (let k = 0; k < 3; k++)
-      image.data[at + k] = Math.round((image.data[at + k]! * alpha) / 255);
-    image.data[at + 3] = 255;
-  }
-  return image;
+  return flattenOnBlack(image);
 }
 
 async function selectedEvidence(

@@ -513,6 +513,58 @@
     {
       "type": "object",
       "additionalProperties": false,
+      "x-positionals": ["directory", "revision", "output"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "operation": { "const": "compare-frames" },
+        "directory": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Completed original render job directory."
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Completed revised render job directory."
+        },
+        "output": { "type": "string", "minLength": 1 },
+        "beforeSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "before-sha256"
+        },
+        "afterSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "x-flag": "after-sha256"
+        },
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "proof": {
+          "type": "boolean",
+          "description": "Write a local before/after/difference PNG at the most changed frame within the selected area, if any."
+        },
+        "wait": { "type": "boolean" }
+      },
+      "dependentRequired": {
+        "x": ["y", "width", "height"],
+        "y": ["x", "width", "height"],
+        "width": ["x", "y", "height"],
+        "height": ["x", "y", "width"]
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "directory",
+        "revision",
+        "output"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
       "x-positionals": ["directory"],
       "properties": {
         "schemaVersion": { "const": 1 },

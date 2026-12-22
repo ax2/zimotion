@@ -10,6 +10,7 @@
 
 | 次序与状态 | 范围和依赖 | 退出证据 |
 |---|---|---|
+| P0 · 在原帧中核对指定位置，本机已验证 | ZM-256。[比较两次成功渲染](design/26-REVIEW.md#比较两版成片的指定区域)的全部原图，按需生成局部对照图。 | 五组 2,764 对原帧，找回抽查遗漏的连续 19 帧变化。两支修正稿的字幕区域逐帧一致。[实测范围](design/34-LIVE-AUTHORING.md#定向光与排字复测) · [数值和异常](../tests/frame-comparison.test.mjs) · [CLI 与 MCP](../tests/mcp-render.test.mjs) |
 | P0 · 定向光与排字，本机已验证 | ZM-356。按现有亮点生成[带方向的反光](adr/086-light-streaks.md)。可用排字矩形保护前景和背景。 | 两份不同程序共 1,130 帧，逐帧核对保护区与压缩结果。独立工程四种画幅。[实际改编与发现的问题](design/34-LIVE-AUTHORING.md#定向光与排字复测) · [数值测试](../tests/visual.test.mjs) · [并行实图](../tests/visual-render.test.mjs) |
 | P1 · 交付时选择 MP4 画质，本机已验证 | ZM-355。单片、生产、批量与交接保留[指定的画质选择](adr/085-video-quality.md)。 | 两份可编辑工程共 581 张原帧、五张静图与配音保持一致。全片解码[核对细节与体积](design/34-LIVE-AUTHORING.md#比较成片和原图的差异)。[失败恢复](../tests/job-render.test.mjs) · [批量核验](../tests/batch-render.test.mjs) · [交接复核](../tests/program-render.test.mjs) |
 | P0 · 从实图建议复看位置，本机回放 | ZM-255。基于检测结果与画面分区的变化，在实测样帧中[建议最多六帧](design/26-REVIEW.md#从样帧里挑一组复看)，由作者换选。 | [回放七版报告](design/34-LIVE-AUTHORING.md#回放已有报告检验选帧)，覆盖已知片尾问题与局部光线变化。选帧不改变分享授权。[规则测试](../tests/review.test.mjs) · [审片页](../tests/review-desk-render.test.mjs) |

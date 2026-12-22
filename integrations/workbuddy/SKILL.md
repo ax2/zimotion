@@ -142,6 +142,8 @@ node $zi produce idea.zim delivery --check-proofs --render --workers 2 --wait
 
 从原文到成片可参考 [在线与离线验收路径](.versions/{{revision}}/docs/design/34-LIVE-AUTHORING.md)。用 `quality --verify-captions --verify-seek` 检查视频。看到 `caption_unchanged` 时复核字幕被遮挡、写死或仅作时间信号的可能性，特别是片尾。原始 PNG、真实口播稿与字幕分别核对。不要只看检查项数量判断美感。
 
+两版视频帧数、画幅和帧率一致时，可从 `render` 或 `produce` 取对应的作业目录，执行 [`compare-frames`](.versions/{{revision}}/docs/design/26-REVIEW.md#比较两版成片的指定区域) 逐帧检查。例为 `node $zi compare-frames $oldJob $newJob output/recheck --x 0 --y 588 --width 1280 --height 132 --proof --wait`。按实际画幅替换矩形。确认 `phase` 为 `succeeded`，再看 `output.region.changedFrames`、`ranges` 和 `peak`。有变化时用 `output.proof.path` 看区域对照。对照图留在本地，未经授权不发送。
+
 可从 `quality` 的 [`suggestedFrames`](.versions/{{revision}}/docs/design/26-REVIEW.md#从样帧里挑一组复看)开始复看，再补关键转折、其他镜头和不同画幅。审片页的“审片选帧”支持换选和复制参数。建议不代表分享授权。只把明确选定的 1–6 帧给 `evidence`，先在本机核对。
 
 口播动作优先随当前句进度变化。复用离散设计帧时，参照[换配音后保留原动作](.versions/{{revision}}/docs/design/29-NARRATION.md#换配音后保留原动作)用 `createCueMap`。换语速或帧率后复看每句首尾和视觉转折，按输出 ID 或尺寸选择封面构图，不要用代表帧号判断画幅。

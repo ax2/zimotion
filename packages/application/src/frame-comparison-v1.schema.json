@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion frame comparison job status v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "compare-frames"
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "directory": {
+      "type": "string",
+      "minLength": 1
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "totalFrames": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fps": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": ["numerator", "denominator"]
+    },
+    "beforeSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "afterSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "region": {
+      "$ref": "#/$defs/box"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "phase": {
+      "enum": [
+        "queued",
+        "rendering",
+        "succeeded",
+        "cancelled",
+        "interrupted",
+        "failed"
+      ]
+    },
+    "completed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cancelRequested": {
+      "type": "boolean"
+    },
+    "diagnostic": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "differentFiles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "full": {
+          "$ref": "#/$defs/changes"
+        },
+        "region": {
+          "$ref": "#/$defs/changes"
+        },
+        "proof": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "frame": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "crop": {
+              "$ref": "#/$defs/box"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": ["frame", "crop", "path", "sha256"]
+        }
+      },
+      "required": ["differentFiles", "full"]
+    },
+    "proof": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "id",
+    "directory",
+    "width",
+    "height",
+    "totalFrames",
+    "fps",
+    "beforeSha256",
+    "afterSha256",
+    "attempt",
+    "pid",
+    "phase",
+    "completed",
+    "cancelRequested",
+    "proof"
+  ],
+  "if": {
+    "properties": {
+      "phase": {
+        "const": "succeeded"
+      }
+    }
+  },
+  "then": {
+    "required": ["output"],
+    "if": {
+      "required": ["region"]
+    },
+    "then": {
+      "properties": {
+        "output": {
+          "required": ["region"]
+        }
+      }
+    }
+  },
+  "else": {
+    "not": {
+      "required": ["output"]
+    }
+  },
+  "$defs": {
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": ["x", "y", "width", "height"]
+    },
+    "changes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "changedFrames": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changedPixels": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxChannelDelta": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "firstFrame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastFrame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "peak": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "frame": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "changedPixels": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "bounds": {
+              "$ref": "#/$defs/box"
+            }
+          },
+          "required": ["frame", "changedPixels", "bounds"]
+        },
+        "rangeCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ranges": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "startFrame": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "endFrame": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": ["startFrame", "endFrame"]
+          }
+        }
+      },
+      "required": [
+        "changedFrames",
+        "changedPixels",
+        "maxChannelDelta",
+        "rangeCount",
+        "ranges"
+      ],
+      "if": {
+        "properties": {
+          "changedFrames": {
+            "minimum": 1
+          }
+        }
+      },
+      "then": {
+        "required": ["firstFrame", "lastFrame", "peak"]
+      }
+    }
+  }
+}

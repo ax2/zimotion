@@ -137,6 +137,16 @@ export type { JobStatus, RenderJobOptions } from "./jobs.js";
 export type { VideoEncoding } from "../../browser/src/video-encoding.js";
 export type { FrameSequence } from "./frame-sequence.js";
 export {
+  startFrameComparison,
+  frameComparisonStatus,
+  waitForFrameComparison,
+  cancelFrameComparison,
+  isFrameComparison,
+  type FrameChanges,
+  type FrameComparisonOptions,
+  type FrameComparisonStatus,
+} from "./frame-comparison.js";
+export {
   diagnostic,
   AuthoringError,
   type TypeScriptIssue,

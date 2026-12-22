@@ -34,6 +34,11 @@ import {
   produceProject,
   handoffProject,
   verifyHandoff,
+  startFrameComparison,
+  frameComparisonStatus,
+  isFrameComparison,
+  cancelFrameComparison,
+  waitForFrameComparison,
   exploreProject,
   readProgramChoices,
   readProgramInputs,
@@ -71,15 +76,20 @@ const browser = process.env.ZIMOTION_CHROMIUM
   : {};
 
 async function completed(directory) {
-  const result = await (isBatchDirectory(directory)
-    ? waitForBatch(directory)
-    : waitForJob(directory));
+  const comparison = isFrameComparison(directory);
+  const result = await (comparison
+    ? waitForFrameComparison(directory)
+    : isBatchDirectory(directory)
+      ? waitForBatch(directory)
+      : waitForJob(directory));
   if (result.phase !== "succeeded")
     throw new AuthoringError(
       "JOB_" + result.phase.toUpperCase(),
       result.directory,
       result.diagnostic ?? "Job is " + result.phase,
-      "Inspect the job with jobs status, resolve its diagnostic and run jobs resume.",
+      comparison
+        ? "Inspect the job with jobs status, then repeat compare-frames with the two source job directories."
+        : "Inspect the job with jobs status, resolve its diagnostic and run jobs resume.",
     );
   return result;
 }
@@ -364,6 +374,23 @@ export async function executeAuthoring(operation, v, limits = {}) {
       });
       return v.wait ? completed(ticket.directory) : ticket;
     }
+    case "compare-frames": {
+      const { x, y, width, height } = v;
+      const ticket = await startFrameComparison(
+        v.directory,
+        v.revision,
+        v.output,
+        {
+          beforeSha256: v.beforeSha256,
+          afterSha256: v.afterSha256,
+          proof: v.proof,
+          ...([x, y, width, height].some((n) => n !== undefined) && {
+            region: { x, y, width, height },
+          }),
+        },
+      );
+      return v.wait ? completed(ticket.directory) : ticket;
+    }
     case "verify-handoff":
       return verifyHandoff(v.directory, { reportSha256: v.reportSha256 });
     case "handoff":
@@ -505,6 +532,14 @@ export async function executeAuthoring(operation, v, limits = {}) {
       return v.wait ? completed(result.directory) : result;
     }
     case "jobs":
+      if (isFrameComparison(v.directory)) {
+        if (v.action === "status") return frameComparisonStatus(v.directory);
+        if (v.action === "cancel") return cancelFrameComparison(v.directory);
+        if (v.action === "resume")
+          throw new Error(
+            "Repeat compare-frames with the two original job directories. Input paths are not stored.",
+          );
+      }
       switch (v.action) {
         case "status":
           return isBatchDirectory(v.directory)

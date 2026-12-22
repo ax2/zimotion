@@ -23,6 +23,7 @@ for (const name of [
 
 for (const name of [
   "job-v1.schema.json",
+  "frame-comparison-v1.schema.json",
   "handoff.css",
   "handoff-v1.schema.json",
   "batch-v1.schema.json",
