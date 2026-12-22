@@ -169,11 +169,135 @@ export function randomChannel(seed: string, index: number, channel: string) {
     !channel.length
   )
     throw new TypeError("Use a nonempty seed and channel name");
-  let x = frameRandom(index, seed.length + ":" + seed + channel) * 4294967296;
+  const x = frameRandom(index, seed.length + ":" + seed + channel) * 4294967296;
   // Decorrelate similar channel names without consuming mutable generator state.
+  return mixBits(x) / 4294967296;
+}
+
+function mixBits(x: number) {
   x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
   x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
-  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+export interface NoiseFieldOptions {
+  readonly seed: string;
+  /** Whole cells per repeat on each axis. Zero leaves that axis open. */
+  readonly period?: Vector3;
+  /** Number of layers (1–8). Each doubles the frequency. Default 1. */
+  readonly octaves?: number;
+  /** Amplitude multiplier per layer, 0–1. Default 0.5. */
+  readonly gain?: number;
+}
+
+const cellLimit = 16_777_215;
+
+function wrapCell(i: number, period: number) {
+  if (!period) return i;
+  const remainder = i % period;
+  return remainder < 0 ? remainder + period : remainder;
+}
+
+function smoothWeight(t: number) {
+  return t * t * t * (10 + t * (6 * t - 15));
+}
+
+function noisePlane(
+  seed: number,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  tx: number,
+  ty: number,
+) {
+  const row = mixBits(seed ^ y0);
+  const left = mixBits(row ^ x0);
+  const a = tx === 0 ? left : left + (mixBits(row ^ x1) - left) * tx;
+  if (ty === 0) return a;
+  const next = mixBits(seed ^ y1);
+  const start = mixBits(next ^ x0);
+  const b = tx === 0 ? start : start + (mixBits(next ^ x1) - start) * tx;
+  return a + (b - a) * ty;
+}
+
+/** Continuous 0–1 value noise. Coordinates and periods up to 16,777,215.
+ * With period [8,0,4], sample (u*8, v*3, 4*frame/durationFrames)
+ * for a pattern that joins at u=0/1 and loops in time. */
+export function createNoiseField({
+  seed,
+  period = [0, 0, 0],
+  octaves = 1,
+  gain = 0.5,
+}: NoiseFieldOptions) {
+  if (typeof seed !== "string" || !seed.length)
+    throw new TypeError("Use a nonempty noise seed");
+  assertFrameCount(octaves, "octaves", 1);
+  if (octaves > 8) throw new RangeError("Use at most eight noise octaves");
+  if (!Number.isFinite(gain) || gain < 0 || gain > 1)
+    throw new RangeError("Use a noise gain between 0 and 1");
+  if (!Array.isArray(period) || period.length !== 3)
+    throw new TypeError("Use three noise periods");
+  for (const p of period)
+    if (!Number.isSafeInteger(p) || p < 0 || p > cellLimit)
+      throw new RangeError("Use integer noise periods from 0 to " + cellLimit);
+  const [px, py, pz] = period;
+  const key = frameRandom(0, seed) * 4294967296;
+  return (x: number, y = 0, z = 0): number => {
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !Number.isFinite(z) ||
+      Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > cellLimit
+    )
+      throw new RangeError("Use finite noise coordinates within ±" + cellLimit);
+    let amplitude = 1,
+      frequency = 1,
+      total = 0,
+      weight = 0;
+    for (let i = 0; i < octaves && amplitude > 0; i++) {
+      const ix = Math.floor(x),
+        iy = Math.floor(y),
+        iz = Math.floor(z);
+      const tx = smoothWeight(x - ix),
+        ty = smoothWeight(y - iy),
+        tz = smoothWeight(z - iz);
+      const x0 = wrapCell(ix, px * frequency),
+        x1 = wrapCell(ix + 1, px * frequency);
+      const y0 = wrapCell(iy, py * frequency),
+        y1 = wrapCell(iy + 1, py * frequency);
+      const low = noisePlane(
+        mixBits(key ^ wrapCell(iz, pz * frequency)),
+        x0,
+        x1,
+        y0,
+        y1,
+        tx,
+        ty,
+      );
+      let value = low;
+      if (tz !== 0) {
+        const high = noisePlane(
+          mixBits(key ^ wrapCell(iz + 1, pz * frequency)),
+          x0,
+          x1,
+          y0,
+          y1,
+          tx,
+          ty,
+        );
+        value += (high - low) * tz;
+      }
+      total += amplitude * value;
+      weight += amplitude;
+      amplitude *= gain;
+      frequency *= 2;
+      x *= 2;
+      y *= 2;
+      z *= 2;
+    }
+    return Math.max(0, Math.min(1, total / (4294967296 * weight)));
+  };
 }
 
 // Closed-form integration of dv/dt = acceleration - drag * velocity.

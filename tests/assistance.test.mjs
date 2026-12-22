@@ -78,6 +78,22 @@ test("SDK discovery uses the running version's public declarations, including tr
   );
   assert.deepEqual(schemas[0].materialSchema, schema);
   assert.deepEqual(
+    schemas[0].surfaceInlaySchema,
+    JSON.parse(
+      await readFile("packages/core/src/surface-inlay-v1.schema.json", "utf8"),
+    ),
+  );
+  assert.match(schemas[0].declaration, /function createSurfaceMask\(/);
+  assert.match(schemas[0].declaration, /inlay\?: SurfaceInlay/);
+  const dynamics = subset.find((m) => m.name === "dynamics");
+  assert.match(dynamics.declaration, /function createNoiseField\(/);
+  assert.deepEqual(
+    dynamics.noiseFieldSchema,
+    JSON.parse(
+      await readFile("packages/core/src/noise-field-v1.schema.json", "utf8"),
+    ),
+  );
+  assert.deepEqual(
     schemas[0].stageOptionsSchema,
     JSON.parse(
       await readFile("packages/core/src/stage-options-v1.schema.json", "utf8"),
@@ -122,6 +138,8 @@ test("SDK discovery uses the running version's public declarations, including tr
       (m) =>
         !m.stageOptionsSchema &&
         !m.materialSchema &&
+        !m.surfaceInlaySchema &&
+        !m.noiseFieldSchema &&
         !m.stageFramingSchema &&
         !m.environmentBandsSchema,
     ),
@@ -177,6 +195,14 @@ test("offline CLI, stdio MCP and SDK expose identical scoped context without pai
   await writeFile(join(base, "LICENSE"), "unselected-license");
   await writeFile(join(base, "scenes", "unused.html"), "unused private draft");
   const ctx = await prepareProgramDraft(base, brief);
+  assert.match(ctx.request.instructions, /createSurfaceMask/);
+  assert.match(ctx.request.instructions, /createNoiseField/);
+  const flat = await prepareProgramDraft(base, {
+    ...brief,
+    modules: ["canvas"],
+  });
+  assert.doesNotMatch(flat.request.instructions, /createSurfaceMask/);
+  assert.doesNotMatch(flat.request.instructions, /createNoiseField/);
   const client = await connect(root);
   t.after(() => client.close());
   const tools = await client.tools();

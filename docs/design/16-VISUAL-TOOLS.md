@@ -98,6 +98,33 @@ const camera = fitStageCamera(objects, {
 
 粒子使用 `startFrame` 和 `lifeFrames` 指定半开区间，`position`、`velocity`、`acceleration` 用两维或三维向量，`drag` 为非负线性阻力系数。位置和速度按秒解析求解。以 `p.progress` 控制大小、尾迹或消隐。绘制、遮挡和混合由场景决定。上限十万粒子，不能据此推断实时速度。碰撞、约束、流体等有历史依赖的模拟需单独设计。
 
+## 连续纹理和循环
+
+要让相邻位置的值自然过渡，用 `dynamics` 模块的 `createNoiseField`。它返回一个能直接查询任意坐标的函数。每个坐标是格子数，采样值在 0–1。常见用途有画笔边缘的起伏、运动轨迹的轻微偏移、连续覆盖的矿物纹理。独立星点或密集颗粒可按序号取 `randomChannel`，不要依赖名称只相差一位的帧随机值来生成像素噪声。
+
+下面这段代码沿横向每八格衔接一次，时间维度每四格循环一次。把 `ribbon` 的返回值乘以画布高度就可用于绘制曲线。`u` 范围是 0–1，`frame` 是当前整数帧。
+
+```ts
+import { createNoiseField } from "/@zimotion/v1/dynamics.js";
+
+const field = createNoiseField({
+  seed: "contour",
+  period: [8, 0, 4],
+  octaves: 3,
+  gain: 0.42,
+});
+function ribbon(u: number, frame: number, durationFrames: number) {
+  const phase = 4 * frame / durationFrames;
+  return 0.35 + 0.3 * field(8 * u, 1.25, phase);
+}
+```
+
+- `period` 的三个值独立指定 X、Y、Z 方向的周期。0 表示开放，1 在该轴第一层上恒定。默认全部为 0。负坐标可用。每个坐标的绝对值和周期都不超过 16,777,215。
+- `octaves` 为 1–8 层，默认 1。每层频率翻倍，强度按 `gain` 衰减，取值 0–1，默认 0.5。层数越多计算越慢。缩小查看或画面移动时若有细碎闪动，先减少层数。
+- 整段循环用 `frame / durationFrames`，不在最后一帧重复起点。局部片段用自己的帧号和时长。相同坐标与种子可乱序重放。不要对历史帧依次累加扰动。
+
+[参数约束](../../packages/core/src/noise-field-v1.schema.json) · [算法和边界](../adr/083-noise-field.md) · [把纹理放到曲面上](28-MATERIALS.md#在一块曲面上画两种材质)
+
 ## 几何、材质和相机
 
 从 `/@zimotion/v1/geometry.js` 生成几何，从 `/@zimotion/v1/stage.js` 创建渲染器。每个活动场景通常只需一个 Stage。函数在创建时分配 WebGL2 上下文，随后每帧明确给出相机和物体。静态几何在回调外生成，同帧的多个实例共用同一个几何对象即可。拓扑随时间变化的曲面可按帧重建。

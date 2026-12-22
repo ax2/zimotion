@@ -180,6 +180,217 @@ test(
   },
 );
 
+test(
+  "surface inlays filter small details, follow the mesh and refresh shared bytes without stale texture units",
+  { timeout: 90000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-inlay-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const durationFrames = 15;
+    await writeFile(
+      join(root, "zimotion.json"),
+      JSON.stringify({
+        schemaVersion: 2,
+        width: 96,
+        height: 96,
+        durationFrames,
+        fps: { numerator: 24, denominator: 1 },
+        scenes: [
+          {
+            id: "surface",
+            kind: "html",
+            entry: "surface.html",
+            durationFrames,
+          },
+        ],
+        shots: [
+          {
+            id: "shot",
+            scene: "surface",
+            startFrame: 0,
+            endFrame: durationFrames,
+            sourceStartFrame: 0,
+          },
+        ],
+      }),
+    );
+    await writeFile(
+      join(root, "surface.html"),
+      `<!doctype html><body style="margin:0;background:black"><script type="module">
+    import {createStage,createSurfaceMask} from "/@zimotion/v1/stage.js";
+    import {surface} from "/@zimotion/v1/geometry.js";
+    const stage=createStage({width:96,height:96,supersample:2,shadowSize:64});
+    const geometry=surface({point:(u,v)=>[2*u-1,2*v-1,0],uSegments:3,vSegments:3});
+    const camera={eye:[0,0,1],fov:90};
+    const night={camera,sky:"#000",ground:"#000",lights:[]};
+    const red={color:"#f00",emission:1},green={color:"#0f0",emission:1};
+    const column=createSurfaceMask({width:3,height:5,sample:(u,v,x)=>Number(x===1)});
+    const dynamic=createSurfaceMask({width:1,height:1,sample:()=>0});
+    const ramp=createSurfaceMask({width:128,height:1,sample:u=>u,wrap:"clamp"});
+    const checks=createSurfaceMask({width:16,height:16,sample:(u,v,x,y)=>(x+y)%2});
+    const detail={mask:column,material:green};
+    const full={mask:dynamic,material:green};
+    const inverse={mask:ramp,relief:1,scale:[-1,1],offset:[1,0]};
+    const large={width:2048,height:2048,values:new Uint8Array(4194304)};
+    for(const masks of [Array.from({length:17},()=>({...dynamic})),[large,ramp]]){
+      let error;
+      try{stage.render({...night,objects:masks.map(mask=>({geometry,inlay:{mask}}))})}
+      catch(e){error=e;}
+      if(!String(error).includes("16 surface masks"))throw new Error("missing texture limit");
+    }
+    window.zimotion.onFrame(({frame:f})=>{
+      dynamic.values[0]=f===6?0:255;
+      const inlay=[undefined,{...detail,amount:0},detail,
+        {...detail,offset:[1,0]},{...detail,mask:{...column,wrap:"clamp"},offset:[1,0]},
+        full,full,{mask:checks,scale:[128,128],material:green},
+        undefined,{mask:ramp,relief:1},{mask:ramp,relief:-1},inverse,
+        {...detail,offset:[.5,0]},full,undefined][f];
+      const lit=f>=8&&f<=11;
+      const item={geometry,material:lit?{color:"#eee",roughness:1}:red,inlay};
+      const objects=f===13?[
+        {...item,scale:[.5,1,1],position:[-.5,0,0]},
+        {...item,scale:[.5,1,1],position:[.5,0,0],inlay:detail},
+        ...Array.from({length:18},()=>({...item,position:[3,0,0]}))
+      ]:[item];
+      const image=stage.render({...night,objects,lights:lit?[{direction:[-1,0,1],intensity:2}]:[]});
+      if(!image.isConnected)document.body.append(image);
+    });
+  </script>`,
+    );
+    const { project, resources } = openProject(root);
+    const renderer = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    try {
+      const frames = [];
+      for (let f = 0; f < durationFrames; f++)
+        frames.push(PNG.sync.read(await renderer.capture(f)).data);
+      const pixel = (f, x = 48, c = 0) => frames[f][4 * (48 * 96 + x) + c];
+      for (const f of [1, 4, 6, 14])
+        assert.ok(frames[f].equals(frames[0]), "original finish " + f);
+      for (const f of [2, 3]) {
+        assert.ok(pixel(f, 48, 1) > 195 && pixel(f, 48, 0) < 40);
+        assert.ok(pixel(f, 16, 1) < 40 && pixel(f, 16, 0) > 195);
+      }
+      assert.ok(pixel(5, 48, 1) > 200 && pixel(5) === 0);
+      for (let x = 8; x < 88; x++) {
+        assert.ok(Math.abs(pixel(7, x, 0) - pixel(7, x, 1)) < 3);
+        assert.ok(pixel(7, x, 0) > 160 && pixel(7, x, 0) < 175);
+      }
+      assert.ok(
+        pixel(9) > pixel(8) + 10 && pixel(10) < pixel(8) - 20,
+        [8, 9, 10].map((f) => pixel(f)).join(","),
+      );
+      assert.ok(Math.abs(pixel(10) - pixel(11)) < 3);
+      assert.ok(pixel(12) > 195 && pixel(12, 48, 1) < 10);
+      assert.ok(
+        pixel(13, 12, 1) > 200 &&
+          pixel(13, 72, 1) > 185 &&
+          pixel(13, 56, 0) > 185,
+      );
+      for (const f of [4, 13, 14, 7, 5, 6, 2, 8, 10, 11, 3, 6, 5]) {
+        const data = PNG.sync.read(await renderer.capture(f)).data;
+        assert.ok(data.equals(frames[f]), "inlay seek " + f);
+      }
+    } finally {
+      await renderer.close();
+    }
+  },
+);
+
+test(
+  "an animated embossed TypeScript surface agrees across workers, shadows and mesh rotations",
+  { timeout: 60000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-coated-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const durationFrames = 6;
+    await writeFile(
+      join(root, "zimotion.json"),
+      JSON.stringify({
+        schemaVersion: 2,
+        width: 188,
+        height: 132,
+        durationFrames,
+        fps: { numerator: 24, denominator: 1 },
+        scenes: [
+          {
+            id: "surface",
+            kind: "typescript",
+            entry: "pressed.js",
+            durationFrames,
+          },
+        ],
+        shots: [
+          {
+            id: "shot",
+            scene: "surface",
+            startFrame: 0,
+            endFrame: durationFrames,
+            sourceStartFrame: 0,
+          },
+        ],
+      }),
+    );
+    await writeFile(
+      join(root, "pressed.ts"),
+      `import {createStage,createSurfaceMask} from "/@zimotion/v1/stage.js";
+    import type {SurfaceInlay} from "/@zimotion/v1/stage.js";
+    import {sphere} from "/@zimotion/v1/geometry.js";
+    import {defineCanvas} from "/@zimotion/v1/canvas.js";
+      import {createNoiseField} from "/@zimotion/v1/dynamics.js";
+    const stage=createStage({width:188,height:132,shadowSize:128,depthRange:"scene",supersample:2});
+    const geometry=sphere(1,64);
+      const drift=createNoiseField({seed:"press",period:[6,0,3],octaves:3});
+      const mask=createSurfaceMask({width:255,height:63,sample(u,v){
+        return Math.max(0,Math.sin(6*Math.PI*(v+drift(6*u,3*v)/7)));
+    }});
+    export default defineCanvas((ctx,{frame})=>{
+      const inlay:SurfaceInlay={
+        mask,material:{color:"#fc5",metalness:.76,roughness:.22,anisotropy:.47,clearcoat:.55},
+          offset:[frame/19,drift(0,2,frame/2)*.15],relief:.022,amount:frame===0?0:1,
+      };
+      const surface=stage.render({
+        camera:{eye:[0,0,4]},shadow:{radius:2},environmentBands:[{axis:[1,1,-.4],width:.13,intensity:2}],
+        objects:[{geometry,rotation:[.14,frame*.18,0],scale:[1.2,.87,1],material:{color:"#135"},inlay}]
+      });
+      ctx.fillStyle="#1b202b";ctx.fillRect(0,0,188,132);ctx.drawImage(surface,0,0);
+    });`,
+    );
+    const { project, resources } = openProject(root);
+    const workers = [];
+    try {
+      for (let i = 0; i < 2; i++)
+        workers.push(
+          await createBrowserRenderer(project, resources, browserOptions()),
+        );
+      const frames = [];
+      for (let f = 0; f < durationFrames; f++)
+        frames.push(await workers[0].capture(f));
+      for (let f = 1; f < durationFrames; f++)
+        assert.ok(!frames[f].equals(frames[f - 1]));
+      for (const [a, b] of [
+        [4, 5],
+        [0, 3],
+        [2, 1],
+        [5, 0],
+        [2, 4],
+      ]) {
+        const actual = await Promise.all([
+          workers[0].capture(a),
+          workers[1].capture(b),
+        ]);
+        assert.ok(actual[0].equals(frames[a]) && actual[1].equals(frames[b]));
+      }
+    } finally {
+      await Promise.all(workers.map((w) => w.close()));
+      for (const w of workers) assert.equal(w.isConnected(), false);
+    }
+  },
+);
+
 // Brightness-weighted second moments suppress the low-contrast grazing rim.
 function moments(pixels) {
   let xx = 0,

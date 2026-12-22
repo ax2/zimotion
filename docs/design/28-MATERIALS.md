@@ -111,6 +111,73 @@ pnpm zimotion quality material.zim check --variant landscape --frame 0 --frame 9
 
 附加采样面上限按宽 × 高 × 倍率² 计算，共 16,777,216 个像素。1920×1080 用 2 倍需要 8,294,400 个位置，3840×2160 用 2 倍会超限。显卡和并发内存可能更早受限。先降低倍率或减少 Worker，避免把低清预览和正式交付混淆。
 
+## 在一块曲面上画两种材质
+
+用 `SurfaceObject.inlay` 让局部的颜色、粗糙度、金属反光和浅浮雕跟随网格。例如让亮面刻线随着观察角度先后显现，或在磨砂底材上保留一段清晰反射。先选清楚、安静的外轮廓。用一条主纹理交代受力、曲率或物体的制作方法，近看再补更细的层次。远景通常要减弱或去掉细纹。
+
+下面是完整的 `scenes/main.ts`，可放到 `program` 工程。改 `accent` 测试色彩，调整 `amount` 观察底材和嵌饰。把 `relief` 改为负数可观察刻槽。图案和几何只创建一次。
+
+```ts
+import { defineCanvas } from "/@zimotion/v1/canvas.js";
+import { createNoiseField } from "/@zimotion/v1/dynamics.js";
+import { sphere } from "/@zimotion/v1/geometry.js";
+import { createStage, createSurfaceMask, fitStageCamera } from "/@zimotion/v1/stage.js";
+
+const grain = createNoiseField({ seed: "vein", period: [6, 0, 0], octaves: 3 });
+const mask = createSurfaceMask({
+  width: 1024, height: 512,
+  sample(u, v) {
+    const path = v * 14 + grain(6 * u, 2 * v);
+    const line = Math.abs(path - Math.round(path));
+    return Math.max(0, 1 - 8 * line) * Math.sin(v * Math.PI);
+  },
+});
+const stage = createStage({ width: innerWidth, height: innerHeight, supersample: 2 });
+const geometry = sphere(1, 96);
+const camera = fitStageCamera([{ geometry }], {
+  width: innerWidth, height: innerHeight, eye: [0, 0, 4],
+  box: { x: 0.1 * innerWidth, y: 0.1 * innerHeight,
+         width: 0.8 * innerWidth, height: 0.8 * innerHeight },
+});
+
+export default defineCanvas((c, { view, inputs, timeSeconds }) => {
+  c.fillStyle = "#061417";
+  c.fillRect(0, 0, view.width, view.height);
+  const frame = stage.render({
+    camera,
+    objects: [{
+      geometry, rotation: [0.25, 0.4 * timeSeconds, 0.3],
+      material: { color: "#0a5555", metalness: 0.55, roughness: 0.4 },
+      inlay: {
+        mask, amount: 0.93, relief: 0.006,
+        material: { color: String(inputs?.accent ?? "#ffce78"),
+                    metalness: 0.9, roughness: 0.18 },
+      },
+    }],
+    environmentBands: [
+      { axis: [1, -0.2, 0.5], offset: 0.7, width: 0.06, intensity: 2.2 },
+    ],
+  });
+  c.drawImage(frame, 0, 0);
+});
+```
+
+### 从程序到纹理
+
+`createSurfaceMask({width, height, sample, wrap})` 在每个纹素中心调用一次 `sample(u, v, x, y)`。前两项是归一化坐标，后两项是从零开始的列、行号。返回 0–1 的有限数。黑色保留底材，白色选第二种材质。还可以直接传 `{width, height, values, wrap}`，其中 `values` 是按行存放的 `Uint8Array`，一个字节对应一个纹素。若用画布上的字形制作蒙版，先等待字体加载，取透明背景上字形的 alpha 通道。绘制来源仍需明确授权。
+
+| 参数 | 作用 |
+|---|---|
+| `mask.wrap` | 默认 `"repeat"`，两个方向平铺。`"clamp"` 延展边缘。环绕时要让两侧图案本身也衔接，可用[连续噪声](16-VISUAL-TOOLS.md#连续纹理和循环)。 |
+| `scale` 与 `offset` | 用网格 UV 逐轴乘缩放再加偏移。默认为 `[1,1]` 与 `[0,0]`。负缩放可以镜像。每项范围为 ±65,536。大偏移先按周期折返，避免浮点精度丢失。 |
+| `material` | 独立的第二种标量材质。省略时使用原材质，适用于同色压纹。若只想改变一项，先展开原材质再覆盖该项。 |
+| `amount` | 覆盖率和起伏的统一倍率，0–1，默认 1。设为 0 时应与底材画面一致。 |
+| `relief` | 世界单位的浅表起伏，范围 ±1,024，默认 0。正值凸起，负值下凹。单位球可从 0.002 试起。只改光照法线，不改变轮廓、投影深度和实际几何。 |
+
+每边 1–2,048 个纹素。每帧最多 16 份不同的蒙版对象，合计 4,194,304 个纹素。可跨多个实例复用，依照当前帧数据上传并生成多级缩小纹理。动画宜优先调整位置、强度或机位。需要更新字节时，从目标帧重新计算全部变化，避免累积状态。先检查一个静止特写，再看运动最快的几帧和解码后的影片。若出现锯齿或闪点，减少高频细节，降低起伏，或在预算内提高超采样。
+
+[参数格式](../../packages/core/src/surface-inlay-v1.schema.json)中 `values` 用数组描述字节内容，程序里传类型化数组。`material` 引用同目录的[材质格式](../../packages/core/src/material-v1.schema.json)。调用 `sdk --module stage` 可同时获得 `surfaceInlaySchema`、`materialSchema` 和所需声明。见[设计决定](../adr/082-surface-inlay.md)。
+
 ## 交给 AI
 
 运行 `pnpm zimotion sdk --module stage` 查看当前版本的模块声明、[标量材质约束](../../packages/core/src/material-v1.schema.json)与[创建参数约束](../../packages/core/src/stage-options-v1.schema.json)。在 `context` 中选择实际入口和 `stage` 模块，要求助手先固定构图，只修改某组参数。用同帧对照或[批注](27-REVIEW-DESK.md)约束下一次改稿。可在工程输入中声明数值和颜色，再通过[可视调参](21-INPUT-CONTROLS.md)比较。

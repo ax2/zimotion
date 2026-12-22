@@ -134,6 +134,8 @@ node $zi produce idea.zim delivery --check-proofs --render --workers 2 --wait
 
 曲面在绕拍时失去高光，可在 `stage.render` 的 `environmentBands` 里控制反射方向和宽窄。用 `sdk --module stage` 读取 `environmentBandsSchema`。先固定相机、光源和几何看一条高光，再决定是否加色光或让反射移动。检查真实轮廓和反光变化。保持用户要求的材质和风格。
 
+特写可以用 [`createSurfaceMask` 和 `inlay`](.versions/{{revision}}/docs/design/28-MATERIALS.md#在一块曲面上画两种材质) 让刻纹、涂层或局部高光跟着网格走。蒙版在绘制回调外创建。独立散点用 `randomChannel`，有连续关系的纹理或循环运动用 [`createNoiseField`](.versions/{{revision}}/docs/design/16-VISUAL-TOOLS.md#连续纹理和循环)。缩小看轮廓，放大看接缝，再检查快速运动处有没有闪点。若题材不需要纹理，可保持大面干净。
+
 从原文到成片可参考 [在线与离线验收路径](.versions/{{revision}}/docs/design/34-LIVE-AUTHORING.md)。用 `quality --verify-captions --verify-seek` 检查视频。看到 `caption_unchanged` 时复核字幕被遮挡、写死或仅作时间信号的可能性，特别是片尾。原始 PNG、真实口播稿与字幕分别核对。不要只看检查项数量判断美感。
 
 口播动作优先随当前句进度变化。复用离散设计帧时，参照[换配音后保留原动作](.versions/{{revision}}/docs/design/29-NARRATION.md#换配音后保留原动作)用 `createCueMap`。换语速或帧率后复看每句首尾和视觉转折，按输出 ID 或尺寸选择封面构图，不要用代表帧号判断画幅。

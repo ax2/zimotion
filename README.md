@@ -26,6 +26,8 @@ pnpm zimotion story article.txt --instruction "将这段内容做成未来风格
 
 当镜头围绕曲面移动时，可用 [`environmentBands`](docs/design/28-MATERIALS.md#环绕曲面的反射) 控制带状环境反射的位置、色彩和宽度。光带随曲面、粗糙度、拉丝方向与清漆层响应。
 
+用 [`createSurfaceMask`](docs/design/28-MATERIALS.md#在一块曲面上画两种材质) 在同一块网格上画不同的材质和浅浮雕。用 [`createNoiseField`](docs/design/16-VISUAL-TOOLS.md#连续纹理和循环) 生成沿曲面衔接的纹理，或让动作随时间循环。可把强度、颜色和封面取景时刻作为独立参数交给编辑者。
+
 使用内置在线模型时，给命令加上 `--usage` 可查看[每次调用的用量和耗时](docs/design/32-PROVIDER-USAGE.md)。比较多个已交付的版本时，可以在本机[建立匿名审片页](docs/design/31-AUTHORING-BENCHMARK.md)。同一题可逐帧切换，分别记录原意、画面、动作和观看意愿。无需上传成片。
 
 ## 一次整理成片、封面和可编辑工程

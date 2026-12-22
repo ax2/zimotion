@@ -10,6 +10,8 @@ import {
   particleField,
   perspectiveCamera,
   fitStageCamera,
+  createSurfaceMask,
+  createNoiseField,
   cameraBasis,
   randomChannel,
   spring,
@@ -19,6 +21,76 @@ import {
   surface,
   sweep,
 } from "../dist/packages/core/src/index.js";
+
+test("surface masks rasterize at centers with non-square dimensions, independent samples and bounded sizes", () => {
+  const calls = [];
+  const mask = createSurfaceMask({
+    width: 3,
+    height: 2,
+    sample: (u, v, x, y) => {
+      calls.push([u, v, x, y]);
+      return [0, 0.25, 0.5, 0.75, 1, 0][y * 3 + x];
+    },
+  });
+  assert.equal(calls.length, 6);
+  assert.deepEqual(calls[0], [1 / 6, 1 / 4, 0, 0]);
+  assert.deepEqual(calls[5], [5 / 6, 3 / 4, 2, 1]);
+  assert.deepEqual(mask.values, Uint8Array.of(0, 64, 128, 191, 255, 0));
+  assert.equal(mask.wrap, "repeat");
+  const one = { width: 1, height: 1, sample: () => 1, wrap: "clamp" };
+  assert.deepEqual(createSurfaceMask(one), {
+    width: 1,
+    height: 1,
+    values: Uint8Array.of(255),
+    wrap: "clamp",
+  });
+  for (const bad of [
+    { width: 0 },
+    { width: 2049 },
+    { height: 0.5 },
+    { height: 2049 },
+    { height: NaN },
+    { wrap: "border" },
+    { sample: null },
+  ])
+    assert.throws(() => createSurfaceMask({ ...one, ...bad }), /mask|wrap/);
+  for (const sample of [
+    () => NaN,
+    () => 1.1,
+    () => -0.1,
+    () => "1",
+    () => Infinity,
+    () => ({}),
+  ])
+    assert.throws(
+      () => createSurfaceMask({ ...one, sample }),
+      /sample \(0, 0\)/,
+    );
+  const geometry = sphere(1, 8);
+  const frame = (inlay) =>
+    fitStageCamera([{ geometry, inlay }], {
+      width: 90,
+      height: 60,
+      eye: [0, 0, 4],
+    });
+  assert.deepEqual(frame({ mask, relief: 0.004 }), frame(undefined));
+  for (const bad of [
+    { mask: null },
+    { mask: { ...mask, values: [1, 2] } },
+    { mask: { ...mask, width: 2 } },
+    { mask: { ...mask, wrap: null } },
+    { offset: [0, NaN] },
+    { scale: [1] },
+    { scale: [1, 65537] },
+    { offset: [0, 0, 1] },
+    { amount: 1.1 },
+    { amount: -1 },
+    { relief: Infinity },
+    { relief: -1025 },
+    { material: { roughness: 2 } },
+  ])
+    assert.throws(() => frame({ mask, ...bad }), /mask|inlay|roughness/);
+});
 const time = (frame, fpsNumerator = 30, fpsDenominator = 1) => ({
   frame,
   fpsNumerator,
@@ -271,6 +343,91 @@ test("spring retargeting preserves velocity and position for any damping, fracti
       ]),
     /increase/,
   );
+});
+
+test("dense value noise tiles in space, loops in time and preserves existing particle sequences", () => {
+  assert.deepEqual(
+    [0, 1, 22, 429486].map((i) => randomChannel("grain", i, "x")),
+    [
+      0.7954931855201721, 0.5691714638378471, 0.996827496914193,
+      0.526881942525506,
+    ],
+  );
+  const period = [9, 5, 4];
+  const options = { seed: "woven", period, octaves: 4, gain: 0.47 };
+  const field = createNoiseField(options);
+  const other = createNoiseField({ ...options, seed: "woven2" });
+  const loop = Array.from({ length: 48 }, (_, f) =>
+    field(2.125, -3.25, (4 * f) / 48),
+  );
+  assert.notEqual(loop[0], loop[1]);
+  assert.equal(loop[0], field(2.125, -3.25, 4));
+  period.fill(1);
+  for (const f of [47, 19, 21, 43, 13, 1, 2, 0, 4, 10, 46, 8, 1])
+    assert.equal(field(2.125, -3.25, (4 * f) / 48), loop[f]);
+  for (let i = -64; i < 64; i++) {
+    const x = (i * 5) / 32,
+      y = (i * -3) / 64,
+      z = (i * 7) / 128;
+    const a = field(x, y, z);
+    assert.ok(a >= 0 && a <= 1);
+    assert.equal(field(x + 9, y, z), a);
+    assert.equal(field(x, y - 5, z), a);
+    assert.equal(field(x, y, z + 4), a);
+    assert.notEqual(other(x, y, z), a);
+  }
+  const h = 1e-6;
+  for (const [k, p] of [9, 5, 4].entries()) {
+    const at = (t) =>
+      field(...[0.75, 1.25, 2.25].map((a, i) => (i === k ? t : a)));
+    near(at(-h), at(p - h), 1e-12);
+    near(at(h), at(p + h), 1e-12);
+    near((at(0) - at(-h)) / h, (at(h) - at(0)) / h, 1e-6);
+  }
+});
+
+test("value noise interpolates, adds octaves, honors open axes and rejects unsafe coordinates", () => {
+  const seed = "fog";
+  const basic = createNoiseField({ seed });
+  assert.equal(basic(-2), basic(-2, 0, 0));
+  near(basic(0.5), (basic(0) + basic(1)) * 0.5);
+  const layers = createNoiseField({ seed, octaves: 3, gain: 0.25 });
+  near(
+    layers(0.375),
+    (basic(0.375) + 0.25 * basic(0.75) + 0.0625 * basic(1.5)) / 1.3125,
+  );
+  assert.equal(
+    createNoiseField({ seed, octaves: 8, gain: 0 })(0.3),
+    basic(0.3),
+  );
+  const axis = createNoiseField({ seed, period: [3, 0, 1] });
+  assert.equal(axis(1.5, -2, 0.125), axis(-1.5, -2, 0));
+  assert.notEqual(axis(1.5, -2), axis(1.5, 1));
+  const edge = createNoiseField({ seed, octaves: 8, period: [16777215, 0, 0] });
+  assert.equal(edge(-16777215), edge(0));
+  assert.equal(edge(16777215), edge(0));
+  for (const bad of [
+    { seed: "" },
+    { seed: 1 },
+    { period: [0, 2] },
+    { period: [0.5, 0, 0] },
+    { period: [1, 1, -2] },
+    { period: [1, 1, 16777216] },
+    { period: Array(3) },
+    { octaves: 0 },
+    { octaves: 2.1 },
+    { octaves: 9 },
+    { gain: -1 },
+    { gain: NaN },
+    { gain: 1.01 },
+  ]) {
+    assert.throws(() => createNoiseField({ seed, ...bad }), /noise|octave/);
+  }
+  for (const x of [null, "3", NaN, Infinity, -16777216, 16777216]) {
+    assert.throws(() => basic(x), RangeError);
+    assert.throws(() => basic(0.2, x), RangeError);
+    assert.throws(() => basic(0, 0, x), RangeError);
+  }
 });
 
 test("particles sample named random channels and analytic trajectories in 3D without stepping hidden state", () => {

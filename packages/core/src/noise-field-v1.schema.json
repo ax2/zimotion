@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion v1 NoiseFieldOptions",
+  "type": "object",
+  "required": ["seed"],
+  "additionalProperties": false,
+  "properties": {
+    "seed": { "type": "string", "minLength": 1 },
+    "period": {
+      "description": "Base period per axis in lattice cells, with zero for open axes.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "integer", "minimum": 0, "maximum": 16777215 },
+      "default": [0, 0, 0]
+    },
+    "octaves": { "type": "integer", "minimum": 1, "maximum": 8, "default": 1 },
+    "gain": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5 }
+  }
+}

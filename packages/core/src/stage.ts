@@ -32,9 +32,35 @@ export interface Material {
   /** Independent perceptual roughness of the coat, 0–1. Default 0.18. */
   readonly clearcoatRoughness?: number;
 }
+/** One byte per texel in increasing V, then U within a row. Sampled every render. */
+export interface SurfaceMask {
+  readonly width: number;
+  readonly height: number;
+  readonly values: Uint8Array;
+  /** Applied to both axes. Default "repeat". */
+  readonly wrap?: "repeat" | "clamp";
+}
+
+export interface SurfaceInlay {
+  /** Black keeps the base, white selects the second finish. */
+  readonly mask: SurfaceMask;
+  /** Independent scalar material. Omit for relief in the original finish. */
+  readonly material?: Material;
+  /** mask UV = mesh UV * scale + offset. Default [1, 1]. */
+  readonly scale?: readonly [number, number];
+  readonly offset?: readonly [number, number];
+  /** Signed height in world units for shallow bump shading. Try 0.002 for
+   * a unit-sized object. Does not displace geometry or cast new shadows. */
+  readonly relief?: number;
+  /** 0–1 multiplier for coverage and relief, default 1. */
+  readonly amount?: number;
+}
+
 export interface SurfaceObject {
   readonly geometry: Geometry;
   readonly material?: Material;
+  /** Optional UV detail. Share up to 16 masks (4,194,304 texels total) per frame. */
+  readonly inlay?: SurfaceInlay;
   readonly position?: Vector3;
   /** XYZ Euler angles in radians, applied in X, Y, Z order. */
   readonly rotation?: Vector3;
@@ -139,6 +165,40 @@ function range(value: number, low: number, high: number, name: string) {
   return value;
 }
 
+function maskSize({ width, height, wrap }: Omit<SurfaceMask, "values">) {
+  assertFrameCount(width, "mask.width", 1);
+  assertFrameCount(height, "mask.height", 1);
+  if (width > 2048 || height > 2048)
+    throw new RangeError("Use a surface mask up to 2048 × 2048");
+  if (wrap !== undefined && wrap !== "repeat" && wrap !== "clamp")
+    throw new RangeError("Use repeat or clamp for mask.wrap");
+  return width * height;
+}
+
+/** Rasterize a 0–1 function once at texel centers (1–2048 per side).
+ * Reuse the result across objects and frames. Animate inlay.offset or amount. */
+export function createSurfaceMask(
+  options: Omit<SurfaceMask, "values"> & {
+    readonly sample: (u: number, v: number, x: number, y: number) => number;
+  },
+): SurfaceMask {
+  const { width, height, wrap = "repeat", sample } = options;
+  const count = maskSize({ width, height, wrap });
+  if (typeof sample !== "function")
+    throw new TypeError("Expected a mask sample function");
+  const values = new Uint8Array(count);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const value = sample((x + 0.5) / width, (y + 0.5) / height, x, y);
+      if (!(value >= 0 && value <= 1 && Number.isFinite(value)))
+        throw new RangeError(
+          `Mask sample (${x}, ${y}) must be between 0 and 1`,
+        );
+      values[y * width + x] = Math.round(255 * value);
+    }
+  return { width, height, wrap, values };
+}
+
 function rotation([x, y, z]: Vector3) {
   const cx = Math.cos(x),
     sx = Math.sin(x),
@@ -206,6 +266,54 @@ function prepare(item: SurfaceObject) {
       : finite3(scale);
   if (!size.every((n) => n > 0 && Number.isFinite(n)))
     throw new RangeError("Use positive finite object scales");
+  return {
+    position: finite3(position),
+    rotation: rotation(finite3(angles)),
+    size,
+    castShadow,
+    receiveShadow,
+    ...finishParameters(item.material),
+    inlay:
+      item.inlay === undefined
+        ? undefined
+        : inlayParameters(item.inlay, item.material),
+  };
+}
+
+function inlayParameters(
+  {
+    mask,
+    material,
+    scale = [1, 1],
+    offset = [0, 0],
+    relief = 0,
+    amount = 1,
+  }: SurfaceInlay,
+  base?: Material,
+) {
+  if (
+    !mask ||
+    !(mask.values instanceof Uint8Array) ||
+    mask.values.length !== maskSize(mask)
+  )
+    throw new TypeError("Expected one Uint8Array byte per surface mask texel");
+  for (const pair of [scale, offset]) {
+    if (!Array.isArray(pair) || pair.length !== 2)
+      throw new TypeError("Use two coordinates for inlay scale and offset");
+    range(pair[0], -65536, 65536, "inlay UV");
+    range(pair[1], -65536, 65536, "inlay UV");
+  }
+  return {
+    mask,
+    scale,
+    offset,
+    relief: range(relief, -1024, 1024, "inlay.relief"),
+    amount: range(amount, 0, 1, "inlay.amount"),
+    ...finishParameters(material ?? base),
+  };
+}
+
+function finishParameters(material: Material = {}) {
   const {
     color = "#cccccc",
     endColor = color,
@@ -217,15 +325,10 @@ function prepare(item: SurfaceObject) {
     anisotropyRotation = 0,
     clearcoat = 0,
     clearcoatRoughness = 0.18,
-  } = item.material ?? {};
+  } = material;
   if (!Number.isFinite(anisotropyRotation))
     throw new RangeError("Use a finite anisotropyRotation in radians");
   return {
-    position: finite3(position),
-    rotation: rotation(finite3(angles)),
-    size,
-    castShadow,
-    receiveShadow,
     start: linearRgb(color),
     end: linearRgb(endColor),
     properties: [
@@ -468,6 +571,67 @@ function sampleTarget(
   };
 }
 
+// Texture unit 0 is shared by shadows and the supersample resolve. Keep
+// one pool on unit 1, but no cross-frame cache of authored mask bytes.
+function maskUploader(gl: WebGL2RenderingContext, release: Array<() => void>) {
+  const pool: WebGLTexture[] = [];
+  release.push(() => {
+    for (const texture of pool) gl.deleteTexture(texture);
+  });
+  const plain: SurfaceMask = { width: 1, height: 1, values: new Uint8Array(1) };
+  let idle = false;
+  return (masks: Set<SurfaceMask>) => {
+    // Keep a complete sampler even when this frame contains no inlay.
+    if (!masks.size && idle) {
+      gl.bindTexture(gl.TEXTURE_2D, pool[0]!);
+      return;
+    }
+    idle = false;
+    if (!masks.size) masks.add(plain);
+    while (pool.length > masks.size) gl.deleteTexture(pool.pop()!);
+    const uploaded = new Map<SurfaceMask, WebGLTexture>();
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    try {
+      for (const mask of masks) {
+        const index = uploaded.size;
+        let texture = pool[index];
+        if (!texture) {
+          texture = gl.createTexture() ?? undefined;
+          if (!texture) throw new Error("Unable to allocate surface mask");
+          pool.push(texture);
+        }
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        const wrap = mask.wrap === "clamp" ? gl.CLAMP_TO_EDGE : gl.REPEAT;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(
+          gl.TEXTURE_2D,
+          gl.TEXTURE_MIN_FILTER,
+          gl.LINEAR_MIPMAP_LINEAR,
+        );
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.R8,
+          mask.width,
+          mask.height,
+          0,
+          gl.RED,
+          gl.UNSIGNED_BYTE,
+          mask.values,
+        );
+        gl.generateMipmap(gl.TEXTURE_2D);
+        uploaded.set(mask, texture);
+      }
+    } finally {
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    }
+    idle = masks.has(plain);
+    return uploaded;
+  };
+}
+
 function initialize(
   gl: WebGL2RenderingContext,
   shadowSize: number,
@@ -477,6 +641,7 @@ function initialize(
 ) {
   const lit = program(gl, surfaceVertex, surfaceFragment);
   release.push(lit.dispose);
+  const uploadMasks = maskUploader(gl, release);
   const depth = program(gl, depthVertex, depthFragment);
   release.push(depth.dispose);
   const vertices = gl.createBuffer(),
@@ -543,8 +708,12 @@ function initialize(
     // objects are uploaded once per frame, then drawn under each transform.
     const offsets = new Map<Geometry, Upload>();
     const directed = new Set<Geometry>();
-    for (const { material, geometry } of objects)
-      if (material?.anisotropy && geometry.tangents) directed.add(geometry);
+    for (const { material, geometry, inlay } of objects)
+      if (
+        (material?.anisotropy || inlay?.material?.anisotropy) &&
+        geometry.tangents
+      )
+        directed.add(geometry);
     let vertexBytes = 0,
       indexBytes = 0;
     const draws = objects.map((object) => {
@@ -623,6 +792,17 @@ function initialize(
     const cards = reflectors.map(reflector);
     const view = cameraBasis({ ...camera, width, height });
     const draws = upload(objects);
+    const masks = new Set<SurfaceMask>();
+    let texels = 0;
+    for (const { inlay } of draws) {
+      if (!inlay || masks.has(inlay.mask)) continue;
+      masks.add(inlay.mask);
+      texels += inlay.mask.values.length;
+      if (masks.size > 16 || texels > 4194304)
+        throw new RangeError(
+          "Use at most 16 surface masks with 4,194,304 total texels per frame",
+        );
+    }
     const lamps = lights.map(
       ({ direction, color = "#ffffff", intensity = 1, spread = 0.08 }) => {
         const toward = unit(
@@ -657,7 +837,7 @@ function initialize(
       : 0;
     const cast = !!(shadow && lamps.length);
 
-    function draw(pass: typeof lit) {
+    function draw(pass: typeof lit, textures?: Map<SurfaceMask, WebGLTexture>) {
       const u = pass.uniform;
       gl.uniform3f(u("shadowOrigin"), ...center);
       gl.uniformMatrix3fv(u("shadowAxes"), false, axes);
@@ -705,6 +885,21 @@ function initialize(
           gl.uniform3f(u("endColor"), ...item.end);
           gl.uniform4f(u("properties"), ...item.properties);
           gl.uniform4f(u("finish"), ...item.finish);
+          const detail = item.inlay;
+          gl.uniform1f(u("inlayAmount"), detail?.amount ?? 0);
+          if (detail && textures) {
+            gl.bindTexture(gl.TEXTURE_2D, textures.get(detail.mask)!);
+            gl.uniform4f(
+              u("inlayTransform"),
+              ...detail.scale,
+              ...detail.offset,
+            );
+            gl.uniform1f(u("inlayRelief"), detail.relief);
+            gl.uniform3f(u("inlayStart"), ...detail.start);
+            gl.uniform3f(u("inlayEnd"), ...detail.end);
+            gl.uniform4f(u("inlayProperties"), ...detail.properties);
+            gl.uniform4f(u("inlayFinish"), ...detail.finish);
+          }
           gl.uniform1i(u("shadows"), cast && item.receiveShadow ? 1 : 0);
         }
         gl.drawElements(
@@ -774,7 +969,14 @@ function initialize(
       (far + near) / (far - near),
       -2 * near * (far / (far - near)),
     );
-    draw(lit);
+    gl.uniform1i(u("inlayMask"), 1);
+    gl.activeTexture(gl.TEXTURE1);
+    try {
+      draw(lit, uploadMasks(masks));
+    } finally {
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE0);
+    }
     if (target) {
       gl.bindVertexArray(null);
       try {

@@ -71,6 +71,14 @@ uniform vec3 startColor;
 uniform vec3 endColor;
 uniform vec4 properties; // metalness, perceptual roughness, iridescence, emission
 uniform vec4 finish; // anisotropy, axis angle, clearcoat, coat roughness
+uniform highp sampler2D inlayMask;
+uniform float inlayAmount;
+uniform float inlayRelief;
+uniform vec4 inlayTransform;
+uniform vec3 inlayStart;
+uniform vec3 inlayEnd;
+uniform vec4 inlayProperties;
+uniform vec4 inlayFinish;
 uniform vec3 sky;
 uniform vec3 ground;
 uniform float exposure;
@@ -117,7 +125,7 @@ vec3 fresnel(vec3 f0,float h){
 
 // Recover the UV frame in world space, after nonuniform scale. Keep the
 // sign of V on mirrored or back-facing charts. Degenerate UVs have no axis.
-vec3 highlightAxis(vec3 n){
+vec3 highlightAxis(vec3 n,float angle){
   vec3 t=localAxis.xyz;
   vec3 b=vec3(0.);
   float orientation=sign(localAxis.w);
@@ -136,7 +144,7 @@ vec3 highlightAxis(vec3 n){
   vec3 ortho=cross(n,t);
   if(!smoothAxes)orientation=sign(dot(ortho,b));
   if(orientation==0.)return vec3(0.);
-  return t*cos(finish.y)+ortho*(orientation*sin(finish.y));
+  return t*cos(angle)+ortho*(orientation*sin(angle));
 }
 
 // D times height-correlated visibility. The ordinary and top coat lobes
@@ -179,34 +187,74 @@ float bandFilter(float distanceToBand,float width,float variance){
   return (width*inversesqrt(s2))*exp2(-distanceToBand*distanceToBand/s2);
 }
 
+// Differentiate the filtered mask symmetrically in its own coordinates.
+// Solve for the world-space slope in the tangent plane using the two
+// pixel steps. This also covers mirrored UVs and non-uniform object scale.
+vec3 reliefNormal(vec3 n,vec2 at,vec2 sx,vec2 sy){
+  vec2 stepUV=max(1./vec2(textureSize(inlayMask,0)),0.5*(abs(sx)+abs(sy)));
+  vec2 x=vec2(stepUV.x,0.),y=vec2(0.,stepUV.y);
+  vec2 slope=vec2(
+    textureGrad(inlayMask,at+x,sx,sy).r-textureGrad(inlayMask,at-x,sx,sy).r,
+    textureGrad(inlayMask,at+y,sx,sy).r-textureGrad(inlayMask,at-y,sx,sy).r
+  )*(0.5*inlayRelief*inlayAmount)/stepUV;
+  vec3 dx=dFdx(point),dy=dFdy(point);
+  vec3 rx=cross(dy,n),ry=cross(n,dx);
+  float det=dot(dx,rx);
+  if(det*det<=1.e-12*dot(dx,dx)*dot(dy,dy))return n;
+  vec3 g=(dot(sx,slope)*rx+dot(sy,slope)*ry)/det;
+  return normalize(n-g);
+}
+
 void main(){
   vec3 v=normalize(eye-point);
   vec3 n=normalize(normal);
   if(dot(n,v)<0.)n=-n;
-  float nv=max(0.0001,dot(n,v));
   vec3 base=mix(startColor,endColor,clamp(uv.x,0.,1.));
-  float metal=properties.x;
-  float rough=properties.y;
+  vec4 surface=properties,layer=finish;
+  vec3 emission=base*properties.w;
+  if(inlayAmount>0.){
+    vec2 at=uv*inlayTransform.xy+inlayTransform.zw;
+    vec2 sx=dFdx(at),sy=dFdy(at);
+    float cover=inlayAmount*textureGrad(inlayMask,at,sx,sy).r;
+    vec3 tint=mix(inlayStart,inlayEnd,clamp(uv.x,0.,1.));
+    emission=mix(emission,tint*inlayProperties.w,cover);
+    base=mix(base,tint,cover);
+    surface=mix(surface,inlayProperties,cover);
+    layer=mix(layer,inlayFinish,cover);
+    if(inlayRelief!=0.){
+      n=reliefNormal(n,at,sx,sy);
+      if(dot(n,v)<0.) n=normalize(n-dot(n,v)*v);
+    }
+  }
+  float nv=max(0.0001,dot(n,v));
+  float metal=surface.x;
+  float rough=surface.y;
   vec3 t=vec3(0.);
-  if(finish.x>0.)t=highlightAxis(normalize(normal));
-  bool brushed=dot(t,t)>0.5;
+  if(finish.x>0. || (inlayAmount>0. && inlayFinish.x>0.)){
+    t=highlightAxis(normalize(normal),layer.y);
+    if(inlayAmount>0. && inlayRelief!=0.){
+      t-=n*dot(n,t);
+      if(dot(t,t)>1.e-12)t=normalize(t);
+    }
+  }
+  bool brushed=layer.x>0. && dot(t,t)>0.5;
   float alpha=rough*rough;
-  float along=brushed?mix(alpha,1.,finish.x*finish.x):alpha;
-  float coat=finish.z*fresnel(vec3(0.04),nv).x;
-  float coatAlpha=finish.w*finish.w;
+  float along=brushed?mix(alpha,1.,layer.x*layer.x):alpha;
+  float coat=layer.z*fresnel(vec3(0.04),nv).x;
+  float coatAlpha=layer.w*layer.w;
   vec3 f0=mix(vec3(0.04),base,metal);
   // Art-directed grazing tint, deliberately independent from the base hue.
   float phase=12.*(1.-nv)+1.6*cos(uv.y*2.*pi);
   vec3 film=0.5+0.5*cos(vec3(phase)+vec3(0.,-2.0944,2.0944));
-  f0=mix(f0,0.08+0.92*film,properties.z*sqrt(1.-min(1.,nv)));
+  f0=mix(f0,0.08+0.92*film,surface.z*sqrt(1.-min(1.,nv)));
   vec3 diffuse=base*(1.-metal);
   vec3 reflected=reflect(-v,n);
   vec3 ambient=mix(ground,sky,0.5+0.5*n.y);
   vec3 env=mix(ground,sky,0.5+0.5*reflected.y);
   vec3 edge=fresnel(f0,nv);
-  vec3 radiance=base*properties.w+ambient*diffuse*(1.-edge)+env*edge*(1.-0.55*rough);
+  vec3 radiance=emission+ambient*diffuse*(1.-edge)+env*edge*(1.-0.55*rough);
 
-  if(coat>0.)radiance=mix(radiance,env*(1.-0.55*finish.w),coat);
+  if(coat>0.)radiance=mix(radiance,env*(1.-0.55*layer.w),coat);
 
   // Analytic rectangular softbox reflections. Project the reflected ray
   // onto each card's plane, fading smaller highlights on rough surfaces.
