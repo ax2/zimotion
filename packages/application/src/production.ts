@@ -8,6 +8,8 @@ import { assertOutputOutsideProject, parseJson, publishFile } from "./files.js";
 import { selectSnapshot } from "./project.js";
 import type { ProjectSnapshot } from "./project.js";
 import { renderImage } from "./image.js";
+import { inspectProof } from "./quality.js";
+import { reviewedSnapshot } from "./review-sampling.js";
 import type { BrowserOptions } from "./preview.js";
 import { proofSheet } from "./thumbnail.js";
 import { openReviewedProgram } from "./revision.js";
@@ -23,6 +25,8 @@ export type ProductionOptions = {
   readonly render?: boolean;
   readonly workers?: number;
   readonly wait?: boolean;
+  /** Inspect the selected stills and video proof frames without a second capture. */
+  readonly checkProofs?: boolean;
 };
 
 export async function readProgramInputs(data: unknown): Promise<ProgramInputs> {
@@ -82,11 +86,25 @@ interface Proof extends ProjectOutput {
   readonly path: string;
   readonly bytes: number;
   readonly job?: JobStatus;
+  readonly quality?: Awaited<ReturnType<typeof inspectProof>>["quality"];
+}
+
+function proofLink(directory: string, quality: Proof["quality"]) {
+  if (!quality) return "";
+  const href = relative(directory, quality.viewer).split(sep).join("/");
+  const count = quality.warningCodes.length;
+  return (
+    '　<a href="' +
+    href +
+    '">' +
+    (count ? "本帧有 " + count + " 类提示" : "本帧检查记录") +
+    "</a>"
+  );
 }
 
 function gallery(directory: string, items: Proof[]) {
   const parts = items.map(
-    ({ id, width, height, kind, frame, job }, ordinal) => {
+    ({ id, width, height, kind, frame, job, quality }, ordinal) => {
       // ids are safe basenames from parseProject. No user copy or source code is injected.
       const video =
         job?.phase === "succeeded" && job.output?.video
@@ -130,6 +148,7 @@ function gallery(directory: string, items: Proof[]) {
         label +
         "　#" +
         frame +
+        proofLink(directory, quality) +
         "</figcaption></figure>"
       );
     },
@@ -149,7 +168,16 @@ export async function produceProject(
   options: ProductionOptions = {},
 ) {
   assertOutputOutsideProject(directory, output);
-  const source = await openReviewedProgram(directory, options);
+  if (
+    options.checkProofs !== undefined &&
+    typeof options.checkProofs !== "boolean"
+  )
+    throw new TypeError("checkProofs must be a boolean");
+  const reviewed = options.checkProofs
+    ? await reviewedSnapshot(directory, options, options.baseSha256)
+    : undefined;
+  const source =
+    reviewed?.snapshot ?? (await openReviewedProgram(directory, options));
   const selected = productionSpecs(source, options);
   const snapshots = selected.map(({ id }) =>
     selectSnapshot(source, { variant: id }),
@@ -165,14 +193,29 @@ export async function produceProject(
   try {
     const preview = proofSheet(selected);
     for (const [index, spec] of selected.entries()) {
-      const image = await renderImage(
-        snapshots[index]!,
-        join(run, spec.id + ".png"),
-        spec.frame,
-        options.browser,
-      );
-      preview.add(index, PNG.sync.read(await readFile(image.path)));
-      results.push({ ...spec, path: image.path, bytes: image.bytes });
+      const snapshot = snapshots[index]!;
+      const path = join(run, spec.id + ".png");
+      if (reviewed) {
+        const { image, quality } = await inspectProof(
+          { ...reviewed, snapshot },
+          directory,
+          run,
+          spec.frame,
+          options.browser,
+        );
+        await publishFile(path, image);
+        preview.add(index, PNG.sync.read(image));
+        results.push({ ...spec, path, bytes: image.length, quality });
+      } else {
+        const image = await renderImage(
+          snapshot,
+          path,
+          spec.frame,
+          options.browser,
+        );
+        preview.add(index, PNG.sync.read(await readFile(image.path)));
+        results.push({ ...spec, path: image.path, bytes: image.bytes });
+      }
     }
     await publishFile(sheet, preview.bytes());
     for (const [i, proof] of results.entries()) {

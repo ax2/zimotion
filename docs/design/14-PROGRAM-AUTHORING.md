@@ -82,13 +82,23 @@ HTML 可用 `window.zimotion.onFrame(({frame,inputs,output}) => { ... })`。将�
 CLI 对应写法如下。这里仍使用初始 program 的默认输入。先将 `{"title":"更新后的标题","energy":0.8}` 保存为 `inputs.json`，参数可由调用方自动生成。各命令可在不同输出目录运行。
 
 ```sh
-pnpm zimotion produce idea.zim output/proofs --data inputs.json --variant wide --variant portrait
+pnpm zimotion produce idea.zim output/proofs --data inputs.json --variant wide --variant portrait --check-proofs
 pnpm zimotion snapshot idea.zim output/still.png --variant wide --data inputs.json
 pnpm zimotion quality idea.zim output/check --variant portrait --data inputs.json --verify-seek --frame 132
 pnpm zimotion produce idea.zim output/final --data inputs.json --render --workers 2 --wait
 ```
 
 `--wait` 在当前 CLI 依次等待每条视频并把通过校验的 MP4 放入预览页。后台批量请求同时最多占用两个 Worker，超出时拆分命名输出或由 CLI 依次执行。每个后台作业有独立快照、检查点和恢复目录。如需继续修改，回到母工程。不要编辑后台渲染快照。
+
+## 核对每种尺寸的图片
+
+在 `produce` 中加 `--check-proofs`。SDK 的 `produceProject` 和 MCP 的 `zimotion_produce` 对应 `checkProofs: true`。适用于任意输出 ID。默认行为和回执保持不变。一次选定多种画幅时，各尺寸读取同一份程序快照和输入，用各自的实际宽高和指定帧作图。检查与交付共用一次捕获。
+
+1. 打开返回的 `page`，逐项看缩略图和原图。每项 `outputs[i].quality` 都有 `viewer`、`report`、`reportSha256` 和去重的 `warningCodes`。例如，横图通过而方图出现 `text_clipped` 时，检查方图字框、基线和上下留白。查看对应报告里的 `warnings`，同一类提示可能涉及多个图层。
+2. 可在该项的审片页导出批注，配合该项的 `quality.report` 传给 `context`。要交接实际画面，使用 [evidence](30-VISUAL-CRITIQUE.md) 并指定该项的 `frame`。批次总表 `production.json` 只用于查找各项。若使用过 `--data`，交接和复核也要传回相同输入。检查本身在本地完成。
+3. 调整程序时按横幅、方图和竖屏分别测量文字、分配主体区域。审阅改动，再用同一份数据重跑所有尺寸，核对其他交付物。原稿和改稿的源码摘要不同，应分别使用对应版本的摘要。
+
+这里仅检查每种输出指定的一帧。检测范围限于可观测的文字和像素信号。零提示也可能存在遮挡、误导性图表或不合适的构图。提示不会阻止显式请求的渲染。需要先改稿时省略 `--render`，对视频另用 `quality` 核对动作、切点和音轨，最后再启动正式作业。见 [ADR-070](../adr/070-output-proof-checks.md)。
 
 ## 软件能力验收
 

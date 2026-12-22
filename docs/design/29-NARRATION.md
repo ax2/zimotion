@@ -68,6 +68,7 @@ node scripts/zimotion.mjs diff timed.zim draft.zim output/diff
 
 ```powershell
 node scripts/zimotion.mjs quality draft.zim output/review --variant film --audio --motion --verify-seek
+node scripts/zimotion.mjs produce draft.zim output/proofs --base-sha256 $reviewedSha --check-proofs
 node scripts/zimotion.mjs caption-export draft.zim output/voice.srt --id speech
 node scripts/zimotion.mjs produce draft.zim output/delivery --base-sha256 $reviewedSha --render --workers 2 --wait
 ```

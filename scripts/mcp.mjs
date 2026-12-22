@@ -55,7 +55,7 @@ const tools = {
   explore:
     "Render 2–12 labelled input sets against one project snapshot, up to 24 full-size samples across variants and frames. Accept a local comparison JSON path or an inline v1 object. Compare registered pixels offline and pass a selected data file and baseSha256 to produce.",
   produce:
-    "Produce named image outputs and video proof frames from one v2 program. Pass input overrides with data and optionally baseSha256 from explore. Set render to start background video jobs and use zimotion_jobs to check them.",
+    "Produce named image outputs and video proof frames from one v2 program. Pass input overrides with data and optionally baseSha256 from explore. Set checkProofs to inspect the actual PNG of each size and return its quality report, warningCodes and offline viewer. A video proof checks only its chosen frame. Set render to start background video jobs and use zimotion_jobs to check them.",
   init: "Create an editable project in a new or empty directory. Defaults to mixed TS/HTML. Choose program or page and set controls to true for editable parameter labels and limits.",
   inputs:
     "Check default inputs, declared control constraints and output sizes without executing the program. Optionally supply a JSON data object or file and a reviewed baseSha256. Returns merged inputs.",

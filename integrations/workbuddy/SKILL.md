@@ -48,6 +48,7 @@ node $zi revise timed.zim changes.json film.zim
 node $zi diff timed.zim film.zim comparison
 # 确认场景可信后
 node $zi quality film.zim review --variant film --audio --verify-seek
+node $zi produce film.zim proofs --check-proofs
 node $zi caption-export film.zim speech.srt --id speech
 node $zi produce film.zim delivery --render --workers 2 --wait
 ```
@@ -71,7 +72,7 @@ node $zi init idea.zim --template program
 node $zi sdk --module canvas --module dynamics
 node $zi source idea.zim --file scenes/main.ts
 node $zi check idea.zim
-node $zi produce idea.zim proofs
+node $zi produce idea.zim proofs --check-proofs
 ```
 
 在 `scenes/main.ts` 写所需的绘制、相机与帧逻辑，在 `zimotion.json` 公开常改输入并定义实际输出尺寸。若选择 `--template page`，编辑 `scenes/main.html`。同一个工程可以有任意合法的输出 ID。复用已有程序时保留原件，在副本中修改。确认工程代码可信，再执行截图或渲染。程序生成多版时优先使用 `--data inputs.json`，无需复制场景。
@@ -82,7 +83,9 @@ node $zi quality idea.zim review --variant portrait --verify-seek --frame 132
 node $zi produce idea.zim delivery --render --workers 2 --wait
 ```
 
-返回 `page`、`sheet` 和 `report`。橙色帧号需复核。遇到 `seek_mismatch` 对照正反向 PNG，修正依赖上一帧的状态或构图后重试。没有编码时说明视频为样帧。成片交付按每项 `job.output.video` 定位。回复用户时把程序、使用方式和实测范围放在首位。
+用 `produce --check-proofs` 或 MCP `checkProofs: true` 逐项检查。查看 `page` 中每种尺寸的实际图片、`outputs[i].quality.warningCodes` 和对应的 `quality.viewer`。逐项核对文字、事实、主体和边距。用该项的 `quality.report` 及 `frame` 交给 `evidence`，或在审片页导出批注给 `context`。复用相同的 `--data`。每种尺寸只检查一帧，提示不会拦截显式请求的渲染。封面改稿后重查原有画幅和影片。
+
+橙色帧号需复核。遇到 `seek_mismatch` 对照正反向 PNG，修正依赖上一帧的状态或构图后重试。没有编码时说明视频为样帧。成片交付按每项 `job.output.video` 定位。回复用户时把程序、使用方式和实测范围放在首位。
 
 通过 MCP 可用 `zimotion_source` 取得 baseSha256，`zimotion_revise` 提交完整的新场景文件到新目录。通过 `zimotion_produce` 传 variants 和 data 取样，或传 render 为 true 在后台渲染。遇到 SOURCE_STALE 重新读取源码，保留用户已做的改动。只在用户希望先选风格或验收内置模板时，使用 `node $zi create concepts --title "万物有声"` 或 `zimotion_create`。每个方向从 `project.zim` 继续。
 

@@ -107,11 +107,63 @@ export async function checkVisualQuality(
   browser: BrowserOptions = {},
   options: QualityOptions = {},
 ) {
-  const { snapshot, baseSha256, inputsSha256 } = await reviewedSnapshot(
+  const source = await reviewedSnapshot(directory, options, options.baseSha256);
+  return inspectSnapshot(
+    source,
     directory,
+    output,
+    extraFrames,
+    browser,
     options,
-    options.baseSha256,
   );
+}
+
+type Reviewed = Awaited<ReturnType<typeof reviewedSnapshot>>;
+
+// Capture once. Production publishes exactly these bytes and keeps the
+// matching full quality report available for evidence and offline feedback.
+export async function inspectProof(
+  source: Reviewed,
+  directory: string,
+  output: string,
+  frame: number,
+  browser: BrowserOptions = {},
+) {
+  let image: Buffer | undefined;
+  const result = await inspectSnapshot(
+    source,
+    directory,
+    output,
+    [],
+    browser,
+    { start: frame, end: frame + 1 },
+    (png) => {
+      image = png;
+    },
+  );
+  if (!image || result.frames.length !== 1 || result.frames[0] !== frame)
+    throw new Error("Expected the declared proof frame");
+  const { report, reportSha256, viewer, warnings } = result;
+  return {
+    image,
+    quality: {
+      report,
+      reportSha256,
+      viewer,
+      warningCodes: [...new Set(warnings.map((w) => w.code))],
+    },
+  };
+}
+
+async function inspectSnapshot(
+  { snapshot, baseSha256, inputsSha256 }: Reviewed,
+  directory: string,
+  output: string,
+  extraFrames: readonly number[],
+  browser: BrowserOptions,
+  options: QualityOptions,
+  onCapture?: (png: Buffer) => void,
+) {
   const model = reviewLayout(snapshot);
   const { frames, coverage, sampling } = reviewPlan(
     model,
@@ -203,6 +255,7 @@ export async function checkVisualQuality(
     output,
     { frames, browser },
     (frame, path, png) => {
+      onCapture?.(png);
       const shot = model.shots.find(
         (item) => frame >= item.startFrame && frame < item.endFrame,
       )!.id;

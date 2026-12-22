@@ -332,6 +332,7 @@ export async function executeAuthoring(operation, v, limits = {}) {
     case "produce":
       return produceProject(v.project, v.output, {
         ...options,
+        checkProofs: v.checkProofs,
         variants: v.variants,
         baseSha256: v.baseSha256,
         render: v.render,

@@ -30,10 +30,12 @@ pnpm exec playwright install chromium
 pnpm build
 pnpm zimotion init idea.zim --template program
 pnpm zimotion check idea.zim
-pnpm zimotion produce idea.zim output/proofs
+pnpm zimotion produce idea.zim output/proofs --check-proofs
 ```
 
-打开结果中的 `page` 查看四种输出。修改 `idea.zim/scenes/main.ts` 可换成任何绘制程序，`idea.zim/zimotion.json` 决定输入、时长和输出规格。HTML/CSS 作者可用 `--template page`。在工程里声明自己的画幅和入口即可扩展题材。
+打开结果中的 `page` 查看四种输出。`--check-proofs` 会对每张交付 PNG 和每条视频的指定样帧分别[检查文字和画面](docs/design/14-PROGRAM-AUTHORING.md#核对每种尺寸的图片)。点击样帧旁的检查记录可以看原图、写批注。视频全片仍需另行审阅。
+
+修改 `idea.zim/scenes/main.ts` 可换成任何绘制程序，`idea.zim/zimotion.json` 决定输入、时长和输出规格。HTML/CSS 作者可用 `--template page`。在工程里声明自己的画幅和入口即可扩展题材。
 
 ```sh
 pnpm zimotion source idea.zim --file scenes/main.ts
@@ -234,7 +236,7 @@ pnpm zimotion review output/afterlight.zim output/revised.zim output/reviews --s
 | `zimotion_caption_import` | `{"project":"idea.zim","input":"spoken.vtt","destination":"timed.zim","id":"voice","mode":"scene"}` | 生成带字幕轨的新工程，选 overlay 可在最终画面叠加文字 |
 | `zimotion_caption_export` | `{"project":"timed.zim","output":"timed.vtt","id":"voice"}` | 输出单轨 VTT 或 SRT。SRT 不保留逐词时间 |
 | `zimotion_explore` | `{"project":"idea.zim","output":"selection","choices":"choices.json","variants":["wide","portrait"],"frames":[16,61]}` | 同一程序对照多组参数，交接选定的 data 和 baseSha256 |
-| `zimotion_produce` | `{"project":"idea.zim","output":"proofs","variants":["wide","portrait"],"data":{"title":"新标题"}}` | 从同一程序批量出图，传 render 为 true 可启动视频作业 |
+| `zimotion_produce` | `{"project":"idea.zim","output":"proofs","variants":["wide","portrait"],"data":{"title":"新标题"},"checkProofs":true}` | 从同一程序批量出图并查看逐项检查记录，传 render 为 true 可启动视频作业 |
 | `zimotion_create` | `{"directory":"concepts","title":"万物有声"}` | 可选模板提案与横方对照图 |
 | `zimotion_init` | `{"directory":"idea.zim","template":"program"}` | 可重写的 TS 起点，HTML 使用 page |
 | `zimotion_build` | `{"plan":"afterlight-plan.json","destination":"film.zim"}` | 从方案文件或内嵌方案对象生成可编辑工程 |

@@ -391,6 +391,11 @@
           "type": "string",
           "minLength": 1
         },
+        "checkProofs": {
+          "type": "boolean",
+          "x-flag": "check-proofs",
+          "description": "Check the exact delivered still or video proof in each selected size and link its quality report."
+        },
         "render": {
           "type": "boolean"
         },

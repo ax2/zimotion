@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 import { PNG } from "pngjs";
@@ -56,6 +56,7 @@ test(
         project,
         output: "proofs",
         data,
+        checkProofs: template === "program",
         render: true,
         workers: 2,
       });
@@ -63,6 +64,21 @@ test(
       const { outputs, sheet, report } = response.structuredContent;
       assert.equal(response.content[1].data, await readFile(sheet, "base64"));
       const [badge, reel] = outputs;
+      for (const proof of outputs) {
+        if (template === "page") {
+          assert.ok(!("quality" in proof));
+          continue;
+        }
+        const { quality } = proof;
+        const report = JSON.parse(await readFile(quality.report, "utf8"));
+        assert.deepEqual(report.frames, [proof.frame]);
+        assert.equal(report.selected.id, proof.id);
+        assert.equal(await sha(quality.report), quality.reportSha256);
+        assert.equal(
+          await sha(proof.path),
+          await sha(join(dirname(quality.report), report.samples[0].image)),
+        );
+      }
       assert.equal(badge.frame, 5);
       assert.equal(badge.width, 511);
       assert.equal(badge.job, undefined);
@@ -106,6 +122,12 @@ test(
       });
       assert.deepEqual(quality.frames, [5]);
       assert.deepEqual(quality.warnings, []);
+      if (badge.quality) {
+        assert.deepEqual(badge.quality.warningCodes, []);
+        const report = JSON.parse(await readFile(badge.quality.report, "utf8"));
+        assert.equal(report.inputsSha256, quality.inputsSha256);
+        assert.equal(report.baseSha256, quality.baseSha256);
+      }
       const preview = await client.run("preview", {
         project,
         output: "preview",
@@ -125,6 +147,130 @@ test(
       assert.equal(bad.isError, true);
       assert.equal(await sha(manifest), before);
     }
+  },
+);
+
+test(
+  "one checked production isolates square clipping, supports direct feedback and discards a failed run",
+  { timeout: 100000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zm-proofs-"));
+    const client = await connect(root);
+    t.after(async () => {
+      await client.close();
+      await rm(root, { recursive: true, force: true });
+    });
+    const { directory: project } = await client.run("init", {
+      directory: "custom.zim",
+      template: "program",
+    });
+    const manifest = join(project, "zimotion.json");
+    const config = JSON.parse(await readFile(manifest, "utf8"));
+    config.inputs = { message: "A", broken: false };
+    config.outputs = [
+      { id: "wide", kind: "image", width: 376, height: 160, frame: 4 },
+      { id: "square", kind: "image", width: 240, height: 240, frame: 7 },
+    ];
+    await writeFile(manifest, JSON.stringify(config));
+    await writeFile(
+      join(project, "scenes/main.ts"),
+      `import {defineCanvas} from "/@zimotion/v1/canvas.js";
+export default defineCanvas((c,{view,inputs,frame,output})=>{
+ if(frame!==output?.frame)throw new Error("Render only the named proof");
+ const square=view.width===view.height;
+ if(square&&inputs?.broken)throw new Error("failed square");
+ c.fillStyle="#162d48";c.fillRect(0,0,view.width,view.height);
+ c.fillStyle="#fcbd61";c.font="bold 32px sans-serif";
+ c.fillText(String(inputs?.message),28,square?7:60);
+});`,
+    );
+    const path = join(root, "overrides.json");
+    const inputs = { message: "READY" };
+    await writeFile(path, JSON.stringify(inputs));
+    const { baseSha256 } = await client.run("source", { project });
+    const result = await cli(
+      "produce",
+      project,
+      join(root, "production"),
+      "--data",
+      path,
+      "--base-sha256",
+      baseSha256,
+      "--check-proofs",
+    );
+    const [wide, square] = result.outputs;
+    assert.deepEqual(wide.quality.warningCodes, []);
+    assert.ok(square.quality.warningCodes.includes("text_clipped"));
+    const gallery = await readFile(result.page, "utf8");
+    assert.ok(!gallery.includes("READY"));
+    for (const proof of [wide, square]) {
+      assert.ok(
+        gallery.includes(
+          relative(result.directory, proof.quality.viewer).split(sep).join("/"),
+        ),
+      );
+      assert.match(
+        await readFile(proof.quality.viewer, "utf8"),
+        /<!doctype html>/iu,
+      );
+    }
+    const args = {
+      project,
+      report: square.quality.report,
+      data: inputs,
+      frames: [7],
+      instruction: "Check the headline.",
+      output: "sample.png",
+    };
+    const evidence = await client.run("evidence", args);
+    assert.equal(evidence.reportSha256, square.quality.reportSha256);
+    assert.ok(evidence.samples[0].warnings.includes("text_clipped"));
+    const response = await client.call("evidence", {
+      ...args,
+      output: "other.png",
+      data: { message: "WRONG" },
+    });
+    assert.ok(response.isError);
+    const notes = {
+      schemaVersion: 1,
+      reportSha256: evidence.reportSha256,
+      entries: [
+        {
+          frame: 7,
+          shot: evidence.samples[0].shot,
+          decision: "revise",
+          text: "Lower the text for square only.",
+        },
+      ],
+    };
+    const feedback = await client.run("context", {
+      project,
+      report: args.report,
+      notes,
+      files: ["scenes/main.ts"],
+      modules: ["canvas"],
+      instruction: args.instruction,
+      data: inputs,
+    });
+    assert.deepEqual(feedback.request.input.review, {
+      width: 240,
+      height: 240,
+      variant: "square",
+      entries: notes.entries,
+    });
+    const failure = await client.call("produce", {
+      project,
+      output: "failed",
+      data: { broken: true },
+      checkProofs: true,
+      baseSha256,
+    });
+    assert.equal(failure.isError, true);
+    assert.deepEqual(await readdir(join(root, "failed")), []);
+    assert.equal(
+      (await client.run("source", { project })).baseSha256,
+      baseSha256,
+    );
   },
 );
 

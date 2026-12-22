@@ -151,6 +151,8 @@ test("template-independent preflight, handoff and invalid production never modif
     { variants: ["square", "square"] },
     { variants: ["private"] },
     { inputs: { typo: "oops" } },
+    { checkProofs: "false" },
+    { checkProofs: true, baseSha256: "0".repeat(64) },
     { wait: true },
     { workers: 2, render: true },
   ])

@@ -10,6 +10,7 @@
 
 | 次序与状态 | 范围和依赖 | 退出证据 |
 |---|---|---|
+| P0 · 按交付尺寸检查，本机已验证 | ZM-245。[逐项检查交付 PNG](design/14-PROGRAM-AUTHORING.md#核对每种尺寸的图片)，审片意见绑定尺寸和输入。 | [实际试验](design/31-AUTHORING-BENCHMARK.md#只改封面时保留原片)发现 20 张方图共用的裁切错误。重排后 60 个样帧无提示，另核对 3,084 张视频原帧和 20 份 MP4，改封面前后逐字节一致。[命令行及 MCP 测试](../tests/program-render.test.mjs)覆盖单项诊断和失败清理。 |
 | P0 · 模型用量，本机接口已验证 | ZM-244。四个在线操作可选[按请求记录用量](design/32-PROVIDER-USAGE.md)。 | 模拟响应覆盖分步记录、无凭证、超出范围的计数、任务取消、拒绝与第二次请求失败。真实消耗与账单尚未核对。 |
 | P0 · 选帧核对引句，本地已验证 | ZM-243。可按需给评审者提供所选镜头的[引句和口播句](adr/068-selected-story-references.md)。 | [交接测试](../tests/critique.test.mjs)覆盖命令行、MCP 和 SDK，错稿和更换摘要都在请求前拒绝。本机交通口播第 124 帧只带第二句依据。真实在线评审准确率未测。 |
 | P0 · 跨题材对照，技术试验完成，盲评待验 | ZM-242。复用生产报告、[离线匿名审片和计分](design/31-AUTHORING-BENCHMARK.md)。旧模板修复缺少 detail 的两镜脚本编译。 | [口播 CI](https://github.com/ax2/zimotion/actions/runs/50942584057) 和[实图改稿 CI](https://github.com/ax2/zimotion/actions/runs/50945903896) 已通过。20 篇合成短文，旧入口 20 条额外适配、直接编程 20 条、复查后保留 11 条并改稿 9 条。49 份本机成片已核对。题目、程序、审片意见由同一外部 Agent 提供，未代填观众评分。见[实片测试](../tests/authoring-trial-render.test.mjs)。 |
