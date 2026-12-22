@@ -88,13 +88,42 @@ test("SDK discovery uses the running version's public declarations, including tr
     [1, 2, 3, 4],
   );
   assert.ok(schemas[0].declaration.includes("supersample?:"));
+  assert.match(schemas[0].declaration, /function fitStageCamera\(/);
+  assert.deepEqual(
+    schemas[0].stageFramingSchema,
+    JSON.parse(
+      await readFile("packages/core/src/stage-framing-v1.schema.json", "utf8"),
+    ),
+  );
   assert.deepEqual(schemas[0].stageOptionsSchema.properties.depthRange.enum, [
     "camera",
     "scene",
   ]);
+  assert.deepEqual(
+    schemas[0].environmentBandsSchema,
+    JSON.parse(
+      await readFile(
+        "packages/core/src/environment-bands-v1.schema.json",
+        "utf8",
+      ),
+    ),
+  );
+  assert.equal(schemas[0].environmentBandsSchema.maxItems, 8);
+  assert.equal(
+    schemas[0].environmentBandsSchema.items.properties.color.pattern,
+    schema.$defs.opaque.pattern,
+  );
+  assert.match(
+    schemas[0].declaration,
+    /environmentBands\?: readonly EnvironmentBand\[\]/,
+  );
   assert.ok(
     getSceneSdk(["canvas"]).modules.every(
-      (m) => !m.stageOptionsSchema && !m.materialSchema,
+      (m) =>
+        !m.stageOptionsSchema &&
+        !m.materialSchema &&
+        !m.stageFramingSchema &&
+        !m.environmentBandsSchema,
     ),
   );
   for (const key of Object.keys(schema.properties))
@@ -804,4 +833,154 @@ test("the explicit Responses adapter sends the previewed payload once, hides err
   assert.deepEqual(drafted.changed, brief.files);
   assert.equal(drafted.review[0].beforeLines, 1);
   assert.equal(drafted.review[0].afterLines, 1);
+});
+
+test("streamed programs use only the final envelope, cancel the reader and account once", async (t) => {
+  const key = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = "stream-fixture";
+  t.after(() => {
+    if (key === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = key;
+  });
+  const counts = [],
+    deadlines = [];
+  const provider = createOpenAIProgramProvider("test-model", (e) =>
+    counts.push(e),
+  );
+  const request = {
+    instructions: "Draw",
+    input: {},
+    responseSchema: { type: "object" },
+  };
+  const files = [{ path: "scenes/ink.ts", text: "流光" }];
+  const final = {
+    status: "completed",
+    output: [
+      {
+        type: "message",
+        status: "completed",
+        content: [{ type: "output_text", text: JSON.stringify({ files }) }],
+      },
+    ],
+    usage: { input_tokens: 8, output_tokens: 12, total_tokens: 20 },
+  };
+  const packet = (response, type = "response.completed") =>
+    "event: " +
+    type +
+    "\r\ndata: " +
+    JSON.stringify({ type, response }) +
+    "\r\n\r\n";
+  const delta =
+    ': ping\r\n\r\ndata: {"type":"response.output_text.delta",\r\ndata: "delta":"private partial"}\r\n\r\n';
+  let payload =
+      delta +
+      'data: {"type":"future.event","text":"private"}\n\n' +
+      packet(final),
+    close = false,
+    cancelled = 0;
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    deadlines.push(ms);
+    return timeout(ms);
+  });
+  const calls = t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.equal(url, "https://api.openai.com/v1/responses");
+    const body = JSON.parse(opts.body);
+    assert.equal(body.stream, true);
+    assert.equal(body.store, false);
+    const bytes = Buffer.from(payload);
+    let i = 0;
+    const stream = new ReadableStream({
+      start(controller) {
+        opts.signal.addEventListener(
+          "abort",
+          () => controller.error(opts.signal.reason),
+          { once: true },
+        );
+      },
+      pull(controller) {
+        if (i < bytes.length) {
+          const end = Math.min(
+            bytes.length,
+            i + (bytes.length > 16384 ? 65536 : 1),
+          );
+          controller.enqueue(bytes.subarray(i, end));
+          i = end;
+        } else if (close) controller.close();
+      },
+      cancel() {
+        cancelled++;
+      },
+    });
+    return new Response(stream, {
+      headers: { "content-type": "text/event-stream; charset=utf-8" },
+    });
+  });
+  assert.deepEqual(await provider.generateFiles(request), { files });
+  assert.equal(cancelled, 1);
+  assert.deepEqual(deadlines, [360000]);
+  assert.equal(counts.length, 1);
+  assert.equal(counts[0].totalTokens, 20);
+  assert.equal(counts[0].status, "parsed");
+  close = true;
+  for (const [wire, code, status] of [
+    [delta + "data: [DONE]\n\n", "PROVIDER_INCOMPLETE", "incomplete"],
+    [
+      packet({ ...final, status: "incomplete" }, "response.incomplete"),
+      "PROVIDER_INCOMPLETE",
+      "incomplete",
+    ],
+    [
+      packet({ ...final, status: "failed" }, "response.failed"),
+      "PROVIDER_INCOMPLETE",
+      "incomplete",
+    ],
+    [packet({ ...final, status: "incomplete" }), "PROVIDER_OUTPUT", "invalid"],
+    [packet({ ...final, status: ["completed"] }), "PROVIDER_OUTPUT", "invalid"],
+    ['data: {"type":42}\n\n' + packet(final), "PROVIDER_OUTPUT", "invalid"],
+    [
+      packet({
+        ...final,
+        output: [
+          {
+            type: "message",
+            content: [{ type: "refusal", refusal: "private message" }],
+          },
+        ],
+      }),
+      "PROVIDER_REFUSAL",
+      "refused",
+    ],
+    [
+      'data: {"type":"error","message":"private message"}\n\n',
+      "PROVIDER_OUTPUT",
+      "invalid",
+    ],
+    ["data: private malformed\n\n", "PROVIDER_OUTPUT", "invalid"],
+    ["data: " + "a".repeat(2 * 1024 * 1024 + 1), "PROVIDER_OUTPUT", "invalid"],
+    [
+      (":" + "x".repeat(1021) + "\n\n").repeat(16 * 1024) + packet(final),
+      "PROVIDER_OUTPUT",
+      "invalid",
+    ],
+  ]) {
+    payload = wire;
+    const n = counts.length;
+    await assert.rejects(
+      provider.generateFiles(request),
+      (e) => e.code === code && !String(e).includes("private"),
+    );
+    assert.equal(counts.length, n + 1);
+    assert.equal(counts[n].status, status);
+  }
+  payload = delta;
+  close = false;
+  const stop = new AbortController();
+  const pending = provider.generateFiles(request, stop.signal);
+  await new Promise((resolve) => setImmediate(resolve));
+  stop.abort();
+  await assert.rejects(pending, { code: "CREATIVE_CANCELLED" });
+  assert.equal(counts.at(-1).status, "cancelled");
+  assert.ok(!JSON.stringify(counts).includes("private"));
+  assert.equal(calls.mock.callCount(), counts.length);
 });

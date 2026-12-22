@@ -32,6 +32,67 @@ const cli = async (...args) =>
 const data = { title: "程序创作", accent: "#22aaff", energy: 0.6 };
 
 test(
+  "a finished movie links exact held frames and half-second lead-ins on the offline production page",
+  { timeout: 90000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zm-holds-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const dir = join(root, "test.zim");
+    await cli("init", dir, "--template", "program");
+    const manifest = join(dir, "zimotion.json");
+    const source = JSON.parse(await readFile(manifest, "utf8"));
+    source.durationFrames =
+      source.shots[0].endFrame =
+      source.scenes[0].durationFrames =
+        36;
+    source.fps = { numerator: 24000, denominator: 1001 };
+    source.outputs = [
+      { id: "custom", kind: "video", width: 216, height: 144, frame: 20 },
+    ];
+    await writeFile(manifest, JSON.stringify(source));
+    await writeFile(
+      join(dir, "scenes", "main.ts"),
+      `import {defineCanvas} from "/@zimotion/v1/canvas.js";
+export default defineCanvas((ctx, {frame:f}) => {
+  const channel = f>=16 && f<24 ? 190 : f>=28 && f<34 ? 220 : f * 3;
+  ctx.fillStyle = "rgb(0, "+channel+", 50)";
+  ctx.fillRect(0,0,216,144);
+});`,
+    );
+    const result = await cli(
+      "produce",
+      dir,
+      join(root, "movies"),
+      "--render",
+      "--workers",
+      "2",
+      "--wait",
+    );
+    const job = result.outputs[0].job;
+    const summary = job.output.frameSequence;
+    assert.equal(summary.heldFrames, 14);
+    assert.equal(summary.holdCount, 2);
+    assert.deepEqual(
+      summary.longestHolds.map((h) => [h.startFrame, h.endFrame]),
+      [
+        [16, 24],
+        [28, 34],
+      ],
+    );
+    const html = await readFile(result.page, "utf8");
+    assert.doesNotMatch(html, /<script/iu);
+    assert.ok(!html.includes(root));
+    const href = (file) =>
+      relative(result.directory, file).split(sep).join("/");
+    assert.ok(html.includes(href(job.output.video) + "#t=0.167"));
+    assert.ok(html.includes(href(job.output.video) + "#t=0.668"));
+    assert.ok(html.includes(href(join(job.output.frames, "000016.png"))));
+    assert.match(html, /#16–23/u);
+    assert.match(html, /#28–33/u);
+  },
+);
+
+test(
   "a custom TypeScript program and HTML project both support named outputs, inline overrides, local data and real jobs",
   { timeout: 175000 },
   async (t) => {
@@ -95,6 +156,7 @@ test(
       assert.equal(job.phase, "succeeded", job.diagnostic);
       assert.equal(job.output.stream.nb_read_frames, 8);
       assert.equal(job.output.stream.avg_frame_rate, "24000/1001");
+      assert.equal(job.output.frameSequence.holdThresholdFrames, 5);
       assert.equal(job.output.stream.width, 290);
       assert.equal(
         await sha(reel.path),
@@ -531,8 +593,10 @@ test(
       project: "counter.zim",
       output: "quality",
       verifySeek: true,
+      verifyCaptions: true,
     };
     const ok = await client.run("quality", args);
+    assert.deepEqual(ok.captionChecks, []);
     assert.deepEqual(ok.seek.frames, [...ok.frames].reverse());
     assert.equal(ok.seek.matched, true);
     const scene = await client.run("source", {
@@ -556,6 +620,7 @@ test(
       join(root, "inconsistent"),
       "--verify-seek",
     );
+    assert.equal("captionChecks" in bad, false);
     assert.equal(bad.seek.matched, false);
     const differences = bad.warnings.filter((w) => w.code === "seek_mismatch");
     assert.deepEqual(

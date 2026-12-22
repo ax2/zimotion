@@ -127,6 +127,19 @@
           "pattern": "^[a-f0-9]{64}$",
           "x-flag": "evidence-sha256"
         },
+        "programModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S",
+          "x-flag": "program-model",
+          "description": "Choose a separate model for one requested program revision."
+        },
+        "shareSheet": {
+          "type": "boolean",
+          "x-flag": "share-sheet",
+          "description": "Also send the approved review PNG to the program author if a revision is needed."
+        },
         "files": {
           "type": "array",
           "items": {
@@ -157,7 +170,14 @@
         "frames",
         "model",
         "evidenceSha256"
-      ]
+      ],
+      "dependentRequired": {
+        "files": ["destination"],
+        "destination": ["files"],
+        "story": ["files", "destination"],
+        "shareSheet": ["files", "destination"],
+        "programModel": ["files", "destination"]
+      }
     },
     {
       "type": "object",
@@ -1114,6 +1134,11 @@
         "verifySeek": {
           "type": "boolean",
           "x-flag": "verify-seek"
+        },
+        "verifyCaptions": {
+          "type": "boolean",
+          "x-flag": "verify-captions",
+          "description": "Re-render active video samples once per scene caption track with altered text. Unchanged pixels are a review signal, not a readability score."
         },
         "start": {
           "type": "integer",

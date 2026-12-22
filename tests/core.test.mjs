@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   createAnimation,
+  createCueMap,
   createFrameClock,
   createProjectTimeline,
   createTimeline,
@@ -34,6 +35,72 @@ test("FrameClock preserves fractional rates and repeatable seeded random access"
     RangeError,
   );
   assert.throws(() => createFrameClock(fps, 0), RangeError);
+});
+
+test("cue maps preserve design endpoints, single frames and random access on the selected track", () => {
+  const boundaries = [5, 8, 9, 17];
+  const at = createCueMap(boundaries);
+  boundaries.splice(0, boundaries.length);
+  const cue = (index, frame, durationFrames) => ({
+    index,
+    frame,
+    durationFrames,
+  });
+  const sequence = (index, duration) =>
+    Array.from({ length: duration }, (_, frame) =>
+      at(cue(index, frame, duration)),
+    );
+  assert.deepEqual(sequence(0, 5), [5, 6, 6, 7, 7]);
+  assert.deepEqual(sequence(1, 4), [8, 8, 8, 8]);
+  assert.deepEqual(sequence(2, 1), [9]);
+  assert.deepEqual(sequence(2, 4), [9, 11, 14, 16]);
+  assert.deepEqual(sequence(2, 8), [9, 10, 11, 12, 13, 14, 15, 16]);
+  const secondTrack = createCueMap(Object.freeze([0, 2]));
+  const active = Object.freeze([cue(0, 1, 3), cue(2, 3, 4)]);
+  assert.equal(at(active[1]), 16);
+  assert.equal(secondTrack(active[0]), 1);
+  for (const f of [7, 1, 4, 0, 3, 2, 6, 5, 1, 7])
+    assert.equal(at(cue(2, f, 8)), f + 9);
+  const max = Number.MAX_SAFE_INTEGER;
+  const huge = createCueMap([0, max]);
+  assert.equal(huge(cue(0, max - 2, max)), max - 2);
+  assert.equal(huge(cue(0, max - 3, max - 1)), max - 2);
+  assert.equal(huge(cue(0, max - 1, max)), max - 1);
+});
+
+test("cue maps reject invalid cuts, missing intervals and inactive frames", () => {
+  for (const cuts of [
+    null,
+    "01",
+    {},
+    [],
+    [1],
+    [0, 0],
+    [1, 0],
+    [-1, 2],
+    [0, 1.2],
+    [0, NaN],
+    [0, Infinity],
+    [0, Number.MAX_SAFE_INTEGER + 1],
+    Array(2),
+  ]) {
+    assert.throws(() => createCueMap(cuts), RangeError);
+  }
+  const at = createCueMap([0, 5]);
+  const valid = { index: 0, frame: 0, durationFrames: 1 };
+  for (const bad of [
+    { index: 1 },
+    { index: -1 },
+    { index: 0.5 },
+    { frame: -1 },
+    { frame: 1 },
+    { frame: 0.1 },
+    { durationFrames: 0 },
+    { durationFrames: Infinity },
+    { durationFrames: undefined },
+  ]) {
+    assert.throws(() => at({ ...valid, ...bad }), RangeError);
+  }
 });
 
 test("Timeline uses half-open ranges and preserves order of overlapping entries", () => {

@@ -23,6 +23,7 @@ import { parseProject } from "../../core/src/project.js";
 import { prepareResources, restoreResources } from "./snapshot-resources.js";
 import { assertOutputOutsideProject, fileDigest } from "./files.js";
 import { activeOutput, openProgram } from "./project.js";
+import { frameSequence, type FrameSequence } from "./frame-sequence.js";
 import type { ProgramOptions } from "../../core/src/outputs.js";
 import type { ProjectSnapshot } from "./project.js";
 import { checkWorkers, renderSnapshot } from "./render.js";
@@ -43,6 +44,8 @@ interface Progress extends Attempt {
   output?: {
     frames: string;
     chromium: string;
+    /** PNG sequence identity and exact holds. Older jobs may omit this. */
+    frameSequence?: FrameSequence;
     video?: string;
     videoSha256?: string;
     proofSha256?: string;
@@ -217,6 +220,7 @@ export async function executeJob(directory: string, options: ExecutionOptions) {
   try {
     options.onClaim?.(jobStatus(directory));
     const snapshot = loadSnapshot(directory, status);
+    const sequence = frameSequence(snapshot.project);
     const frames = join(run, "frames");
     const result = await renderSnapshot(snapshot, {
       browser: options.browser,
@@ -231,7 +235,8 @@ export async function executeJob(directory: string, options: ExecutionOptions) {
           chromium,
           join(status.directory, "checkpoints"),
         ),
-      onFrame: (hit) => {
+      onFrame: (hit, frame, png) => {
+        sequence.add(frame, png);
         progress.completed++;
         if (hit) progress.restored++;
         save();
@@ -254,6 +259,7 @@ export async function executeJob(directory: string, options: ExecutionOptions) {
       output: {
         frames,
         chromium: result.chromium,
+        frameSequence: sequence.finish(),
         ...(result.stream && {
           video: join(run, "result", "render.mp4"),
           ...(variant && {

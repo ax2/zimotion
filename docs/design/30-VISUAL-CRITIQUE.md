@@ -53,7 +53,21 @@ SDK 的 `EvidenceOptions.referenceStory` 接受 Story v1 对象。MCP 的 `zimot
 node scripts/zimotion.mjs critique $project $qa.report output/notes.json --model $model --instruction $instruction @chosen --evidence-sha256 $preview.evidenceSha256
 ```
 
-若希望模型提出建议后直接写一份新程序，在上述调用中同时添加 `--file scenes/main.ts --destination revised.zim`。口播稿可再带 `--story story.json`。这个选项会在存在修改意见时额外向模型发送明确授权的场景代码、SDK 声明、批注和可选的口播方向。只生成一次待审程序，不重复发送画面。需要修改清单或换配音时另行操作。
+若希望模型提出建议后直接写一份新程序，在上述调用中同时添加 `--file scenes/main.ts --destination revised.zim`。口播稿可再带 `--story story.json`。这个选项会在存在修改意见时额外向模型发送明确授权的场景代码、SDK 声明、批注和可选的口播方向。默认改稿作者只收到文字材料，沿用审片模型。需要修改清单或换配音时另行操作。
+
+### 让改稿作者也看到画面
+
+当问题涉及主体轮廓、留白、材质或几个镜头太相似时，可以用 `--share-sheet` 将同一张选帧 PNG 再发送一次。用 `--program-model` 单独指定改稿作者，这两个参数可分别选择，都需要明确可改文件和新目录。授权共享时，两个模型都要支持图片和结构化输出。改稿请求可能再次按图像计费。只发送已核对的画面，不附加未选帧、录音或原始报告。
+
+以下是上一个命令的替代用法。实际运行时选用一个，确保批注和工程目标均不存在。
+
+```powershell
+node scripts/zimotion.mjs critique $project $qa.report output/art-notes.json --instruction $instruction @chosen --evidence-sha256 $preview.evidenceSha256 --model $critic --program-model $artist --file scenes/main.ts --destination revised.zim --share-sheet --usage
+```
+
+SDK 在 `CritiqueOptions.revision` 传入程序作者的 `provider` 和 `shareSheet: true`。程序请求的 `reviewSheet` 是独立的 PNG 字节，图像不写入文本上下文或批注文件。审片者的 `--reference-story` 只授权相应引句给审片者，改稿需要已校时的脚本时单独加 `--story`。注意画面与批注本身可能含有原文。MCP 仍提供本地交接。见 [ADR-076](../adr/076-visual-program-review.md)。
+
+核对封面时选这张封面自己的 `quality.report` 和全局帧号。视频和两张封面可能使用同一帧号。要求修改指定画幅时，按 `output.id` 或输出类别与尺寸区分它们。模型没有看过的输出须另行检查。重新跑 `produce`，比较要求保留的图片、正式视频和音轨。
 
 每次最多一次审片加一次改稿。请求使用现有超时和生成长度预算，实际费用由账号和模型决定。本机校验每张图恰有一条对应结论，先保存批注再写程序。没有修改意见、响应错误、检查失败或已取消时不继续发起新请求。图像上显示的文字和模型建议均按不可信数据处理。保留意见不会撤销技术告警。
 

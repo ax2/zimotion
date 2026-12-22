@@ -25,6 +25,7 @@ export interface DeskWarning {
   readonly shot: string;
   readonly code: string;
   readonly layer?: string;
+  readonly track?: string;
   readonly overlap?: {
     readonly otherLayer: string;
     readonly first: Clip;

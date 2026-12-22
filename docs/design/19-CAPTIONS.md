@@ -29,6 +29,20 @@ pnpm zimotion caption-export spoken.zim plain.srt --id narration
 
 `preview` 和 `quality` 的离线页会显示当前轨和当前词。正文中的高亮供核对时序，自动叠加默认使用整句。质量报告里的 `captions` 记录逐轨抽到的条目和带时间的词数。视频会尽量补抽未覆盖字幕、词界和出入点，最多新增 16 帧，总计不超过 48 帧。单图维持原选帧，手动指定的 `--frame` 始终保留。未被抽到的内容要另外检查。文字遮挡、翻译和语速需由人审阅。
 
+## 换字后画面是否跟着变化
+
+对自己绘制字幕的场景，建议在改稿后运行以下检查。尤其留意最后一句、转场附近和翻译后的字幕。
+
+```powershell
+node scripts/zimotion.mjs quality spoken.zim output/check --variant film --verify-captions --verify-seek
+```
+
+换用当前工程的视频输出名。选择 `--verify-captions` 后，对每条采样时有活动字幕的 `scene` 轨，ZiMotion 单独在内存里替换文字并复渲命中帧，保留原有时点、空白和词分段。不会改写工程、真实预览图和字幕文件。每条命中的轨道增加一次独立渲染，耗时与取样量有关。单张图片和自动叠加的 `overlay` 轨不参与。未开启时没有额外渲染和字段。
+
+报告 `captionChecks` 里的 `track` 是轨道名，`frames` 为检查过的帧，`unchangedFrames` 是换字后整张画面像素相同的帧。空列表表示没有适用轨道。收到 `caption_unchanged` 提示时，在离线审片页定位对应帧和轨道，检查是否把字幕写死、被遮罩挡住或只用时点驱动图形。用 `frame.captions.cues` 获取当前文字，淡出处理后再画要读的字幕。可用 `evidence` 交接有提示的**原始画面**。
+
+像素有变化仍需看实际文字是否正确、是否可读。按长度或进度绘制的画面可能故意不变。若乱序验证失败，应先排查场景状态。SDK 和 MCP 的 `quality` 选项名为 `verifyCaptions`。见 [ADR-077](../adr/077-caption-response.md)。
+
 ## 让程序响应每个词
 
 ```sh

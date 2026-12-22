@@ -17,7 +17,7 @@ interface RenderOptions {
   checkpoints?: (chromium: string) => Promise<FrameCheckpoints>;
   workers?: number;
   signal?: AbortSignal;
-  onFrame?: (restored: boolean) => void;
+  onFrame?: (restored: boolean, frame: number, png: Buffer) => void;
   onRetry?: () => void;
   onEncoding?: () => void;
 }
@@ -81,7 +81,7 @@ export async function renderSnapshot(
           png,
         );
         if (hit) restored++;
-        options.onFrame?.(hit);
+        options.onFrame?.(hit, frame, png);
       }
     } catch (error) {
       failure ??= { error };

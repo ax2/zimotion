@@ -191,6 +191,42 @@
         },
         "videoSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
         "proofSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "frameSequence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sha256",
+            "holdThresholdFrames",
+            "holdCount",
+            "heldFrames",
+            "longestHolds"
+          ],
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "SHA-256 of lowercase PNG SHA-256 hex digests in global frame order, separated by LF with no trailing LF."
+            },
+            "holdThresholdFrames": { "type": "integer", "minimum": 3 },
+            "holdCount": { "type": "integer", "minimum": 0 },
+            "heldFrames": { "type": "integer", "minimum": 0 },
+            "longestHolds": {
+              "type": "array",
+              "maxItems": 8,
+              "description": "Exact PNG holds inside a shot, longest first. Ties use earliest global start. End is exclusive.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["shot", "startFrame", "endFrame"],
+                "properties": {
+                  "shot": { "type": "string", "minLength": 1 },
+                  "startFrame": { "type": "integer", "minimum": 0 },
+                  "endFrame": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        },
         "video": {
           "type": "string",
           "minLength": 1

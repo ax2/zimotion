@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
@@ -12,6 +12,7 @@ import {
   narrateStory,
   exportCaptions,
   readProgramSource,
+  reviseProgram,
   produceProject,
   handoffProject,
   verifyHandoff,
@@ -24,6 +25,73 @@ import {
 } from "../dist/packages/application/src/v1.js";
 import { browserOptions } from "../scripts/fixtures.mjs";
 import { request, story, script, speech } from "./story-fixture.mjs";
+
+test(
+  "the same design maps to longer and shorter speech in TypeScript and HTML with fractional fps",
+  { timeout: 120000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-cue-map-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const setup = `import {createCueMap} from "/@zimotion/v1/clock.js";
+    const at=createCueMap([0,7,10]);`;
+    const draw = `const cue=frame.captions?.cues.find(c=>c.track==="speech");
+    if (!cue) throw new Error("No speech cue");
+    ctx.fillStyle="rgb("+at(cue)*20+","+frame.frame*10+",90)";
+    ctx.fillRect(0,0,160,90);`;
+    for (const template of ["program", "page"]) {
+      const session = await narrateStory(story, join(root, template), speech, {
+        template,
+        width: 160,
+        height: 90,
+        fps: { numerator: 30000, denominator: 1001 },
+      });
+      const text =
+        template === "program"
+          ? `import {defineCanvas} from "/@zimotion/v1/canvas.js";
+        ${setup}
+        export default defineCanvas((ctx,frame)=>{${draw}});`
+          : `<!doctype html><style>body{margin:0}</style><canvas width="160" height="90"></canvas>
+        <script type="module">${setup}
+        const ctx=document.querySelector("canvas").getContext("2d");
+        window.zimotion.onFrame(frame=>{${draw}});</script>`;
+      const { baseSha256 } = await readProgramSource(session.directory);
+      const draft = await reviseProgram(
+        session.directory,
+        {
+          schemaVersion: 1,
+          baseSha256,
+          files: [{ path: session.file, text }],
+        },
+        join(root, template + "-draft"),
+      );
+      const checked = await checkVisualQuality(
+        draft.directory,
+        join(root, template + "-review"),
+        [],
+        browserOptions(),
+        {
+          variant: "film",
+          start: 0,
+          end: 10,
+          verifySeek: true,
+        },
+      );
+      assert.equal(checked.seek.matched, true);
+      for (const [frame, design] of [0, 2, 4, 6, 7, 7, 8, 8, 9, 9].entries()) {
+        const file = join(
+          dirname(checked.report),
+          "frames",
+          String(frame).padStart(6, "0") + ".png",
+        );
+        const { data } = PNG.sync.read(await readFile(file));
+        assert.deepEqual(
+          [...data.subarray(0, 4)],
+          [design * 20, frame * 10, 90, 255],
+        );
+      }
+    }
+  },
+);
 
 // A hand-written test proposal uses actual audio and caption boundaries.
 const proposal = `import {defineCanvas,paintCaptions} from "/@zimotion/v1/canvas.js";
@@ -86,10 +154,20 @@ test(
       join(root, "qa"),
       [],
       browser,
-      { variant: "film", start: 0, end: 10, verifySeek: true, audio: true },
+      {
+        variant: "film",
+        start: 0,
+        end: 10,
+        verifySeek: true,
+        verifyCaptions: true,
+        audio: true,
+      },
     );
     assert.equal(quality.seek.matched, true);
     assert.equal(quality.frames.length, 10);
+    assert.deepEqual(quality.captionChecks, [
+      { track: "speech", frames: quality.frames, unchangedFrames: [] },
+    ]);
     const scope = {
       frames: [2, 5],
       instruction: "Change the first shot only.",

@@ -11,6 +11,93 @@ function fail(code: string, message: string, hint: string): never {
   throw new AuthoringError(code, "provider.openai", message, hint);
 }
 
+function streamError(): never {
+  fail(
+    "PROVIDER_OUTPUT",
+    "The provider returned an invalid event stream",
+    "Check the model and connection. No partial program was accepted.",
+  );
+}
+
+// A delta or output_item.done is never a complete response. Only the terminal
+// envelope carries the provider's final status, usage and full message list.
+function terminal(data: string) {
+  if (!data || data === "[DONE]") return;
+  let event: unknown;
+  try {
+    event = JSON.parse(data);
+  } catch {
+    streamError();
+  }
+  if (!event || typeof event !== "object" || !("type" in event)) streamError();
+  const { type } = event;
+  if (typeof type !== "string" || type === "error") streamError();
+  if (
+    type !== "response.completed" &&
+    type !== "response.incomplete" &&
+    type !== "response.failed"
+  )
+    return;
+  if (
+    !("response" in event) ||
+    !event.response ||
+    typeof event.response !== "object" ||
+    !("status" in event.response) ||
+    event.response.status !== type.slice("response.".length)
+  )
+    streamError();
+  return event.response;
+}
+
+async function readStream(response: Response) {
+  if (!response.body) streamError();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let total = 0,
+    size = 0,
+    line = "",
+    cr = false;
+  const fields: string[] = [];
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 16 * 1024 * 1024) streamError();
+      for (const ch of decoder.decode(value, { stream: true })) {
+        if (++size > 2 * 1024 * 1024) streamError();
+        const skip = cr && ch === "\n";
+        cr = ch === "\r";
+        if (skip) continue;
+        if (!cr && ch !== "\n") {
+          line += ch;
+          continue;
+        }
+        if (!line) {
+          const body = terminal(fields.join("\n"));
+          if (body) return body;
+          fields.length = 0;
+          size = 0;
+        } else if (line === "data" || line.startsWith("data:")) {
+          fields.push(line.slice(line.startsWith("data: ") ? 6 : 5));
+        }
+        line = "";
+      }
+    }
+    fail(
+      "PROVIDER_INCOMPLETE",
+      "The event stream ended without a final response",
+      "Check the connection before requesting another program.",
+    );
+  } finally {
+    try {
+      await reader.cancel();
+    } finally {
+      reader.releaseLock();
+    }
+  }
+}
+
 function readResponse(body: unknown): unknown {
   if (!body || typeof body !== "object" || !("status" in body))
     fail(
@@ -109,7 +196,11 @@ export async function requestStructuredOutput(
       "OPENAI_API_KEY is not set",
       "Configure the provider key or continue offline with an external author.",
     );
-  const deadline = AbortSignal.timeout(90_000);
+  const stream =
+    name === "zimotion_program_files_v1" ||
+    name === "zimotion_program_repair_v1";
+  const seconds = stream ? 360 : 90;
+  const deadline = AbortSignal.timeout(seconds * 1000);
   let response: Response;
   let body: unknown;
   const started = performance.now();
@@ -126,6 +217,7 @@ export async function requestStructuredOutput(
         },
         body: JSON.stringify({
           model: model.trim(),
+          ...(stream && { stream: true }),
           instructions,
           input: image
             ? [
@@ -157,15 +249,25 @@ export async function requestStructuredOutput(
         }),
       });
       if (!response.ok) await response.body?.cancel();
+      else if (
+        stream &&
+        response.headers
+          .get("content-type")
+          ?.split(";")[0]
+          ?.trim()
+          .toLowerCase() === "text/event-stream"
+      )
+        body = await readStream(response);
       else body = await response.json();
-    } catch {
+    } catch (error) {
       assertAuthoringActive(signal);
       if (deadline.aborted)
         fail(
           "PROVIDER_TIMEOUT",
-          "OpenAI did not respond within 90 seconds",
-          "Retry when available or continue offline.",
+          "OpenAI did not finish within " + seconds + " seconds",
+          "Check provider usage before trying again. Reuse any saved script and timed project.",
         );
+      if (error instanceof AuthoringError) throw error;
       fail(
         "PROVIDER_TRANSPORT",
         "Could not read a response from OpenAI",

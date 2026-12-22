@@ -7,12 +7,16 @@ export function createOpenAIProgramProvider(
   onUsage?: OpenAIUsageListener,
 ): ProgramProvider {
   return {
-    generateFiles({ instructions, input, responseSchema }, signal) {
+    generateFiles(
+      { instructions, input, responseSchema, reviewSheet },
+      signal,
+    ) {
       return requestStructuredOutput(
         model,
         {
           instructions,
           input,
+          ...(reviewSheet && !input.repair && { image: reviewSheet }),
           schema: responseSchema,
           name: input.repair
             ? "zimotion_program_repair_v1"

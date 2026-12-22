@@ -14,6 +14,7 @@ import {
   checkVisualQuality,
   initProject,
   openProgram,
+  prepareVisualEvidence,
   reviewProject,
   snapshotProject,
   startRenderJob,
@@ -140,7 +141,7 @@ test(
       await readFile(saved.path, "utf8"),
       /跟随<00:00:00\.367>光线。/u,
     );
-    const opts = { variant: "film", verifySeek: true };
+    const opts = { variant: "film", verifySeek: true, verifyCaptions: true };
     const quality = await checkVisualQuality(
       project,
       join(root, "qc"),
@@ -151,6 +152,40 @@ test(
     assert.ok(quality.seek.matched);
     assert.equal(quality.captions[0].sampledWords, 3);
     assert.equal(quality.captions[1].sampled, 1);
+    // Both scenes react to the pulse's presence but disregard its text.
+    // The visible overlay must not hide this signal.
+    const pulse = quality.frames.filter((n) => n >= 5 && n < 12);
+    assert.ok(pulse.includes(5) && pulse.includes(8));
+    assert.deepEqual(quality.captionChecks, [
+      { track: "pulse", frames: pulse, unchangedFrames: pulse },
+    ]);
+    assert.deepEqual(
+      quality.warnings
+        .filter((w) => w.code === "caption_unchanged")
+        .map((w) => [w.frame, w.track]),
+      pulse.map((f) => [f, "pulse"]),
+    );
+    const packet = await prepareVisualEvidence(
+      project,
+      quality.report,
+      join(root, "pulse.png"),
+      {
+        instruction: "Check the drawing.",
+        frames: [8],
+      },
+    );
+    assert.match(packet.request.instructions, /caption_unchanged/);
+    assert.ok(packet.samples[0].warnings.includes("caption_unchanged"));
+    const untouched = await prepareVisualEvidence(
+      project,
+      quality.report,
+      join(root, "opening.png"),
+      {
+        instruction: "Check the opening.",
+        frames: [0],
+      },
+    );
+    assert.doesNotMatch(untouched.request.instructions, /caption_unchanged/);
     const report = JSON.parse(await readFile(quality.report));
     assert.ok(
       report.textLayers.some(
@@ -184,9 +219,10 @@ test(
       join(root, "qc"),
       [],
       browser,
-      { variant: "poster" },
+      { variant: "poster", verifyCaptions: true },
     );
     assert.deepEqual(still.frames, [9]);
+    assert.deepEqual(still.captionChecks, []);
     assert.equal(still.captions[0].sampledWords, 1);
     const inspection = await chromium.launch(
       browser.executablePath ? browser : { channel: "chromium" },
@@ -200,6 +236,12 @@ test(
       assert.equal(await page.locator("#tracks mark").textContent(), "跟随");
       await page.locator("#gallery button").first().click();
       assert.equal(await page.locator("#tracks").textContent(), "当前帧无字幕");
+      await page.goto(pathToFileURL(quality.viewer).href);
+      assert.ok(
+        (await page.locator("body").innerText()).includes(
+          "替换字幕后画面未变 · pulse",
+        ),
+      );
     } finally {
       await inspection.close();
     }

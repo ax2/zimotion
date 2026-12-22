@@ -1,5 +1,36 @@
 # 控制材质、高光与细节
 
+## 环绕曲面的反射
+
+弧面离开反射板时，高光可能突然消失。若要在绕拍中保留一条沿曲率变化的亮线，可给 `stage.render` 的 `WorldFrame` 配置 `environmentBands`。它作用在真实的镜面反射方向上，跟随视角与表面法线。局部亮窗仍可用 `reflectors`。以下参数可直接放进现有三维场景的绘制回调，`frame` 为当前帧上下文。
+
+```ts
+const t = frame.timeSeconds;
+const image = stage.render({
+  camera, objects,
+  environmentBands: [
+    { axis: [0.2, 1, 0.4], offset: -0.42, width: 0.19, color: "#877aff", intensity: 1.4 },
+    { axis: [0.2, 1, 0.4], offset: 0.21 + 0.14 * Math.sin(t), width: 0.04, color: "#fff6ed", intensity: 6 },
+    { axis: [-0.7, 0.3, 1], offset: 0.58, width: 0.08, color: "#3cdbec", intensity: 2.1 },
+  ],
+});
+ctx.drawImage(image, 0, 0);
+```
+
+每帧最多 8 条。先固定几何和相机，关掉其他照明，单独调整一条的方向和位置。在亮带之间留出深色间隔，恢复主光、补光、投影后再调整强度。给重要的边缘留空间，避免强高光贴住标题或冲掉表面纹理。需要锁定反射环境时保持各参数不变。
+
+| 字段 | 作用 |
+|---|---|
+| `axis` | 非零世界向量，自动归一化。以它为极轴时，光带沿环境球的纬线展开。 |
+| `offset` | 环境球上的高度，范围 −1 至 1，默认 0。用当前帧驱动可移动反射。 |
+| `width` | 半峰半宽，范围 0.001 至 2，单位同高度。越窄越突出小尺度的法线变化。粗糙材质会展宽并削弱反射。 |
+| `color` | 不透明的十六进制 sRGB 颜色，默认白色。 |
+| `intensity` | 线性峰值强度，范围 0 至 1024，默认 1。 |
+
+光带参与底材、拉丝方向和清漆层的反射，不会在地面产生投影。按需用普通光源和 `shadow` 交代遮挡。见 [SDK 参数](../../packages/core/src/environment-bands-v1.schema.json)、[取舍](../adr/079-environment-bands.md) 和[真实像素测试](../../tests/material-render.test.mjs)。
+
+## 表面处理
+
 同一块金属可以有宽而柔的定向反光，也可以带一层清晰、近乎无色的清漆高光。调试时先固定相机、物体和灯，只改一项材质参数。用侧光观察形状，用反射板控制亮带的宽度，再转动物体检查高光是否跟着曲面走。
 
 ## 直接试一块曲面

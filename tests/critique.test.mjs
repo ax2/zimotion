@@ -24,6 +24,7 @@ import {
   prepareProgramDraft,
 } from "../dist/packages/application/src/v1.js";
 import { connect } from "./mcp-client.mjs";
+import { executeAuthoring } from "../scripts/authoring.mjs";
 
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 const options = {
@@ -617,12 +618,136 @@ test("explicit online review sends exactly the approved PNG once and only notes 
   );
   assert.equal(bodies.length, 2);
 });
+test("opt-in revision gets an independent copy of the approved picture, without re-reading a changed file", async (t) => {
+  const { project, file, out, root, args, preview } = await fixture(t);
+  const original = await readFile(preview.sheet);
+  const revision = {
+    files: [entry],
+    destination: join(root, "checked"),
+    shareSheet: true,
+    provider: {
+      async generateFiles(request) {
+        assert.match(request.instructions, /attached PNG/);
+        assert.deepEqual(Buffer.from(request.reviewSheet), original);
+        assert.deepEqual(
+          request.input.review.entries,
+          answer.entries.map((e, i) => ({ ...e, shot: i ? "turn" : "intro" })),
+        );
+        assert.doesNotMatch(
+          JSON.stringify(request.input),
+          /data:image|private notice|unreleased value/,
+        );
+        return { files: [{ path: entry, text: html + "<!-- new -->" }] };
+      },
+    },
+  };
+  let inspected = 0;
+  const viewer = {
+    async inspect(_packet, image) {
+      inspected++;
+      assert.deepEqual(Buffer.from(image), original);
+      image.fill(0);
+      await writeFile(preview.sheet, "replacement");
+      return answer;
+    },
+  };
+  for (const shareSheet of ["false", null, 1])
+    await assert.rejects(
+      critiqueProject(
+        project,
+        file,
+        out,
+        { ...args, revision: { ...revision, shareSheet } },
+        viewer,
+      ),
+    );
+  assert.equal(inspected, 0);
+  const result = await critiqueProject(
+    project,
+    file,
+    out,
+    { ...args, revision },
+    viewer,
+  );
+  assert.equal(inspected, 1);
+  assert.equal(result.status, "needs-review");
+  assert.ok(!JSON.stringify(result).includes("reviewSheet"));
+});
+test("critique can send one approved sheet to a second model only with the full revision scope", async (t) => {
+  const { project, file, out, root, args, preview } = await fixture(t);
+  const before = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = "local-critique-test";
+  t.after(() => {
+    if (before === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = before;
+  });
+  const bodies = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    const data =
+      body.model === "critic"
+        ? answer
+        : { files: [{ path: entry, text: html + "<!-- altered -->" }] };
+    return Response.json({
+      status: "completed",
+      output: [
+        {
+          type: "message",
+          content: [{ type: "output_text", text: JSON.stringify(data) }],
+        },
+      ],
+    });
+  });
+  const v = {
+    ...args,
+    project,
+    report: file,
+    output: out,
+    model: "critic",
+    files: [entry],
+    destination: join(root, "new"),
+    programModel: "artist",
+    shareSheet: true,
+  };
+  const call = (patch) => executeAuthoring("critique", { ...v, ...patch });
+  for (const invalid of [
+    { files: undefined, destination: undefined },
+    { programModel: " " },
+    { files: undefined },
+    { destination: undefined },
+    { shareSheet: "true" },
+  ])
+    await assert.rejects(call(invalid));
+  assert.equal(bodies.length, 0);
+  const result = await call({});
+  assert.equal(result.status, "needs-review");
+  assert.deepEqual(
+    bodies.map((b) => b.model),
+    ["critic", "artist"],
+  );
+  const bytes = await readFile(preview.sheet, "base64");
+  for (const body of bodies) {
+    const [data, pic] = body.input[0].content;
+    assert.equal(body.input[0].content.length, 2);
+    assert.equal(pic.image_url, "data:image/png;base64," + bytes);
+    assert.equal(pic.detail, "high");
+    assert.doesNotMatch(
+      data.text,
+      /data:image|private notice|unreleased value/,
+    );
+  }
+  assert.ok(bodies[1].stream);
+  assert.doesNotMatch(JSON.stringify(bodies[0]), /PRIVATE CODE/);
+  assert.match(bodies[1].input[0].content[0].text, /PRIVATE CODE/);
+});
 test("partial, off-frame and untrusted reviews cannot trigger a revision. A keep decision and cancellation spend no second call", async (t) => {
   const { project, file, out, root, args } = await fixture(t);
   let count = 0;
   const revision = {
     destination: join(root, "next"),
     files: [entry],
+    shareSheet: true,
     provider: {
       async generateFiles() {
         count++;

@@ -29,6 +29,8 @@ node scripts/zimotion.mjs direct article.txt output/film-v2 --instruction "将�
 
 `--model` 写口播稿，`--program-model` 读实测时间和所选素材写程序。省略后者时两步使用相同模型。只要脚本时去掉配音和程序选项。HTML 仍可选择程序模型，不能启用 TypeScript 纠错。
 
+程序请求可持续到 6 分钟。只有收到模型的完整结果且通过校验后才写成新工程。若连接中断，先查账号用量，再用已保存的稿件与校时工程[接着创作](34-LIVE-AUTHORING.md)。不要重跑已完成的配音。画面应使用真实活动字幕，避免复制某一句到源文件里。核对留白、片尾与[换字响应](19-CAPTIONS.md#换字后画面是否跟着变化)。
+
 启用 `--repair-once` 后，若程序未能通过编译且符合[纠错条件](17-ASSISTED-AUTHORING.md#只纠正一次编译错误)，仅由程序模型再处理报错文件。成功时 `draft.repair.issues` 记录初次错误位置。原文、稿件、配音和未报错的文件不会被另外发送。已写入程序或指令的内容会随它们发出。再次失败时保留 `story.json` 和 `timed.zim`，可接着走下方的外部创作流程。SDK 通过 `directStory` 的 `production.repairOnce` 选择该行为。
 
 ## 用外部 Agent 编导
@@ -76,6 +78,33 @@ $comparison.path
 `clips` 按句指定 48 kHz PCM16 单声道或双声道 WAV，必须提供真实来源和授权。Windows 本机合成可改用 `--speech windows`。每段最多 64 MiB，总长最多 5 分钟。单声道复制到左右，逐段拼接，按累计采样定位最近的切镜帧并向上覆盖尾音。无逐词时间时只提供逐句时序。录音内容和口播文案是否一致需要听审。镜头区间使用全局帧，左闭右开，`frame.captions.cues[0].frame` 是本句的局部帧。
 
 将 `context` 的 `baseSha256` 和完整新文件写入 [改稿 v1](../../packages/application/src/revision-v1.schema.json) 供 `revise` 使用。可参照[完整文件改稿示例](17-ASSISTED-AUTHORING.md#用外部助手直接提交)。要用内置模型写第二步，可改用 `draft timed.zim draft.zim --model $model --story story.json --file scenes/main.ts --instruction "按稿件设计视觉程序"`。传入 `--story` 时会检查当前口播轨的语言、句子、镜头 ID 和帧区间。所有模型输出均需审查。
+
+## 换配音后保留原动作
+
+重新校时会改变每句的起止帧、总时长和代表帧。连续运动可按当前句的 `cue.frame / Math.max(1, cue.durationFrames - 1)` 插值。若已有按帧绘制的动作，希望复用原有关键姿态，在 TypeScript 或 HTML 模块里用 `createCueMap` 将当前句映回设计稿。下面的两句原本依次是 40 帧和 50 帧，横线表示动作位置。
+
+```ts
+import { createCueMap } from "/@zimotion/v1/clock.js";
+import { defineCanvas, paintCaptions } from "/@zimotion/v1/canvas.js";
+
+const designAt = createCueMap([0, 40, 90]);
+export default defineCanvas((ctx, { captions, output, view }) => {
+  const { width, height } = view;
+  const cue = captions?.cues.find((item) => item.track === "speech");
+  const still = output?.kind === "image";
+  const f = still ? 60 : cue ? designAt(cue) : 0;
+  ctx.fillStyle = "#082935";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#ffe39b";
+  const y = output?.id === "square" ? 0.42 : 0.5;
+  ctx.fillRect(width * 0.1, height * y, width * (0.1 + 0.7 * f / 89), 6);
+  if (!still && cue?.mode === "scene") paintCaptions(ctx, [cue]);
+});
+```
+
+一次创建时传**原设计**的起点和各句的独占终点，严格递增。每次传入同一轨当前的字幕。按从零开始的句序匹配，首尾对应，取最近的整数帧，等距时向后取。只有一帧时取起点。长句可能重帧，短句会跳帧。多轨、空档和封面由作者决定。不要把映射值传给实际声音或字幕。只用输出 ID、类别和尺寸决定封面构图。
+
+换配音时用同一稿件再次运行 `narrate`，将已审查的场景文件通过 `revise` 写到**新**校时工程的副本。核对新工程中的依赖、输入和素材。增删或调换句子时先重做对应关系，旧程序不会被自动转换。用 `sdk --module clock` 查阅[帧边界格式](../../packages/core/src/cue-map-v1.schema.json)。见[设计决定](../adr/081-cue-map.md)和[双入口实图测试](../../tests/story-render.test.mjs)。
 
 ## 核对与交付
 

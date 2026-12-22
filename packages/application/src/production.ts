@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { PNG } from "pngjs";
-import type { ProjectOutput, ProgramInputs } from "../../core/src/clock.js";
+import type {
+  Fps,
+  ProjectOutput,
+  ProgramInputs,
+} from "../../core/src/clock.js";
 import { parseInputs } from "../../core/src/outputs.js";
 import { AuthoringError } from "./diagnostics.js";
 import { assertOutputOutsideProject, parseJson, publishFile } from "./files.js";
@@ -103,7 +107,39 @@ function proofLink(directory: string, quality: Proof["quality"]) {
   );
 }
 
-function gallery(directory: string, items: Proof[]) {
+function holdLinks(directory: string, video: string, job: JobStatus, fps: Fps) {
+  const output = job.output;
+  const info = output?.frameSequence;
+  if (!output || !info?.holdCount) return "";
+  const seconds = (n: number) => (n * fps.denominator) / fps.numerator;
+  const frames = relative(directory, output.frames)
+    .split(sep)
+    .map(encodeURIComponent)
+    .join("/");
+  const rows = info.longestHolds
+    .map(({ startFrame, endFrame }) => {
+      const at = Math.max(0, seconds(startFrame) - 0.5).toFixed(3);
+      const length = seconds(endFrame - startFrame).toFixed(2);
+      const png = frames + "/" + String(startFrame).padStart(6, "0") + ".png";
+      const x = (100 * startFrame) / job.totalFrames;
+      const w = (100 * (endFrame - startFrame)) / job.totalFrames;
+      return (
+        `<li><a href="${video}#t=${at}">回看 ${length} 秒</a>` +
+        `<span aria-hidden="true"><i style="left:${x}%;width:${w}%"></i></span>` +
+        `<a href="${png}" title="打开停留首帧">#${startFrame}–${endFrame - 1}</a></li>`
+      );
+    })
+    .join("");
+  return (
+    `<details><summary>画面停留 · ${info.holdCount} 段，共 ${seconds(info.heldFrames).toFixed(2)} 秒</summary>` +
+    `<p>镜头内至少 ${info.holdThresholdFrames} 帧完全相同。列出最长的 ${info.longestHolds.length} 段。点时长提前半秒回看，点帧号查看原图。</p>` +
+    "<ol>" +
+    rows +
+    "</ol></details>"
+  );
+}
+
+function gallery(directory: string, items: Proof[], fps: Fps) {
   const parts = items.map(
     ({ id, width, height, kind, frame, job, quality }, ordinal) => {
       // ids are safe basenames from parseProject. No user copy or source code is injected.
@@ -150,13 +186,16 @@ function gallery(directory: string, items: Proof[]) {
         "　#" +
         frame +
         proofLink(directory, quality) +
-        "</figcaption></figure>"
+        "</figcaption>" +
+        (video && job ? holdLinks(directory, video, job, fps) : "") +
+        "</figure>"
       );
     },
   );
   return (
     '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src \'self\' file:; media-src \'self\' file:; style-src \'unsafe-inline\'"><title>ZiMotion · 输出预览</title>' +
     "<style>body{background:#15161a;color:#efede6;margin:4vw;font:16px/1.6 system-ui,sans-serif}h1{font-size:22px;font-weight:480}main{display:grid;gap:3vw;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}figure{margin:0}img,video{display:block;object-fit:contain;background:#101114;width:100%;max-height:68vh}figcaption{padding:12px 0;color:#cdcac5;font-size:14px}a{color:#ffcf8e;text-underline-offset:4px}</style>" +
+    "<style>details{border-top:1px solid #42444c;padding:10px 0;font-size:14px;font-variant-numeric:tabular-nums}summary{cursor:pointer}p{color:#c7c8cb}ol{padding:0}li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}li span{flex:1;min-width:36px;height:5px;background:#373943;position:relative;overflow:hidden}li i{position:absolute;height:100%;min-width:2px;background:#ffcf8e}</style>" +
     "<h1>ZiMotion　输出预览</h1><main>" +
     parts.join("") +
     "</main></html>"
@@ -258,7 +297,7 @@ export async function produceProject(
     };
     const bytes = JSON.stringify(receipt, null, 2) + "\n";
     await publishFile(report, bytes);
-    await publishFile(page, gallery(run, results));
+    await publishFile(page, gallery(run, results, source.project.fps));
     return {
       ...receipt,
       ...(reviewed && {

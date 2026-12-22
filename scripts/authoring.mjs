@@ -119,6 +119,16 @@ function voiceProvider(v) {
   );
 }
 export async function executeAuthoring(operation, v, limits = {}) {
+  if (
+    (operation === "critique" || operation === "direct") &&
+    v.programModel !== undefined &&
+    (typeof v.programModel !== "string" ||
+      !v.programModel.trim() ||
+      v.programModel.length > 128)
+  )
+    throw new TypeError(
+      "Choose a nonempty --program-model of at most 128 characters.",
+    );
   const options = {
     ...(v.story !== undefined && {
       story: typeof v.story === "string" ? await readStory(v.story) : v.story,
@@ -141,9 +151,15 @@ export async function executeAuthoring(operation, v, limits = {}) {
         inputs: options.inputs,
       });
     case "critique": {
-      if (!!v.files !== !!v.destination || (!v.files && v.story))
+      if (
+        !!v.files !== !!v.destination ||
+        (!v.files &&
+          (v.story ||
+            v.programModel !== undefined ||
+            v.shareSheet !== undefined))
+      )
         throw new TypeError(
-          "Use --file and --destination together to request one scoped revision. --story applies only to revisions.",
+          "Use --file and --destination together to request one scoped revision. --story, --program-model and --share-sheet apply only to revisions.",
         );
       return withCancellation((signal) =>
         critiqueProject(
@@ -161,7 +177,11 @@ export async function executeAuthoring(operation, v, limits = {}) {
                 files: v.files,
                 destination: v.destination,
                 story: options.story,
-                provider: createOpenAIProgramProvider(v.model, limits.onUsage),
+                shareSheet: v.shareSheet,
+                provider: createOpenAIProgramProvider(
+                  v.programModel ?? v.model,
+                  limits.onUsage,
+                ),
               },
             }),
           },
@@ -194,13 +214,6 @@ export async function executeAuthoring(operation, v, limits = {}) {
       )
         throw new TypeError(
           "Choose --speech windows for production options, or use direct without them to prepare a script.",
-        );
-      if (
-        v.programModel !== undefined &&
-        (!v.programModel.trim() || v.programModel.length > 128)
-      )
-        throw new TypeError(
-          "Choose a nonempty --program-model of at most 128 characters.",
         );
       return withCancellation((signal) =>
         directStory(
@@ -445,6 +458,7 @@ export async function executeAuthoring(operation, v, limits = {}) {
       return checkVisualQuality(v.project, v.output, v.frames, browser, {
         ...options,
         verifySeek: v.verifySeek,
+        verifyCaptions: v.verifyCaptions,
         motion: v.motion,
         audio: v.audio,
         start: v.start,

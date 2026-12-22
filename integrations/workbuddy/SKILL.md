@@ -53,15 +53,18 @@ $comparison = node $zi diff timed.zim film.zim comparison.html | ConvertFrom-Jso
 $comparison.path
 # 看完源码差异并确认场景可信后
 $reviewedSha = $comparison.revisionSha256
-node $zi quality film.zim review --variant film --audio --verify-seek --base-sha256 $reviewedSha
+node $zi quality film.zim review --variant film --audio --verify-seek --verify-captions --base-sha256 $reviewedSha
 node $zi produce film.zim proofs --check-proofs --base-sha256 $reviewedSha
 node $zi caption-export film.zim speech.srt --id speech --base-sha256 $reviewedSha
 $run = node $zi produce film.zim delivery --base-sha256 $reviewedSha --check-proofs --render --workers 2 --wait | ConvertFrom-Json
+($run.outputs | Where-Object id -eq 'film').job.output.frameSequence
 # 核对 $run.page 及所有选定产物后
 node $zi handoff film.zim $run.report viewer --report-sha256 $run.reportSha256
 ```
 
 `changes.json` 用 `schemaVersion: 1`、`baseSha256` 和 `files`，每个文件包含 `path` 和完整 `text`。见 `docs/design/17-ASSISTED-AUTHORING.md`。分步运行并检查结果。若源码变化，重新比较并审查后再继续。`diff` 的最后一个参数是新建的 `.html` 文件，`review` 的输出是新目录。
+
+只改封面时核对正片的 `frameSequence.sha256`，另查帧率、声音和其余输出。普通渲染作业成功后可从 `job.output.frameSequence.longestHolds` 找到同镜头内最长的停留区间。复看区间前后，结合叙事判断是否需要改动。区间结束帧不包含在内。详见 `docs/design/26-REVIEW.md`。
 
 ## 整理可移动的交付目录
 
@@ -129,6 +132,14 @@ node $zi produce idea.zim delivery --check-proofs --render --workers 2 --wait
 
 ## 查 SDK 和审阅改稿
 
+曲面在绕拍时失去高光，可在 `stage.render` 的 `environmentBands` 里控制反射方向和宽窄。用 `sdk --module stage` 读取 `environmentBandsSchema`。先固定相机、光源和几何看一条高光，再决定是否加色光或让反射移动。检查真实轮廓和反光变化。保持用户要求的材质和风格。
+
+从原文到成片可参考 [在线与离线验收路径](.versions/{{revision}}/docs/design/34-LIVE-AUTHORING.md)。用 `quality --verify-captions --verify-seek` 检查视频。看到 `caption_unchanged` 时复核字幕被遮挡、写死或仅作时间信号的可能性，特别是片尾。原始 PNG、真实口播稿与字幕分别核对。不要只看检查项数量判断美感。
+
+口播动作优先随当前句进度变化。复用离散设计帧时，参照[换配音后保留原动作](.versions/{{revision}}/docs/design/29-NARRATION.md#换配音后保留原动作)用 `createCueMap`。换语速或帧率后复看每句首尾和视觉转折，按输出 ID 或尺寸选择封面构图，不要用代表帧号判断画幅。
+
+改稿前对照缩略图，检查第一眼的焦点、主体与标题轮廓、动因与结果、空间和光影的连续性。若用户授权在线改稿，`critique --program-model` 可单独选择改稿模型。只有明确允许向程序作者再次发送选帧图时加 `--share-sheet`。本机外部创作路径依然可直接使用证据、批注与 `context`。
+
 按 `docs/design/17-ASSISTED-AUTHORING.md` 操作。直接用 `node $zi sdk` 或 `zimotion_sdk` 列出当前版本的真实接口。用 `context` 或 `zimotion_context` 取得所选活动文件、当前声明与基准摘要，只请求任务所需内容。WorkBuddy 本身可以改写程序，不需要另调模型。请勿自动调用可能付费且将源码发往外部的 `draft`。用户明确需要时，先核实所选内容与模型。
 
 新稿先用 `node $zi diff idea.zim revised.zim changes.html` 或 `zimotion_diff` 读源码改动，检查 `digestOnly` 指出的未展开文件。该命令不执行场景。待审工程和旧版本分开保存。浏览器渲染前复核所有变动，确认可信后再用 `quality`、`produce` 和 `review` 核对画面。不要从静态编译推断程序安全、图像质量或交付完成。
@@ -149,7 +160,7 @@ node $zi produce idea.zim delivery --check-proofs --render --workers 2 --wait
 
 查阅快照的 `docs/design/16-VISUAL-TOOLS.md`。先选主体轮廓、镜头和主要动作，按题材编写几何或画面程序。可从 `/@zimotion/v1/` 导入 `color.js`、`dynamics.js`、`geometry.js`、`stage.js` 和 `light.js`，在 TS 或 HTML 模块组合色彩、运动、投影、粒子、金属与虹彩、阴影、反射和辉光。把需要清晰阅读的文字放在后期处理之后。单独改一项参数，比较同帧，检查多个画幅与首尾帧。需要验收引擎时，在已构建的快照运行 `node examples/program/surfaces.mjs <新验收目录> --render`。使用者的程序可自由替换曲面和风格。
 
-拉丝金属、釉面、细亮边和近景层叠参考[材质与细节](.versions/{{revision}}/docs/design/28-MATERIALS.md)。用 `sdk --module stage` 查询 `materialSchema` 和 `stageOptionsSchema`。先固定灯位比较高光方向和清漆，再按需要选 `depthRange: "scene"` 和 `supersample: 2`。注意采样面像素预算。可在已构建快照执行 `node --test --test-concurrency=1 tests/material-render.test.mjs`。
+拉丝金属、釉面、细亮边和近景层叠参考[材质与细节](.versions/{{revision}}/docs/design/28-MATERIALS.md)。用 `sdk --module stage` 查询 `materialSchema`、`stageOptionsSchema` 和 `stageFramingSchema`。先量标题和字幕，给主体划出像素区域，再用 `fitStageCamera(objects, { width, height, eye, box })` 取景。固定机位时可一次纳入多个姿态。先固定灯位比较高光方向和清漆，再按需要选 `depthRange: "scene"` 和 `supersample: 2`。注意采样面像素预算。可在已构建快照执行 `node --test --test-concurrency=1 tests/visual-render.test.mjs tests/material-render.test.mjs`。
 
 遇到图标、轨迹、沿线排字、文字与主体重叠、画幅重排或立体交织时，读 `docs/design/23-PATHS.md`，用 `node $zi sdk --module paths --module canvas --module layout --module geometry` 取得签名。可导入 SVG 的 d 数据或纯函数轨迹，按长度采样，用测量得到的 ink 给主体留位。检查长文案、高曲率、尖角、转折、纵横幅和前后遮挡。
 

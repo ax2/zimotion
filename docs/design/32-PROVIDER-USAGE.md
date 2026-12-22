@@ -28,6 +28,22 @@ node scripts/zimotion.mjs direct article.txt output/session --instruction "把�
 
 用量数组不记录正文、模型名、凭证、响应文本和账号字段。命令本身的其他字段仍可能有本地路径或创作材料。评测时另记模型、执行范围、重试次数及账单金额。有证据时将美元金额填入[同题试验](31-AUTHORING-BENCHMARK.md)的 costUsd。没有可核实金额时省略。外部创作助手、配音、渲染和人的工作时间分别记录。
 
+## 长程序、断线与接续
+
+内置 OpenAI 适配器用[事件流](../adr/075-live-program-stream.md)接收视觉程序和编译修正，每次最多等待 6 分钟，其他阶段每次 90 秒。只采纳最终响应。流中断不会把已有片段当作程序，也不会自动重发。若本机已配置可信的 HTTPS 代理而 Node 直连超时，可按需在本次命令中使用 `node --use-env-proxy scripts/zimotion.mjs …`。请核实代理及数据处理权限。
+
+若 `direct` 已生成 `story.json` 和 `timed.zim`，可在本机用 `context` 查看将发送的材料。核实账号用量、预算和模型后，单独选择是否重做视觉程序。这里用的是默认 TypeScript 工程。HTML 工程改用 `scenes/main.html`。
+
+```powershell
+$job = "output/film"
+$task = (Get-Content "$job/story.json" -Raw -Encoding UTF8 | ConvertFrom-Json).request.instruction
+node scripts/zimotion.mjs context "$job/timed.zim" --story "$job/story.json" --instruction $task --file scenes/main.ts
+# 下列命令会产生一次新的在线请求。保留原稿和配音，使用全新的目标目录。
+node scripts/zimotion.mjs draft "$job/timed.zim" "$job/second.zim" --story "$job/story.json" --instruction $task --file scenes/main.ts --model $artist --usage
+```
+
+若只有脚本就先用 `narrate` 完成本地校时。对已通过静态检查的待审程序先比较源码，确认可信后再运行。
+
 ## 调用次数
 
 只写口播稿的 `direct` 和 `plan` 各至多一次。`direct --speech windows` 默认至多两次，`draft` 默认至多一次。仅在[明确允许一次纠错](17-ASSISTED-AUTHORING.md#只纠正一次编译错误)并满足条件时，两者可分别增加到三次、两次。`repair` 使用创作程序的模型。`critique` 仅审片至多一次，显式要求改稿时共至多两次。用量记录里的 `parsed` 不代表代码已编译或画面已审查。

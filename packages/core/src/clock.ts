@@ -71,6 +71,41 @@ export function assertFrameCount(
   }
 }
 
+/**
+ * Reuse discrete design frames on one caption track after retiming.
+ * Pass the original strictly increasing [start, ...ends] once. For each
+ * active cue its zero-based index selects a half-open design interval.
+ * Both ends are preserved, rounding ties forward. A single frame maps to
+ * the start. Handle gaps and still layouts separately in the scene.
+ */
+export function createCueMap(
+  boundaries: readonly number[],
+): (cue: Pick<FrameCaption, "index" | "frame" | "durationFrames">) => number {
+  if (!Array.isArray(boundaries) || boundaries.length < 2)
+    throw new RangeError("Expected at least two design frame boundaries");
+  const cuts: readonly number[] = [...boundaries];
+  for (let i = 0; i < cuts.length; i++)
+    assertFrameCount(cuts[i]!, `boundaries[${i}]`, i ? cuts[i - 1]! + 1 : 0);
+
+  return ({ index, frame, durationFrames }) => {
+    assertFrameCount(index, "cue.index");
+    assertFrameCount(frame, "cue.frame");
+    assertFrameCount(durationFrames, "cue.durationFrames", 1);
+    if (index >= cuts.length - 1)
+      throw new RangeError(`No design interval for cue ${index}`);
+    if (frame >= durationFrames)
+      throw new RangeError(
+        `cue.frame ${frame} is outside [0, ${durationFrames})`,
+      );
+    const start = cuts[index]!;
+    const span = cuts[index + 1]! - start - 1;
+    if (!span || durationFrames === 1) return start;
+    // Integer products can exceed the safe range even for safe inputs.
+    const size = BigInt(durationFrames - 1);
+    return start + Number((BigInt(frame) * BigInt(span) + size / 2n) / size);
+  };
+}
+
 export function createFrameClock(fps: Fps, durationFrames: number) {
   const { numerator, denominator } = fps;
   assertFrameCount(numerator, "fps.numerator", 1);

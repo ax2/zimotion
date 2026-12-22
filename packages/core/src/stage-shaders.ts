@@ -85,6 +85,9 @@ uniform vec3 cardDirection[4];
 uniform vec4 cardRight[4];
 uniform vec4 cardUp[4];
 uniform vec3 cardPower[4];
+uniform int bandCount;
+uniform vec4 bandAxis[8]; // normalized world axis and signed height
+uniform vec4 bandLight[8]; // linear power and half-width at half maximum
 out vec4 outColor;
 const float pi=3.141592653589793;
 
@@ -169,6 +172,13 @@ float cardFilter(vec2 at,vec2 extent,vec2 footprint,vec2 blur){
   return cover.x*cover.y*gain.x*gain.y;
 }
 
+// Approximate the reflected lobe and the pixel footprint as Gaussian filters.
+// Conserve the line integral as a reflection gets broader.
+float bandFilter(float distanceToBand,float width,float variance){
+  float s2=width*width+variance;
+  return (width*inversesqrt(s2))*exp2(-distanceToBand*distanceToBand/s2);
+}
+
 void main(){
   vec3 v=normalize(eye-point);
   vec3 n=normalize(normal);
@@ -218,6 +228,26 @@ void main(){
     vec3 amount=edge*cardFilter(at,extent,footprint,blur);
     if(coat>0.)amount=mix(amount,vec3(cardFilter(at,extent,footprint,vec2(0.75*coatAlpha))),coat);
     if(facing>0.)radiance+=amount*cardPower[i];
+  }
+
+  for(int i=0;i<8;i++){
+    if(i>=bandCount)break;
+    vec3 axis=bandAxis[i].xyz;
+    float height=dot(reflected,axis);
+    float delta=height-bandAxis[i].w;
+    float width=bandLight[i].w;
+    float pixel=min(0.25,0.5*fwidth(height));
+    // Tangent footprint on a unit sphere along the band axis.
+    float slope2=max(0.,1.-height*height);
+    float blur2=slope2*alpha*alpha;
+    if(brushed){
+      vec3 tangent=dot(v,t)*n+nv*t;
+      float tilt=dot(tangent,axis);
+      blur2+=min(slope2,tilt*tilt)*(along*along-alpha*alpha);
+    }
+    vec3 amount=edge*bandFilter(delta,width,pixel*pixel+blur2);
+    if(coat>0.)amount=mix(amount,vec3(bandFilter(delta,width,pixel*pixel+slope2*coatAlpha*coatAlpha)),coat);
+    radiance+=amount*bandLight[i].rgb;
   }
 
   for(int i=0;i<4;i++){

@@ -83,6 +83,22 @@ pnpm zimotion review cut.zim soft.zim audit --shot rings --audio
 
 第二条命令核对全片声音。第一条只查 15 帧及对应的声音。示例工程没有音轨，所以声音部分会标明无轨。要实际听审，可换用任何已声明[混音](15-MEDIA.md)的 v2 工程。用 `pnpm zimotion mix project.zim listen.wav --start 23 --end 38` 导出相同片段。
 
+### 从整段成片定位停留
+
+在 `produce --render --wait` 生成的 `index.html` 里，展开视频下方的「画面停留」。短线标出这段在片中的位置。点击时长会打开 MP4，从停留开始前半秒回看。若播放器不支持时间片段，可按标出的帧号查找。点击帧号打开该段第一张原图。页面显示首尾两张图的帧号，JSON 使用半开区间。没有满足阈值的片段时不显示该栏。
+
+视频渲染完成后，如果要确认改封面是否动了正片，或检查某个镜头停留多久，可查看普通渲染作业的 `output.frameSequence`。使用 [produce](14-PROGRAM-AUTHORING.md) 的 `--render --wait` 时，按输出 ID 取出对应的 `job`。后台作业等到成功再用 `job status`、`zimotion_jobs` 或 SDK 的 `jobStatus` 读取。旧作业可能没有此字段。
+
+```powershell
+$film = ($run.outputs | Where-Object id -eq 'film').job
+$film.output.frameSequence.sha256
+$film.output.frameSequence.longestHolds | Format-Table shot,startFrame,endFrame
+```
+
+- `sha256` 覆盖编码前全部 PNG 字节及顺序。两个结果相等，说明两次写入的原帧序列相同。另行核对帧率、音频和文件。`videoSha256` 覆盖产出的 MP4，`stream.audio.pcmSha256` 覆盖编码前的混音。摘要不同也可能只是编码方式不同。
+- `holdThresholdFrames` 为停顿阈值，等于 0.2 秒向上取整，最低 3 帧。镜头内连续相同的 PNG 达到阈值时，计入 `holdCount` 和总停留帧数 `heldFrames`。跨切镜分开算。最长的八段列入 `longestHolds`，结束帧不包含在内。停留秒数等于帧数乘帧率分母再除以分子。
+- 检查停留前后的关键帧。片头可能迟迟没有动作，片尾也可能刻意给人留出阅读时间。微小噪点、字幕或颜色变化会打断连续相同的序列。需要量出变化幅度时，按下方办法复查连续帧。详见 [ADR-080](../adr/080-frame-sequence.md)。
+
 ### 一帧异常还是正常切镜
 
 `quality` 的 `--motion` 只比较同一镜头内部、帧号连续的两幅画面。默认抽样在原有帧之外尽量补入左右邻帧，逐帧区间严格按指定范围执行。已经占满预算且没有相邻帧时，状态为 `no_adjacent_pairs`，下一次应缩小区间。检查一张图片的默认状态为 `image`。

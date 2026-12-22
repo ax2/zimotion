@@ -19,6 +19,7 @@ import {
 import {
   captionReviewFrames,
   captionCoverage,
+  captionProbes,
 } from "../dist/packages/application/src/caption-review.js";
 import {
   parseSubtitleText,
@@ -47,6 +48,54 @@ const second = {
   cues: [{ startFrame: 5, endFrame: 15, text: "Look at the light." }],
 };
 const captionError = { code: "CAPTION_INVALID" };
+
+test("caption probes isolate each active scene track, preserve word timing and leave the project intact", () => {
+  const layered = parseProject({
+    ...base,
+    captions: [
+      track,
+      { ...track, id: "active", mode: "scene" },
+      {
+        ...second,
+        cues: [
+          { startFrame: 3, endFrame: 12, text: "x x\n次行" },
+          { startFrame: 14, endFrame: 17, text: "later" },
+        ],
+      },
+    ],
+  });
+  const before = JSON.stringify(layered);
+  const probes = [...captionProbes(layered, [0, 3, 11, 12, 13, 17])];
+  assert.deepEqual(
+    probes.map((p) => [p.track, p.frames]),
+    [
+      ["active", [3, 11, 12, 13]],
+      ["en", [3, 11]],
+    ],
+  );
+  for (const p of probes) {
+    const altered = parseProject(p.project);
+    for (const original of layered.captions) {
+      const copy = altered.captions.find((t) => t.id === original.id);
+      if (p.track !== original.id) assert.deepEqual(copy, original);
+      else {
+        assert.notEqual(copy.cues[0].text, original.cues[0].text);
+        assert.deepEqual(
+          copy.cues[0].text.match(/\s/gu),
+          original.cues[0].text.match(/\s/gu),
+        );
+        assert.deepEqual(
+          copy.cues[0].words?.map((w) => w.startFrame),
+          original.cues[0].words?.map((w) => w.startFrame),
+        );
+        assert.deepEqual(copy.cues[1], original.cues[1]);
+      }
+    }
+  }
+  assert.equal(JSON.stringify(layered), before);
+  assert.deepEqual([...captionProbes(layered, [0, 17])], []);
+  assert.deepEqual([...captionProbes({ schemaVersion: 1 }, [0])], []);
+});
 
 test("global caption cues and word times survive reused scenes, cuts and non-monotonic seeking", () => {
   const project = parseProject({

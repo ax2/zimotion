@@ -5,8 +5,11 @@ for (const name of [
   "project-v2.schema.json",
   "assets-v1.schema.json",
   "motion-v1.schema.json",
+  "cue-map-v1.schema.json",
   "material-v1.schema.json",
   "stage-options-v1.schema.json",
+  "stage-framing-v1.schema.json",
+  "environment-bands-v1.schema.json",
   "video-index-v1.schema.json",
 ]) {
   await copyFile(

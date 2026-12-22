@@ -4,7 +4,7 @@ import { motionReview, type MotionWarning } from "./motion-review.js";
 import { difference } from "./pixel-difference.js";
 export { difference } from "./pixel-difference.js";
 import { outsideClip } from "../../browser/src/composite-text.js";
-import { captionCoverage } from "./caption-review.js";
+import { captionCoverage, captionProbes } from "./caption-review.js";
 import {
   frameTextOverlap,
   overlapThresholds,
@@ -92,6 +92,8 @@ interface TextWarning {
 
 export interface QualityOptions extends ReviewSamplingOptions {
   readonly verifySeek?: boolean;
+  /** Compare sampled pixels with one scene caption track changed at a time. */
+  readonly verifyCaptions?: boolean;
   /** Inspect only consecutive frames of the same shot. */
   readonly motion?: boolean;
   /** Measure pre-encode PCM over the range or the entire timeline. */
@@ -199,6 +201,7 @@ async function inspectSnapshot(
     | MotionWarning
     | AudioWarning
     | TextWarning
+    | { shot: string; frame: number; track: string; code: "caption_unchanged" }
     | (TextOverlap & { shot: string; frame: number })
     | SeekWarning
     | {
@@ -361,6 +364,42 @@ async function inspectSnapshot(
         () => {},
       );
     }
+    const captionChecks: {
+      track: string;
+      frames: number[];
+      unchangedFrames: number[];
+    }[] = [];
+    if (options.verifyCaptions && model.selected?.kind !== "image") {
+      for (const probe of captionProbes(snapshot.project, frames)) {
+        const unchangedFrames: number[] = [];
+        await captureFrames(
+          { ...snapshot, project: probe.project },
+          probe.frames,
+          browser,
+          async (frame, png) => {
+            const sample = samples.find((s) => s.frame === frame)!;
+            const hash = createHash("sha256")
+              .update(PNG.sync.read(png).data)
+              .digest("hex");
+            if (hash !== sample.metrics.rgbaSha256) return;
+            unchangedFrames.push(frame);
+            warnings.push({
+              code: "caption_unchanged",
+              track: probe.track,
+              frame,
+              shot: sample.shot,
+            });
+            thumbnails.mark(frame);
+          },
+          () => {},
+        );
+        captionChecks.push({
+          track: probe.track,
+          frames: probe.frames,
+          unchangedFrames,
+        });
+      }
+    }
     const summary = {
       schemaVersion: 1 as const,
       frames,
@@ -372,6 +411,7 @@ async function inspectSnapshot(
       ...(audio && { audio }),
       ...(coverage && { composites: coverage[0]! }),
       ...(captions.length > 0 && { captions }),
+      ...(options.verifyCaptions && { captionChecks }),
       warnings,
       ...(reverseFrames && {
         seek: {
@@ -416,6 +456,7 @@ async function inspectSnapshot(
         shot: w.shot,
         code: w.code,
         ...("layer" in w && { layer: w.layer }),
+        ...(w.code === "caption_unchanged" && { track: w.track }),
         ...(w.code === "text_overlap" && {
           overlap: {
             otherLayer: w.otherLayer,

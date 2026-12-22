@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
+import cueMap from "../../core/src/cue-map-v1.schema.json" with { type: "json" };
 import stageOptions from "../../core/src/stage-options-v1.schema.json" with { type: "json" };
+import stageFraming from "../../core/src/stage-framing-v1.schema.json" with { type: "json" };
+import environmentBands from "../../core/src/environment-bands-v1.schema.json" with { type: "json" };
 import scalarMaterial from "../../core/src/material-v1.schema.json" with { type: "json" };
 import { AuthoringError } from "./diagnostics.js";
 
@@ -29,7 +32,7 @@ const catalog = new Map<string, string | null>([
   ],
   [
     "stage",
-    "WebGL2 surfaces, brushed metals, clearcoat, supersampling, camera, lighting, reflection cards and shadows",
+    "WebGL2 surfaces, brushed metals, clearcoat, supersampling, perspective framing in a layout box, lighting, environment bands, reflection cards and shadows",
   ],
   ["stage-shaders", null],
   ["stage-depth", null],
@@ -47,7 +50,7 @@ const catalog = new Map<string, string | null>([
   ["animation", "Keyframes with easing"],
   [
     "clock",
-    "Rational frame rates, inputs, outputs, timed words, sound cues and frame data",
+    "Rational frame rates, inputs, outputs, timed words, sound cues and retiming design frames to captions",
   ],
   ["motion", "Composable tracks, sequences, reverse, stagger and repetition"],
   ["validation", null],
@@ -98,10 +101,16 @@ export function getSceneSdk(modules?: readonly string[]) {
     schemaVersion: 1 as const,
     modules: publicModules.map((item) => ({
       ...item,
+      ...(item.name === "clock" &&
+        declarations.has(item.name) && {
+          cueMapSchema: structuredClone(cueMap),
+        }),
       ...(item.name === "stage" &&
         declarations.has(item.name) && {
           materialSchema: structuredClone(scalarMaterial),
           stageOptionsSchema: structuredClone(stageOptions),
+          stageFramingSchema: structuredClone(stageFraming),
+          environmentBandsSchema: structuredClone(environmentBands),
         }),
       ...(declarations.has(item.name) && {
         declaration: declarations.get(item.name)!,

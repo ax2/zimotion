@@ -133,6 +133,7 @@ export { renderImage } from "./image.js";
 export { startRenderJob, resumeRenderJob, waitForJob } from "./job-client.js";
 export { jobStatus, cancelJob } from "./jobs.js";
 export type { JobStatus } from "./jobs.js";
+export type { FrameSequence } from "./frame-sequence.js";
 export {
   diagnostic,
   AuthoringError,

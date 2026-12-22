@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { appendFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,11 +12,98 @@ import {
   executeJob,
 } from "../dist/packages/application/src/jobs.js";
 import { renderSnapshot } from "../dist/packages/application/src/render.js";
+import { frameSequence } from "../dist/packages/application/src/frame-sequence.js";
 import { loadDemo } from "../scripts/fixtures.mjs";
 
 const source = fileURLToPath(
   new URL("../examples/m0/html.zim", import.meta.url),
 );
+
+const hash = (data) => createHash("sha256").update(data).digest("hex");
+
+test("PNG sequence summaries are ordered by frame, stop at cuts and count exact runs", () => {
+  const frames = Array.from("aaaaabbbbbbbbbbbccccdddddd", (s) =>
+    Buffer.from(s),
+  );
+  const project = {
+    schemaVersion: 2,
+    fps: { numerator: 24000, denominator: 1001 },
+    durationFrames: frames.length,
+    shots: [
+      { id: "one", startFrame: 0, endFrame: 10 },
+      { id: "two", startFrame: 10, endFrame: frames.length },
+    ],
+  };
+  const indices = frames.map((_, i) => i);
+  const expected = {
+    sha256: hash(frames.map(hash).join("\n")),
+    holdThresholdFrames: 5,
+    holdCount: 4,
+    heldFrames: 22,
+    longestHolds: [
+      { shot: "two", startFrame: 10, endFrame: 16 },
+      { shot: "two", startFrame: 20, endFrame: 26 },
+      { shot: "one", startFrame: 0, endFrame: 5 },
+      { shot: "one", startFrame: 5, endFrame: 10 },
+    ],
+  };
+  for (const order of [
+    indices,
+    indices.toReversed(),
+    [...indices.slice(1), 0],
+    indices.toSorted((a, b) => (a % 7) - (b % 7)),
+  ]) {
+    const seq = frameSequence(project);
+    for (const i of order) seq.add(i, frames[i]);
+    assert.deepEqual(seq.finish(), expected);
+  }
+  const edited = frameSequence(project);
+  frames.forEach((b, i) => edited.add(i, i === 2 ? Buffer.from("A") : b));
+  const result = edited.finish();
+  assert.notEqual(result.sha256, expected.sha256);
+  assert.equal(result.holdCount, 3);
+  assert.equal(result.heldFrames, 17);
+});
+
+test("PNG holds keep eight longest examples with exact totals at low fps; holes or duplicates cannot publish", () => {
+  const project = {
+    schemaVersion: 1,
+    fps: { numerator: 12, denominator: 1 },
+    durationFrames: 36,
+    scenes: [{ id: "long", startFrame: 0, endFrame: 36 }],
+  };
+  const seq = frameSequence(project);
+  for (let i = 0; i < 36; i++)
+    seq.add(i, Buffer.of(Math.min(10, Math.floor(i / 3))));
+  const summary = seq.finish();
+  assert.equal(summary.holdThresholdFrames, 3);
+  assert.equal(summary.holdCount, 11);
+  assert.equal(summary.heldFrames, 36);
+  assert.deepEqual(
+    summary.longestHolds.map((s) => s.startFrame),
+    [30, 0, 3, 6, 9, 12, 15, 18],
+  );
+  const partial = frameSequence(project);
+  const one = Buffer.from("png");
+  partial.add(0, one);
+  partial.add(2, one);
+  for (const i of [-1, 0, 1.5, 2, 36])
+    assert.throws(() => partial.add(i, one), /Unexpected frame/);
+  assert.throws(() => partial.finish(), /Missing frames/);
+  const still = frameSequence({
+    ...project,
+    durationFrames: 1,
+    scenes: [{ id: "still", startFrame: 0, endFrame: 1 }],
+  });
+  still.add(0, one);
+  assert.deepEqual(still.finish(), {
+    sha256: hash(hash(one)),
+    holdThresholdFrames: 3,
+    holdCount: 0,
+    heldFrames: 0,
+    longestHolds: [],
+  });
+});
 
 test("jobs reject nested outputs, invalid worker counts and a changed snapshot", async (t) => {
   const temp = await mkdtemp(join(tmpdir(), "zimotion-job-"));

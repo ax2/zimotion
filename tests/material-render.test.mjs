@@ -64,6 +64,122 @@ window.zimotion.onFrame(({frame:f})=>{
 });
 </script>`;
 
+test(
+  "environment bands follow the reflection sphere, material, coat and camera without stale state",
+  { timeout: 60000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-band-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const count = 16;
+    const manifest = {
+      schemaVersion: 2,
+      width: 192,
+      height: 192,
+      durationFrames: count,
+      fps: { numerator: 24, denominator: 1 },
+      shots: [
+        {
+          id: "shot",
+          scene: "metal",
+          startFrame: 0,
+          endFrame: count,
+          sourceStartFrame: 0,
+        },
+      ],
+      scenes: [
+        {
+          id: "metal",
+          kind: "html",
+          entry: "probe.html",
+          durationFrames: count,
+        },
+      ],
+    };
+    await writeFile(join(root, "zimotion.json"), JSON.stringify(manifest));
+    await writeFile(
+      join(root, "probe.html"),
+      `<!doctype html><body style="margin:0;background:black"><script type="module">
+    import {createStage} from "/@zimotion/v1/stage.js";
+    import {sphere} from "/@zimotion/v1/geometry.js";
+    const stage=createStage({width:192,height:192,shadowSize:64});
+    const geometry=sphere(1,96);
+    const base={camera:{eye:[0,0,4],fov:36},sky:"#000",ground:"#000",lights:[],objects:[{geometry}]};
+    const band={axis:[0,1,0], width:.042};
+    for(const [patch,word] of [
+      [{axis:[0,0,0]},"axis"],[{width:0},"width"],[{width:2.1},"width"],[{offset:1.1},"offset"],
+      [{offset:NaN},"offset"],[{intensity:-1},"intensity"],[{intensity:Infinity},"intensity"],
+      [null,"eight"]
+    ]){
+      let error;
+      try{stage.render({...base,environmentBands:patch?[{...band,...patch}]:Array(9).fill(band)})}
+      catch(e){error=e;}
+      if(!error||!String(error).includes(word))throw Error("Missing band validation "+word);
+    }
+    window.zimotion.onFrame(({frame:f})=>{
+      const material={color:f===7||f===8?"#f00":"#fff",metalness:1,roughness:f===5?.68:.02,
+        clearcoat:f===8?1:0,clearcoatRoughness:.04,anisotropy:f===13||f===14?.8:0,
+        anisotropyRotation:f===14?Math.PI/2:0};
+      const bands=[
+        undefined,[],[band],[{...band,axis:[1,0,0]}],[{...band,width:.18}],[band],
+        [{...band,axis:[0,7,0]}],[band],[band],[{...band,offset:.43}],[{...band,offset:-.43}],
+        [{...band,color:"#f00"},{...band,color:"#0f0",axis:[1,0,0]}],
+        Array(8).fill({...band,intensity:0}),[band],[band],[band],
+      ][f];
+      const image=stage.render({...base,camera:f===15?{eye:[0,2,4],fov:36}:base.camera,
+        objects:[{geometry,material}],environmentBands:bands});
+      if(!image.isConnected)document.body.append(image);
+    });
+  </script>`,
+    );
+    const { project, resources } = openProject(root);
+    const renderer = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    try {
+      const frames = [];
+      for (let f = 0; f < count; f++)
+        frames.push(PNG.sync.read(await renderer.capture(f)).data);
+      const sample = (f, dx = 0, dy = 0, ch = 0) =>
+        frames[f][4 * ((96 + dy) * 192 + 96 + dx) + ch];
+      assert.deepEqual(frames[0], frames[1]);
+      assert.deepEqual(frames[0], frames[12]);
+      assert.deepEqual(frames[2], frames[6]);
+      assert.ok(sample(2, 12) > 160 && sample(2, 0, 12) < 4);
+      assert.ok(sample(3, 0, 12) > 160 && sample(3, 12) < 4);
+      assert.ok(sample(4, 0, 5) > sample(2, 0, 5) + 70);
+      assert.ok(
+        sample(5) < sample(2) - 70 && sample(5, 0, 6) > sample(2, 0, 6) + 10,
+      );
+      assert.equal(sample(7, 0, 0, 1), 0);
+      assert.ok(sample(8, 0, 0, 1) > 25);
+      // Compare the strongest reflection in the central part of the sphere.
+      // The far limb can reflect the same environment height a second time.
+      const peakY = (f) =>
+        Array.from({ length: 80 }, (_, i) => i - 40).reduce((a, b) =>
+          sample(f, 0, a) > sample(f, 0, b) ? a : b,
+        );
+      assert.ok(peakY(9) < -10 && peakY(10) > 10);
+      assert.ok(Math.abs(peakY(9) + peakY(10) + 1) <= 1);
+      assert.ok(sample(9, 0, peakY(9)) > 150 && sample(10, 0, peakY(10)) > 150);
+      assert.ok(
+        sample(11, 12) > 140 &&
+          sample(11, -12, 0, 1) < 5 &&
+          sample(11, 0, 12, 1) > 140,
+      );
+      assert.ok(Math.abs(sample(13) - sample(14)) > 50);
+      assert.ok(sample(15) < sample(2) - 100);
+      for (const f of [10, 0, 2, 11, 15, 2, 1]) {
+        const data = PNG.sync.read(await renderer.capture(f)).data;
+        assert.ok(data.equals(frames[f]), "band seek " + f);
+      }
+    } finally {
+      await renderer.close();
+    }
+  },
+);
+
 // Brightness-weighted second moments suppress the low-contrast grazing rim.
 function moments(pixels) {
   let xx = 0,

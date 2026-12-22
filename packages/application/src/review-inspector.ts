@@ -9,6 +9,7 @@ export function reviewSignal(code: string) {
     solid_color: "纯色画面",
     repeated_sample: "相邻样本相同",
     seek_mismatch: "逆序画面不一致",
+    caption_unchanged: "替换字幕后画面未变",
     text_clipped: "文字被裁切",
     text_revealing: "文字渐显",
     text_unsafe: "文字接近边缘",
@@ -143,6 +144,7 @@ export function inspectReview(
         warning.frame,
         reviewSignal(warning.code) +
           (warning.layer ? " · " + warning.layer : "") +
+          (warning.track ? " · " + warning.track : "") +
           (warning.overlap && warning.overlap.otherLayer !== warning.layer
             ? " / " + warning.overlap.otherLayer
             : ""),

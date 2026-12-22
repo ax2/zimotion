@@ -3,6 +3,48 @@ import type { Project } from "../../core/src/project.js";
 const tracks = (project: Project) =>
   project.schemaVersion === 2 ? (project.captions ?? []) : [];
 
+// A changed cue, unlike a missing cue, catches a scene which substitutes its
+// own text whenever the track is active. Preserve line breaks and word times.
+function changeText(text: string) {
+  return text.replace(/\S/gu, (ch) => (ch === "x" ? "o" : "x"));
+}
+
+export function* captionProbes(project: Project, frames: readonly number[]) {
+  if (project.schemaVersion !== 2 || !project.captions?.length) return;
+  // Change exactly one track per pass. Otherwise a correctly rendered second
+  // track could mask the absence of the first one in the same frame.
+  for (const track of project.captions) {
+    if (track.mode !== "scene") continue;
+    const active: number[] = [];
+    const cues = track.cues.map((cue) => {
+      const hits = frames.filter(
+        (f) => f >= cue.startFrame && f < cue.endFrame,
+      );
+      if (!hits.length) return cue;
+      active.push(...hits);
+      return {
+        ...cue,
+        text: changeText(cue.text),
+        ...(cue.words && {
+          words: cue.words.map((word) => ({
+            ...word,
+            text: changeText(word.text),
+          })),
+        }),
+      };
+    });
+    if (!active.length) continue;
+    const captions = project.captions.map((t) =>
+      t === track ? { ...track, cues } : t,
+    );
+    yield {
+      track: track.id,
+      frames: active,
+      project: { ...project, captions },
+    };
+  }
+}
+
 export function captionReviewFrames(
   defaults: number[],
   still: boolean,

@@ -20,9 +20,13 @@ export interface MotionWarning {
   readonly endFrame: number;
 }
 
+export function holdThresholdFrames(fps: Fps) {
+  return Math.max(3, Math.ceil(fps.numerator / fps.denominator / 5));
+}
+
 export function motionReview(fps: Fps, still: boolean) {
   const thresholds = {
-    holdFrames: Math.max(3, Math.ceil(fps.numerator / fps.denominator / 5)),
+    holdFrames: holdThresholdFrames(fps),
     pulseChange: 0.22,
     lumaStep: 0.28,
     lumaRecovery: 0.08,

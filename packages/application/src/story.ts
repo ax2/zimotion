@@ -35,6 +35,7 @@ const instructions = [
   "Break the voice track into natural, speakable caption-sized phrases (aim for 8–24 Chinese characters or 4–12 English words per segment). Use a unique short ASCII id per segment. Copy one exact continuous quote from source supporting each phrase. All digit groups and their signs in narration must come from its quote. Keep every requested literal intact in one narration.",
   "When verbatim, split the entire original in order, keeping punctuation and words exactly, and set each quote to its narration. Otherwise adapt for speech. Do not put timing, voice tags or stage directions into narration.",
   "Design a coherent visual argument, not a slideshow of sentences. Specify focal hierarchy, typography, material, lighting, depth, color relationships, recurring forms, motion rhythm and rest. For each visual, describe what changes, why, and how it connects to the next beat. Adjacent phrases can share one continuing movement. Do not assume external assets.",
+  "Choose a memorable composition rooted in this text. Describe what should remain fixed and what must visibly change. Establish scale and spatial relationships, show the mechanism up close when useful, then resolve the opening in a new way. Vary emphasis across the sequence. Make the idea work with the voice alone and with the pictures alone. Keep the cover title brief and natural.",
 ].join(" ");
 
 function invalid(location: string, message: string): never {

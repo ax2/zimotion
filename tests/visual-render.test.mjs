@@ -168,6 +168,99 @@ test(
 );
 
 test(
+  "off-axis WebGL framing preserves title and subtitle space with supersampling and random seeks",
+  { timeout: 45000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-fit-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const width = 320,
+      height = 180;
+    const box = { x: 145, y: 16, width: 154, height: 109 };
+    await writeFile(
+      join(root, "zimotion.json"),
+      JSON.stringify({
+        schemaVersion: 2,
+        width,
+        height,
+        durationFrames: 3,
+        fps: { numerator: 30, denominator: 1 },
+        shots: [
+          {
+            id: "fit",
+            scene: "test",
+            startFrame: 0,
+            endFrame: 3,
+            sourceStartFrame: 0,
+          },
+        ],
+        scenes: [
+          { id: "test", kind: "html", entry: "probe.html", durationFrames: 3 },
+        ],
+      }),
+    );
+    await writeFile(
+      join(root, "probe.html"),
+      `<!doctype html><body style="margin:0;background:#000">
+    <canvas width="320" height="180"></canvas><script type="module">
+    import {createStage,fitStageCamera} from "/@zimotion/v1/stage.js";
+    import {surface} from "/@zimotion/v1/geometry.js";
+    const ctx=document.querySelector("canvas").getContext("2d");
+    const settings={width:320,height:180};
+    const stage=createStage({...settings,supersample:2,depthRange:"scene",shadowSize:64});
+    const geometry=surface({uSegments:9,vSegments:9,point:(u,v)=>[u-.5,v-.5,0.23*Math.cos(4*u)*v]});
+    window.zimotion.onFrame(({frame})=>{
+      const objects=[{geometry,rotation:[0.18,0.32,frame*.5],scale:[2.2,1,1],position:[1,2,-2],material:{color:"#fff",emission:4}}];
+      const camera=fitStageCamera(objects,{...settings,eye:[-1,1,4],fov:35,box:${JSON.stringify(box)}});
+      ctx.clearRect(0,0,320,180);ctx.drawImage(stage.render({camera,objects}),0,0);
+    });
+  </script>`,
+    );
+    const { project, resources } = openProject(root);
+    const worker = await createBrowserRenderer(
+      project,
+      resources,
+      browserOptions(),
+    );
+    const saved = new Map();
+    try {
+      for (const frame of [1, 2, 0, 2, 1]) {
+        const png = await worker.capture(frame);
+        if (saved.has(frame)) assert.ok(png.equals(saved.get(frame)));
+        saved.set(frame, png);
+        const { data } = PNG.sync.read(png);
+        let left = width,
+          right = -1,
+          top = height,
+          bottom = -1,
+          area = 0;
+        for (let y = 0; y < height; y++)
+          for (let x = 0; x < width; x++) {
+            if (data[(y * width + x) * 4] < 8) continue;
+            area++;
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+            top = Math.min(top, y);
+            bottom = Math.max(bottom, y);
+          }
+        assert.ok(area > 2000);
+        assert.ok(
+          left >= box.x &&
+            right < box.x + box.width &&
+            top >= box.y &&
+            bottom < box.y + box.height,
+        );
+        // At least one dimension should be tight, up to coverage at a corner.
+        assert.ok(
+          right - left >= box.width - 3 || bottom - top >= box.height - 3,
+        );
+      }
+    } finally {
+      await worker.close();
+    }
+  },
+);
+
+test(
   "scene cleanup runs all live callbacks in reverse order on a cut, an error and final close",
   { timeout: 50000 },
   async (t) => {

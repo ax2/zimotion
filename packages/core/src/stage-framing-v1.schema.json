@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion v1 StageFraming",
+  "description": "Options for fitStageCamera(objects, options). Eye and target determine the view direction. Up must not be parallel to it. The positive depth range must accommodate the entire subject.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["width", "height", "eye"],
+  "properties": {
+    "width": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "height": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "eye": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "target": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      },
+      "default": [0, 0, 0]
+    },
+    "up": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      },
+      "default": [0, 1, 0]
+    },
+    "fov": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 180,
+      "default": 45,
+      "description": "Vertical field of view in degrees."
+    },
+    "near": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 0.001
+    },
+    "far": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Greater than near."
+    },
+    "box": {
+      "description": "Inside the viewport in output pixels. Defaults to the full frame.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    }
+  }
+}

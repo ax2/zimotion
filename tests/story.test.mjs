@@ -190,6 +190,24 @@ test("sample boundaries do not accumulate rounding, preserve stereo and cover th
     times.durationFrames,
   );
   assert.ok(!JSON.stringify(brief.request).includes("Private reference"));
+  assert.match(brief.request.instructions, /frame\.captions\.cues/);
+  assert.match(brief.request.instructions, /Never hardcode subtitle text/);
+  assert.match(brief.request.instructions, /6% inside each edge/);
+  assert.match(brief.request.instructions, /never by the proof frame number/);
+  assert.match(brief.request.instructions, /createCueMap/);
+  const clock = brief.request.input.sdk.modules.find((m) => m.name === "clock");
+  assert.match(clock.declaration, /createCueMap/);
+  assert.equal(clock.cueMapSchema.minItems, 2);
+  assert.equal(clock.cueMapSchema.items.maximum, Number.MAX_SAFE_INTEGER);
+  const limited = await prepareProgramDraft(times.directory, {
+    story: { ...story, script: { ...script, segments } },
+    instruction: "go",
+    files: [times.file],
+    modules: ["color"],
+  });
+  assert.doesNotMatch(limited.request.instructions, /createCueMap/);
+  assert.match(limited.request.instructions, /cue\.frame/);
+  assert.ok(!limited.request.input.sdk.modules.some((m) => m.cueMapSchema));
 });
 
 test("malformed recordings, resource limits, cancellation and conflicts leave no partial project", async (t) => {

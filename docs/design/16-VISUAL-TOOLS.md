@@ -9,7 +9,7 @@
 ```ts
 import { defineCanvas } from "/@zimotion/v1/canvas.js";
 import { surface } from "/@zimotion/v1/geometry.js";
-import { createStage } from "/@zimotion/v1/stage.js";
+import { createStage, fitStageCamera, type SurfaceObject } from "/@zimotion/v1/stage.js";
 import { spring } from "/@zimotion/v1/dynamics.js";
 import { mixColor } from "/@zimotion/v1/color.js";
 import { applyLight } from "/@zimotion/v1/light.js";
@@ -26,18 +26,22 @@ const sheet = surface({
 export default defineCanvas((ctx, frame) => {
   const { view, progress } = frame;
   const turn = spring(frame, { from: -0.7, to: 0.2, frequency: 0.85, dampingRatio: 0.62 });
-  const fov = 360 / Math.PI * Math.atan(0.42 * view.height / view.short);
+  const { width, height } = view;
+  const objects: SurfaceObject[] = [{
+    geometry: sheet, rotation: [-0.38, turn.value, 0.3],
+    material: {
+      color: mixColor("#163880", "#276ea3", progress), endColor: "#ae92fe",
+      roughness: 0.23, metalness: 0.68, iridescence: 0.36,
+    },
+  }];
+  const camera = fitStageCamera(objects, {
+    width, height, eye: [0, 0, 4], fov: 34,
+    box: { x: width * 0.1, y: height * 0.1, width: width * 0.8, height: height * 0.8 },
+  });
   ctx.fillStyle = "#080f22";
   ctx.fillRect(0, 0, view.width, view.height);
   ctx.drawImage(stage.render({
-    camera: { eye: [0, 0, 4], fov },
-    objects: [{
-      geometry: sheet, rotation: [-0.38, turn.value, 0.3],
-      material: {
-        color: mixColor("#163880", "#276ea3", progress), endColor: "#ae92fe",
-        roughness: 0.23, metalness: 0.68, iridescence: 0.36,
-      },
-    }],
+    camera, objects,
     reflectors: [{ direction: [1, 1, 1], size: [0.8, 0.09], rotation: progress, intensity: 7 }],
     shadow: { radius: 2.2 },
   }), 0, 0);
@@ -46,6 +50,23 @@ export default defineCanvas((ctx, frame) => {
 ```
 
 在 HTML 中，用 `<script type="module">` 导入相同模块。在 `window.zimotion.onFrame` 内读取当前帧，把 `stage.render(world)` 返回的透明画布放入 DOM 或用 `drawImage` 合成。普通 HTML 回调拿到的是 FrameContext，宽高用实际视口读取。只有 `defineCanvas` 额外提供 `view` 和 `progress`。TS 入口默认导出 `defineCanvas` 或 `defineScene`。
+
+## 把三维主体放进指定区域
+
+用 `fitStageCamera(objects, options)` 按区域构图。若宽幅封面左侧写标题，方图上方写标题，正片下方留字幕，就分别传入不同的 `box`。例如，把上例中定义 `camera` 的那几行换成下面的代码，左侧就能腾出一块标题区。
+
+```ts
+const camera = fitStageCamera(objects, {
+  width, height, eye: [0.4, 0.15, 3], fov: 34,
+  box: { x: width * 0.43, y: height * 0.09, width: width * 0.49, height: height * 0.82 },
+});
+```
+
+像素坐标原点在左上角。使用输出宽高，超采样不改变它们。省略 `box` 时按整个输出取景。`eye`、`target` 和 `up` 定义观察方向，垂直视角 `fov` 用度表示。返回的相机保持这个方向和焦距，沿三个方向移动，让所选网格顶点都能投影到矩形内。若传入 `near` 和 `far`，近远裁剪面之间必须能容纳选中的物体。还可把返回值交给 `perspectiveCamera` 投影锚点。
+
+只把需要完整展示的物体交给取景函数。把地面、背景等放在实际绘制列表。用 `measureTextBlock` 的 `ink` 测出标题范围，先划出留白，再给主体分配空间。给阴影、倒影、光晕留足外扩距离。取景只检查顶点，画面和文字的关系仍需按真实尺寸复看。
+
+逐帧取景会跟随主体，尺寸可能随着旋转改变。若要求固定机位，将多个关键姿态的物体一起传给取景函数，保存返回的相机，再逐帧绘制当前姿态。计算开销随网格顶点数量增长。关键姿态不一定涵盖中间的极值，必要时补取中间姿态或使用更大的包围几何。具体约束见 [ADR-078](../adr/078-stage-framing.md) 和 [StageFraming v1](../../packages/core/src/stage-framing-v1.schema.json)。
 
 ## 色彩与后期
 

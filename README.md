@@ -6,7 +6,7 @@ ZiMotion 是 Zicode 的开源图像与视频编程软件。你或 AI 助手编�
 
 ## 从原文做口播视频
 
-让 AI 先做编导，再按每句录音的实际时长写程序。用户可以保留原话、指定关键数字，换用自己的声音，拿到可编辑场景、字幕和多画幅输出。见[口播工作流](docs/design/29-NARRATION.md)。
+让 AI 先做编导，再按每句录音的实际时长写程序。用户可以保留原话、指定关键数字，换用自己的声音，拿到可编辑场景、字幕和多画幅输出。见[口播工作流](docs/design/29-NARRATION.md)与[换配音后保留原动作](docs/design/29-NARRATION.md#换配音后保留原动作)。
 
 ```sh
 pnpm zimotion story article.txt --instruction "将这段内容做成未来风格的口播视频"
@@ -19,6 +19,12 @@ pnpm zimotion story article.txt --instruction "将这段内容做成未来风格
 ## 让 AI 看图改稿
 
 已审查的普通工程可用 `quality` 生成实图报告，再用 `evidence` 查看选定帧。口播工程可选择 `--reference-story story.json`，一并核对所选镜头的原文引句和口播。外部 Agent 可把逐帧批注交给 `context`。显式使用在线 `critique` 时先核对缩略图和请求内容，按需生成一份待审程序。见[选帧与审片](docs/design/30-VISUAL-CRITIQUE.md)。
+
+给 `quality` 加 `--verify-captions`，可[定位换掉字幕后画面没有变化的采样帧](docs/design/19-CAPTIONS.md#换字后画面是否跟着变化)。审片和程序改稿可分开选模型。指定可改文件和新工程后，`critique --program-model` 选择改稿作者，只有明确加上 `--share-sheet` 才把同一张已核对的选帧图也发给它。生成的长程序按[完整响应](docs/design/32-PROVIDER-USAGE.md)接收。可查看[实际流程、验收依据和限制](docs/design/34-LIVE-AUTHORING.md)。
+
+三维画面可用 [`fitStageCamera`](docs/design/16-VISUAL-TOOLS.md#把三维主体放进指定区域) 把真实网格放入为主体预留的区域。给视频字幕留出下方空间，为横封面和方封面分别选机位、设标题区。相同接口可由作者、内置模型或外部 Agent 使用。
+
+当镜头围绕曲面移动时，可用 [`environmentBands`](docs/design/28-MATERIALS.md#环绕曲面的反射) 控制带状环境反射的位置、色彩和宽度。光带随曲面、粗糙度、拉丝方向与清漆层响应。
 
 使用内置在线模型时，给命令加上 `--usage` 可查看[每次调用的用量和耗时](docs/design/32-PROVIDER-USAGE.md)。比较多个已交付的版本时，可以在本机[建立匿名审片页](docs/design/31-AUTHORING-BENCHMARK.md)。同一题可逐帧切换，分别记录原意、画面、动作和观看意愿。无需上传成片。
 
@@ -53,6 +59,8 @@ pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
 ```
 
 默认 `produce` 只做静态图和视频样张，`--render` 会启动正式视频作业。CLI 加 `--wait` 后依次完成视频，预览页可直接播放已校验的成片。用多次 `--variant ID` 选一部分输出。将参数保存到 JSON，使用 `--data inputs.json` 生成另一版，原件保持不变。输入名、类型和自定义 ID 都从 `check` 返回的工程信息读取。[完整示例和参数](docs/design/14-PROGRAM-AUTHORING.md)
+
+改一张封面后，可用视频作业的 `output.frameSequence.sha256` 比对整段正片的原帧。`longestHolds` 给出同一镜头内连续相同画面的起止帧，让作者[定位停留并复查动作](docs/design/26-REVIEW.md#从整段成片定位停留)。另行核对声音和帧率。
 
 ### 在本机边调参数边看画面
 

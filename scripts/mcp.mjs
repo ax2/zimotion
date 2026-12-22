@@ -74,7 +74,7 @@ const tools = {
   inspect:
     "Locate a frame's shot, visible layers, source frames, active captions, sound cues and audio levels. Defaults to frame 0.",
   quality:
-    "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Use start and end together for all frames in [start,end), at most 48. See sampling.gaps for unseen frames. Use verifySeek for reverse access, motion for consecutive within-shot changes, and audio for continuous PCM peaks, clipping and digital silence. Returns warnings, a local viewer for reviewer notes, an offline preview, and a contact sheet labelled by global frame (inline up to 4 MiB).",
+    "Sample one project for near-black, near-white, solid and repeated frames, plus DOM and Canvas 2D text clipping, sizing and safe area. Use start and end together for all frames in [start,end), at most 48. See sampling.gaps for unseen frames. Use verifySeek for reverse access, verifyCaptions to detect scene caption changes that leave pixels unchanged, motion for consecutive within-shot changes, and audio for continuous PCM peaks, clipping and digital silence. Returns warnings, a local viewer for reviewer notes, an offline preview, and a contact sheet labelled by global frame (inline up to 4 MiB).",
   review:
     "Compare pixels before and after a shot edit. Choose timeline samples or all frames in [start,end), up to 48. Check sampling, changes and unexpectedFrames. The sheet shows A, B and highlighted differences, with unexpected changes labelled in orange. Open viewer for an offline slider and annotations. Pin both source hashes for a reviewed edit. Request audio for an independent PCM comparison and inspect audio.verdict and audio.trackChange.",
   preview:
@@ -85,7 +85,7 @@ const tools = {
     "Export editable sources and declared assets to a new directory. include paths are project-relative.",
   render:
     "Start a background render. Pass the returned directory to zimotion_jobs. Only succeeded has final output.",
-  jobs: "Query status, cancel or resume a local render or batch using its returned directory.",
+  jobs: "Query status, cancel or resume a local render or batch using its returned directory. For a completed render, compare output.frameSequence.sha256 across edits to verify identical PNGs. Inspect longestHolds before deciding whether a pause is intentional. Compare sound and timing separately.",
 };
 
 function inputSchema(operation) {

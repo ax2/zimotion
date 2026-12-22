@@ -102,6 +102,7 @@ test(
     const result = await terminal(client, directory);
     assert.equal(result.phase, "succeeded", result.diagnostic);
     assert.equal(result.output.stream.nb_read_frames, 48);
+    assert.match(result.output.frameSequence.sha256, /^[0-9a-f]{64}$/u);
     assert.ok((await stat(result.output.video)).size > 0);
     assert.deepEqual(
       await readFile(join(result.output.frames, "000024.png")),

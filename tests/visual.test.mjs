@@ -9,6 +9,8 @@ import {
   srgbToLinear,
   particleField,
   perspectiveCamera,
+  fitStageCamera,
+  cameraBasis,
   randomChannel,
   spring,
   springTrack,
@@ -27,6 +29,150 @@ const near = (actual, expected, error = 1e-9) =>
     Math.abs(actual - expected) < error,
     actual + " is not within " + error + " of " + expected,
   );
+test("stage framing fits the projected mesh exactly into an off-centre box and respects the depth interval", () => {
+  const geometry = surface({
+    uSegments: 1,
+    vSegments: 1,
+    point: (u, v) => [u * 4 - 2, v * 2 - 1, 0],
+  });
+  const settings = {
+    width: 900,
+    height: 600,
+    eye: [0, 0, 9],
+    fov: 90,
+    box: { x: 450, y: 60, width: 360, height: 270 },
+  };
+  const framed = fitStageCamera([{ geometry }], settings);
+  const project = perspectiveCamera(framed);
+  near(project([-2, 0, 0]).x, 450);
+  near(project([2, 0, 0]).x, 810);
+  near(project([0, 0, 0]).y, 195);
+  near(project([0, 0, 0]).depth, 10 / 3);
+  const wide = fitStageCamera([{ geometry }], {
+    ...settings,
+    box: undefined,
+    near: 10,
+    far: 12,
+  });
+  near(perspectiveCamera(wide)([0, 0, 0]).depth, 10);
+  assert.throws(
+    () => fitStageCamera([{ geometry }], { ...settings, far: 3 }),
+    /depth range/,
+  );
+  assert.throws(() => fitStageCamera([], settings), /one stage object/);
+  assert.throws(
+    () => fitStageCamera([{ geometry, scale: -1 }], settings),
+    /scales/,
+  );
+  assert.throws(
+    () =>
+      fitStageCamera(
+        [{ geometry: { ...geometry, indices: Uint32Array.of(0, 1, 99) } }],
+        settings,
+      ),
+    /index/,
+  );
+  for (const box of [
+    { x: -1 },
+    { height: 541 },
+    { width: 451 },
+    { x: NaN },
+    { width: 0 },
+  ])
+    assert.throws(
+      () =>
+        fitStageCamera([{ geometry }], {
+          ...settings,
+          box: { ...settings.box, ...box },
+        }),
+      /box|rectangle/,
+    );
+  for (const patch of [
+    { fov: 180 },
+    { far: 0.001 },
+    { eye: [0, 0, 0] },
+    { up: [0, 0, 1] },
+  ])
+    assert.throws(
+      () => fitStageCamera([{ geometry }], { ...settings, ...patch }),
+      RangeError,
+    );
+});
+
+test("stage framing includes depth, transformed poses, shared geometry and film or poster reserves without prior frames", () => {
+  const geometry = surface({
+    uSegments: 6,
+    vSegments: 5,
+    point: (u, v) => [2 * u - 1, 2 * v - 1, u * v + 0.3 * Math.sin(4 * u)],
+  });
+  const poses = [
+    {
+      geometry,
+      position: [1, 2, -2],
+      rotation: [Math.PI / 2, 0, 0],
+      scale: [1.3, 0.8, 2.5],
+    },
+    {
+      geometry,
+      position: [0.6, 0.4, 1.2],
+      rotation: [0, 0, Math.PI / 2],
+      scale: 1.4,
+    },
+  ];
+  const expected = [];
+  const { vertices } = geometry;
+  for (let i = 0; i < vertices.length; i += 8) {
+    const [x, y, z] = vertices.subarray(i, i + 3);
+    expected.push(
+      [1 + 1.3 * x, 2 - 2.5 * z, -2 + 0.8 * y],
+      [0.6 - 1.4 * y, 0.4 + 1.4 * x, 1.2 + 1.4 * z],
+    );
+  }
+  const byFrame = new Map();
+  for (const frame of [12, 0, 4, 8, 12, 4, 0]) {
+    const width = frame % 8 === 0 ? 900 : 450,
+      height = 600;
+    const box = {
+      x: 0.06 * width,
+      y: 0.22 * height,
+      width: 0.62 * width,
+      height: 0.67 * height,
+    };
+    const options = {
+      width,
+      height,
+      eye: [frame - 7, 3, 5],
+      target: [0, 1, 2],
+      up: [0.1, 1, 0.4],
+      fov: 37,
+      box,
+    };
+    const camera = fitStageCamera(poses, options);
+    if (byFrame.has(frame)) assert.deepEqual(camera, byFrame.get(frame));
+    byFrame.set(frame, camera);
+    const view = cameraBasis(camera),
+      prior = cameraBasis(options);
+    for (const axis of ["right", "vertical", "forward"])
+      view[axis].forEach((v, i) => near(v, prior[axis][i]));
+    const samples = expected.map(perspectiveCamera(camera));
+    const xs = samples.map((p) => p.x),
+      ys = samples.map((p) => p.y);
+    const gaps = [
+      Math.min(...xs) - box.x,
+      box.x + box.width - Math.max(...xs),
+      Math.min(...ys) - box.y,
+      box.y + box.height - Math.max(...ys),
+    ];
+    assert.ok(
+      gaps.every((g) => g >= -1e-7),
+      JSON.stringify(gaps),
+    );
+    assert.ok(
+      Math.min(Math.abs(gaps[0] + gaps[1]), Math.abs(gaps[2] + gaps[3])) < 1e-6,
+    );
+    assert.deepEqual(fitStageCamera([...poses].reverse(), options), camera);
+  }
+});
 test("color ramps preserve endpoints and gray, handle hue wraps and avoid fringes with transparent stops", () => {
   for (let i = 0; i < 256; i++)
     near(linearToSrgb(srgbToLinear(i / 255)), i / 255);

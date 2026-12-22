@@ -2,8 +2,9 @@ import { assertFrameCount } from "./clock.js";
 import { linearRgb } from "./color.js";
 import { cameraBasis, type CameraOptions } from "./dynamics.js";
 import type { Geometry } from "./geometry.js";
+import { validateRect, type Rect } from "./layout.js";
 import { cross, finite3, unit, type Vector3 } from "./math3.js";
-import { meshBounds, sceneDepth } from "./stage-depth.js";
+import { fitVertices, meshBounds, sceneDepth } from "./stage-depth.js";
 import { onDispose } from "./scene.js";
 import {
   surfaceVertex,
@@ -44,8 +45,10 @@ export interface SurfaceObject {
 export interface DirectionalLight {
   /** Unit direction from the surface toward the emitter. */
   readonly direction: Vector3;
+  /** 0–1024. Use hexadecimal sRGB for every stage color. */
   readonly intensity?: number;
   readonly color?: string;
+  /** 0–1. */
   readonly spread?: number;
 }
 export interface ReflectionCard {
@@ -58,11 +61,32 @@ export interface ReflectionCard {
   readonly color?: string;
   readonly intensity?: number;
 }
+/** A continuous studio strip around the reflection sphere. The highlight
+ * follows the surface, unlike a stripe drawn in screen coordinates. */
+export interface EnvironmentBand {
+  /** Nonzero world axis. [0,1,0] makes a horizontal band in the environment. */
+  readonly axis: Vector3;
+  /** Signed height on the unit sphere, -1 to 1. Default 0. */
+  readonly offset?: number;
+  /** Half width at half power in sphere heights, 0.001 to 2. Try 0.05 for
+   * a narrow highlight or 0.28 for a soft colored reflection. */
+  readonly width: number;
+  /** Opaque sRGB hex. Defaults to white. */
+  readonly color?: string;
+  /** Peak linear radiance, 0–1024. Default 1. */
+  readonly intensity?: number;
+}
+
 export interface WorldFrame {
   readonly camera: Omit<CameraOptions, "width" | "height">;
   readonly objects: readonly SurfaceObject[];
+  /** At most four. The first light casts shadows when shadow is enabled. */
   readonly lights?: readonly DirectionalLight[];
+  /** At most four. Narrow cards can separate curved metal from its background. */
   readonly reflectors?: readonly ReflectionCard[];
+  /** Up to eight broad or fine continuous reflections. Useful with curved
+   * metal and clearcoat. They do not cast shadows. */
+  readonly environmentBands?: readonly EnvironmentBand[];
   readonly sky?: string;
   readonly ground?: string;
   /** Exposure in stops. */
@@ -308,6 +332,53 @@ function validate(geometry: Geometry) {
   }
 }
 
+export interface StageFraming extends CameraOptions {
+  /** Pixel rectangle within width × height. Defaults to the whole canvas. */
+  readonly box?: Rect;
+}
+
+/** Fit selected transformed mesh vertices into a pixel box by translating
+ * the camera. eye and target set the direction, not the distance. Use the
+ * output dimensions before supersampling. Omit large backdrops and allow
+ * room for glow and shadows. Fit several poses together for a locked shot.
+ * Pass the result to stage.render({camera, objects}) or perspectiveCamera. */
+export function fitStageCamera(
+  objects: readonly SurfaceObject[],
+  options: StageFraming,
+): CameraOptions {
+  if (!objects.length)
+    throw new RangeError("Select at least one stage object to frame");
+  const { width, height, box = { x: 0, y: 0, width, height } } = options;
+  const view = cameraBasis(options);
+  validateRect(box);
+  if (
+    box.x < 0 ||
+    box.y < 0 ||
+    box.x + box.width > width ||
+    box.y + box.height > height
+  )
+    throw new RangeError("Keep the framing box inside the camera viewport");
+  const seen = new Set<Geometry>();
+  const draws = objects.map((item) => {
+    if (!seen.has(item.geometry)) {
+      validate(item.geometry);
+      seen.add(item.geometry);
+    }
+    return { ...prepare(item), vertices: item.geometry.vertices };
+  });
+  const camera = {
+    width,
+    height,
+    ...fitVertices(view, box, draws),
+    up: view.vertical,
+    fov: options.fov ?? 45,
+    near: view.near,
+    far: view.far,
+  };
+  cameraBasis(camera);
+  return camera;
+}
+
 interface Upload {
   bounds?: ReturnType<typeof meshBounds>;
   tangentOffset?: number;
@@ -517,6 +588,7 @@ function initialize(
       objects,
       lights = standardLights,
       reflectors = [],
+      environmentBands = [],
       shadow = false,
       sky = "#727e92",
       ground = "#23202c",
@@ -529,6 +601,25 @@ function initialize(
       throw new RangeError("Use at most four directional lights");
     if (reflectors.length > 4)
       throw new RangeError("Use at most four reflection cards");
+    if (!Array.isArray(environmentBands) || environmentBands.length > 8)
+      throw new RangeError("Use at most eight environment bands");
+    const bands = environmentBands.map(
+      ({
+        axis,
+        offset = 0,
+        width,
+        color = "#ffffff",
+        intensity = 1,
+      }: EnvironmentBand) => {
+        const strength = range(intensity, 0, 1024, "band intensity");
+        return {
+          axis: unit(finite3(axis), "Expected a nonzero environment band axis"),
+          offset: range(offset, -1, 1, "band offset"),
+          width: range(width, 0.001, 2, "band width"),
+          power: linearRgb(color).map((v) => v * strength),
+        };
+      },
+    );
     const cards = reflectors.map(reflector);
     const view = cameraBasis({ ...camera, width, height });
     const draws = upload(objects);
@@ -648,6 +739,11 @@ function initialize(
     const u = lit.uniform;
     gl.uniform1i(u("depthMap"), 0);
     gl.uniform1f(u("spacing"), spacing);
+    gl.uniform1i(u("bandCount"), bands.length);
+    for (const [i, band] of bands.entries()) {
+      gl.uniform4f(u("bandAxis[" + i + "]"), ...band.axis, band.offset);
+      gl.uniform4fv(u("bandLight[" + i + "]"), [...band.power, band.width]);
+    }
     gl.uniform1i(u("cardCount"), cards.length);
     for (const [i, card] of cards.entries()) {
       gl.uniform3f(u("cardDirection[" + i + "]"), ...card.toward);

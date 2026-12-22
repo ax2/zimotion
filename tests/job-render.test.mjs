@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import {
   cp,
@@ -132,13 +133,24 @@ test(
     assert.equal(recovered.output.video, undefined);
     const names = await readdir(reference.output.frames);
     assert.equal(names.length, 72);
-    for (const name of names) {
+    const digests = [];
+    for (const name of names.sort()) {
+      const original = await readFile(join(reference.output.frames, name));
+      digests.push(createHash("sha256").update(original).digest("hex"));
       assert.deepEqual(
         await readFile(join(recovered.output.frames, name)),
-        await readFile(join(reference.output.frames, name)),
+        original,
         name,
       );
     }
+    assert.equal(
+      reference.output.frameSequence.sha256,
+      createHash("sha256").update(digests.join("\n")).digest("hex"),
+    );
+    assert.deepEqual(
+      reference.output.frameSequence,
+      recovered.output.frameSequence,
+    );
     assert.deepEqual(await run(["status", one.directory]), recovered);
   },
 );
@@ -173,6 +185,7 @@ test(
       (s) => s.phase === "succeeded",
     );
     assert.equal(success.restored, 24);
+    assert.match(success.output.frameSequence.sha256, /^[0-9a-f]{64}$/u);
     assert.equal(success.output.stream.nb_read_frames, 24);
     assert.equal(success.output.stream.codec_name, "h264");
     assert.ok((await readFile(success.output.video)).length > 0);
