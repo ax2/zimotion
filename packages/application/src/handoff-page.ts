@@ -2,9 +2,10 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { ProjectOutput } from "../../core/src/clock.js";
 import type { Project } from "../../core/src/project.js";
+import type { VideoEncoding } from "../../browser/src/video-encoding.js";
 import type { Story } from "./story.js";
 
-type Media = ProjectOutput & { image: string; movie?: string };
+type Media = ProjectOutput & VideoEncoding & { image: string; movie?: string };
 type Program = Extract<Project, { schemaVersion: 2 }>;
 
 const text = (value: string) =>
@@ -42,7 +43,8 @@ function cueList(story: Story, project: Program, period: number) {
 }
 
 function mediaInfo(item: Media) {
-  return `<figcaption><span>${item.id}</span><span class="mono">${item.width} × ${item.height}</span><a download href="${item.image}">${item.movie ? "样帧" : "原图"} PNG</a>${item.movie ? `<a download href="${item.movie}">成片 MP4</a>` : ""}</figcaption>`;
+  const quality = item.crf === undefined ? "" : " · CRF " + item.crf;
+  return `<figcaption><span>${item.id}</span><span class="mono">${item.width} × ${item.height}${quality}</span><a download href="${item.image}">${item.movie ? "样帧" : "原图"} PNG</a>${item.movie ? `<a download href="${item.movie}">成片 MP4</a>` : ""}</figcaption>`;
 }
 
 // File names and IDs in attributes come from the portable output and track

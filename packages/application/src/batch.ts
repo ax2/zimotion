@@ -33,12 +33,16 @@ import { assertOutputOutsideProject } from "./files.js";
 import { launchWorker } from "./job-client.js";
 import { productionSpecs } from "./production.js";
 import { checkWorkers } from "./render.js";
+import {
+  videoEncoding,
+  type VideoEncoding,
+} from "../../browser/src/video-encoding.js";
 import { prepareResources, restoreResources } from "./snapshot-resources.js";
 
 export interface BatchOptions extends BatchCheckOptions {
   readonly workers?: number;
 }
-interface BatchDefinition {
+interface BatchDefinition extends VideoEncoding {
   schemaVersion: 1;
   kind: "batch";
   id: string;
@@ -110,6 +114,7 @@ export async function createBatch(
     );
   }
   const { baseSha256, recordsSha256, render, total } = report;
+  const encoding = videoEncoding(report.crf, render);
   const id = randomUUID();
   const store = prepareResources(snapshot.resources);
   const contents = JSON.stringify({
@@ -119,6 +124,7 @@ export async function createBatch(
     recordsSha256,
     workers,
     render,
+    ...encoding,
     variants: report.outputs.map((s) => s.id),
     rows,
     project: snapshot.project,
@@ -135,6 +141,7 @@ export async function createBatch(
     rows: rows.length,
     total,
     render,
+    ...encoding,
   };
   const root = resolve(output),
     name = "batch-" + id;
@@ -152,18 +159,23 @@ export async function createBatch(
 function readDefinition(directory: string) {
   const file = join(directory, definitionPath);
   if (!lstatSync(file).isFile()) throw new Error("Invalid batch definition");
-  const d = objectWithKeys(read(file), "batch", [
-    "schemaVersion",
-    "kind",
-    "id",
-    "snapshotSha256",
-    "baseSha256",
-    "recordsSha256",
-    "workers",
-    "rows",
-    "total",
-    "render",
-  ]);
+  const d = objectWithKeys(
+    read(file),
+    "batch",
+    [
+      "schemaVersion",
+      "kind",
+      "id",
+      "snapshotSha256",
+      "baseSha256",
+      "recordsSha256",
+      "workers",
+      "rows",
+      "total",
+      "render",
+    ],
+    ["crf"],
+  );
   const rows = integer(d.rows, "rows"),
     total = integer(d.total, "total");
   if (
@@ -184,6 +196,7 @@ function readDefinition(directory: string) {
   )
     throw new Error("Invalid v1 batch definition");
   checkWorkers(integer(d.workers, "workers"));
+  videoEncoding(d.crf, d.render);
   return d as unknown as BatchDefinition;
 }
 
@@ -246,7 +259,7 @@ function load(status: BatchStatus) {
       "project",
       "resources",
     ],
-    ["storage"],
+    ["storage", "crf"],
   );
   for (const key of [
     "schemaVersion",
@@ -255,6 +268,7 @@ function load(status: BatchStatus) {
     "recordsSha256",
     "workers",
     "render",
+    "crf",
   ] as const) {
     if (data[key] !== status[key])
       throw new Error("Batch definition mismatch: " + key);
@@ -269,6 +283,10 @@ function load(status: BatchStatus) {
     );
   const snapshot = { project, resources };
   const specs = productionSpecs(snapshot, { variants: data.variants });
+  videoEncoding(
+    status.crf,
+    status.render && specs.some((spec) => spec.kind === "video"),
+  );
   const { rows, issueCount } = batchRows(snapshot, {
     schemaVersion: 1,
     rows: data.rows,

@@ -10,6 +10,7 @@
 
 | 次序与状态 | 范围和依赖 | 退出证据 |
 |---|---|---|
+| P1 · 交付时选择 MP4 画质，本机已验证 | ZM-355。单片、生产、批量与交接保留[指定的画质选择](adr/085-video-quality.md)。 | 两份可编辑工程共 581 张原帧、五张静图与配音保持一致。全片解码[核对细节与体积](design/34-LIVE-AUTHORING.md#比较成片和原图的差异)。[失败恢复](../tests/job-render.test.mjs) · [批量核验](../tests/batch-render.test.mjs) · [交接复核](../tests/program-render.test.mjs) |
 | P0 · 从实图建议复看位置，本机回放 | ZM-255。基于检测结果与画面分区的变化，在实测样帧中[建议最多六帧](design/26-REVIEW.md#从样帧里挑一组复看)，由作者换选。 | [回放七版报告](design/34-LIVE-AUTHORING.md#回放已有报告检验选帧)，覆盖已知片尾问题与局部光线变化。选帧不改变分享授权。[规则测试](../tests/review.test.mjs) · [审片页](../tests/review-desk-render.test.mjs) |
 | P0 · 曲面细节与连续纹理，本机已验证 | ZM-353、354。用[覆盖率蒙版](adr/082-surface-inlay.md)混合两种材质并控制浅浮雕，用[连续噪声](adr/083-noise-field.md)衔接空间与时间。 | 在模型原工程的副本上改材质、灯光和后期。485 帧重制，录音、字幕和时间线不变。独立工程测试 3 种静态画幅和 96 帧动画。见[验收范围](design/34-LIVE-AUTHORING.md#材质和纹理复测)与[渲染测试](../tests/material-render.test.mjs)。 |
 | P0 · 逐句适配画面，本机已验证 | ZM-254。[把当前字幕映回离散设计帧](adr/081-cue-map.md)。保留实际配音和字幕，封面布局与代表帧分离。 | 24 fps 原片、30 fps 同稿及六句分别变速的 504、630、478 帧逐帧符合预期。三个工程共用同一份适配后的源码。[实测范围和局限](design/34-LIVE-AUTHORING.md#换时间线复测) · [TS 与 HTML 实图](../tests/story-render.test.mjs) |

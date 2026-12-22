@@ -50,6 +50,8 @@ $plan | Select-Object rows,total,images,videos,frames,outputs
 
 预检不启动场景，三条记录、两个图片规格共六张 PNG、六帧。省略 `--variant` 使用全部命名输出。视频默认只生成选定帧 PNG。需要 MP4 时把 `--render` 加入 `$selection`，重新预检。若改选横图与 180 帧竖片，三条数据合计六张 PNG、三部 MP4、543 帧。每部片的 PNG 直接取编码前的那一帧。以上计数不含重试。预留输出、临时帧、工程快照和重试所需磁盘空间。
 
+如果选中了视频，且本次要输出 MP4，可在预检和提交的参数中同时加入 `--render --crf 18`。检查 `crf`、`videos`、`frames` 和输出规格。未指定画质时保留原有编码默认值。带参数的批次将它写进快照，恢复时自动核对。原工程与数据表的摘要仍只对应各自的内容。见[选择成片画质](14-PROGRAM-AUTHORING.md#选择成片画质)。
+
 ## 锁定审阅版本并启动
 
 ```powershell

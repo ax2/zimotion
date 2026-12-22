@@ -21,8 +21,12 @@ import { openReviewedProgram } from "./revision.js";
 import { startSnapshotJob, waitForJob } from "./job-client.js";
 import type { JobStatus } from "./jobs.js";
 import { checkWorkers } from "./render.js";
+import {
+  videoEncoding,
+  type VideoEncoding,
+} from "../../browser/src/video-encoding.js";
 
-export type ProductionOptions = {
+export type ProductionOptions = VideoEncoding & {
   readonly variants?: readonly string[];
   readonly baseSha256?: string;
   readonly inputs?: ProgramInputs;
@@ -80,6 +84,7 @@ export function productionSpecs(
     throw new RangeError("wait and workers require render");
   checkWorkers(options.workers ?? 1);
   const videos = selected.filter((o) => o.kind === "video").length;
+  videoEncoding(options.crf, options.render === true && videos > 0);
   if (options.render && !options.wait && videos * (options.workers ?? 1) > 2)
     throw new RangeError(
       "Use --wait for a sequential batch, or select video outputs using at most two background workers per request",
@@ -185,6 +190,7 @@ function gallery(directory: string, items: Proof[], fps: Fps) {
         label +
         "　#" +
         frame +
+        (job?.crf === undefined ? "" : "　CRF " + job.crf) +
         proofLink(directory, quality) +
         "</figcaption>" +
         (video && job ? holdLinks(directory, video, job, fps) : "") +
@@ -265,6 +271,7 @@ export async function produceProject(
         snapshots[i]!,
         join(run, proof.id),
         options.workers ?? 1,
+        options.crf,
       );
       await publishFile(
         join(run, proof.id, "job-directory.json"),

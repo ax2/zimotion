@@ -90,6 +90,21 @@ pnpm zimotion produce idea.zim output/final --data inputs.json --render --worker
 
 `--wait` 在当前 CLI 依次等待每条视频并把通过校验的 MP4 放入预览页。后台批量请求同时最多占用两个 Worker，超出时拆分命名输出或由 CLI 依次执行。每个后台作业有独立快照、检查点和恢复目录。如需继续修改，回到母工程。不要编辑后台渲染快照。
 
+## 选择成片画质
+
+先用默认设置出一版，查看微小字形、暗部颗粒、光晕渐变和运动中的细线。如果压缩后细节变软，可以在每次导出时单独试用 `--crf 18`。对照时保持工程、输入与机器环境一致。
+
+```sh
+pnpm zimotion produce idea.zim output/detail --check-proofs --render --crf 18 --wait
+pnpm zimotion render idea.zim output/one --variant landscape --crf 18 --wait
+```
+
+可选范围是 0 到 51 的整数。数值越低通常保留越多细节，体积也会增加。省略时沿用编码器默认值。即使选择 0，视频仍经过颜色转换和 4:2:0 色度采样，有些播放器也可能无法播放。需要精确保留 RGB 时请取 `job.output.frames` 目录中的 PNG。只输出原帧的 `--frames-only` 与 `--crf` 互斥。
+
+该选择只影响视频编码。一次生产里的各条 MP4 共用同一值，封面与视频样帧仍由原程序生成。只有图片或样帧的请求不接受该选项。Application v1 的 `startRenderJob` 末项参数、`produceProject`、`checkBatch` 和 `startBatch` 的选项都可传 `crf`，MCP 工具也使用同名整数。作业状态在显式指定时返回 `crf`。恢复作业时沿用原值。换画质需要重新提交，批次应重新预检。
+
+核对两次渲染时，先看 `job.output.frameSequence.sha256` 是否相同，再以实际播放、细节和文件大小选择交付版本。整片原帧对得上时，不同压缩设置仍可产生不同的 MP4。详见[编码和恢复约定](../adr/085-video-quality.md)。
+
 ## 核对每种尺寸的图片
 
 在 `produce` 中加 `--check-proofs`。SDK 的 `produceProject` 和 MCP 的 `zimotion_produce` 对应 `checkProofs: true`。适用于任意输出 ID。默认行为和回执保持不变。一次选定多种画幅时，各尺寸读取同一份程序快照和输入，用各自的实际宽高和指定帧作图。检查与交付共用一次捕获。

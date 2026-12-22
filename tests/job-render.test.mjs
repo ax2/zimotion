@@ -16,6 +16,8 @@ import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { cancelJob, jobStatus } from "../dist/packages/application/src/jobs.js";
+import { encodeMp4 } from "../dist/packages/browser/src/encoder.js";
+import { openProject } from "../dist/packages/application/src/project.js";
 
 const exec = promisify(execFile);
 const cli = fileURLToPath(new URL("../scripts/job.mjs", import.meta.url));
@@ -160,7 +162,7 @@ test(
   { timeout: 90000 },
   async (t) => {
     const temp = await mkdtemp(join(tmpdir(), "zimotion-job-encode-"));
-    const job = await run(["start", fixture, temp], {
+    const job = await run(["start", fixture, temp, "--crf", "0"], {
       env: { ...process.env, ZIMOTION_FFMPEG: join(temp, "missing-ffmpeg") },
     });
     t.after(async () => {
@@ -172,6 +174,7 @@ test(
       await rm(temp, { recursive: true, force: true });
     });
     const failure = await waitFor(job.directory, (s) => s.phase === "failed");
+    assert.equal(failure.crf, 0);
     assert.equal(failure.completed, 24);
     assert.match(failure.diagnostic, /missing-ffmpeg/);
     assert.equal(failure.output, undefined);
@@ -185,10 +188,28 @@ test(
       (s) => s.phase === "succeeded",
     );
     assert.equal(success.restored, 24);
+    assert.equal(success.crf, 0);
     assert.match(success.output.frameSequence.sha256, /^[0-9a-f]{64}$/u);
     assert.equal(success.output.stream.nb_read_frames, 24);
     assert.equal(success.output.stream.codec_name, "h264");
-    assert.ok((await readFile(success.output.video)).length > 0);
+    const { project, resources } = openProject(fixture);
+    const encode = async (crf) => {
+      const path = join(temp, "test-" + crf + ".mp4");
+      await encodeMp4(
+        project,
+        success.output.frames,
+        path,
+        process.env.ZIMOTION_FFMPEG,
+        undefined,
+        resources,
+        crf,
+      );
+      return readFile(path);
+    };
+    const actual = await readFile(success.output.video);
+    assert.deepEqual(await encode(0), actual);
+    assert.notDeepEqual(await encode(51), actual);
+    await assert.rejects(encode(53), /crf/);
     await assert.rejects(() => run(["resume", job.directory]), /succeeded/);
   },
 );

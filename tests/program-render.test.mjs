@@ -126,6 +126,7 @@ test(
         data,
         checkProofs: template === "program",
         render: true,
+        ...(template === "program" && { crf: 18 }),
         workers: 2,
       });
       assert.ok(!response.isError, response.content[0].text);
@@ -154,6 +155,8 @@ test(
       assert.ok(reel.job.directory);
       const job = await waitForJob(reel.job.directory);
       assert.equal(job.phase, "succeeded", job.diagnostic);
+      assert.equal(job.crf, template === "program" ? 18 : undefined);
+      assert.equal(reel.job.crf, job.crf);
       assert.equal(job.output.stream.nb_read_frames, 8);
       assert.equal(job.output.stream.avg_frame_rate, "24000/1001");
       assert.equal(job.output.frameSequence.holdThresholdFrames, 5);
@@ -189,9 +192,12 @@ test(
           "reel.png",
         ]);
         assert.equal(await sha(delivered.report), delivered.reportSha256);
-        const files = JSON.parse(
-          await readFile(delivered.report, "utf8"),
-        ).files;
+        const originalReceipt = await readFile(delivered.report, "utf8");
+        const receipt = JSON.parse(originalReceipt);
+        const { files } = receipt;
+        assert.equal(receipt.outputs[0].crf, undefined);
+        assert.equal(receipt.outputs[1].crf, 18);
+        assert.match(await readFile(delivered.page, "utf8"), /CRF 18/);
         const checked = await client.run("verify_handoff", {
           directory: delivered.directory,
           reportSha256: delivered.reportSha256,
@@ -216,6 +222,30 @@ test(
             !text.includes("production-"),
         );
         assert.ok(text.includes('src="reel.mp4"'));
+        for (const [index, crf] of [
+          [0, 18],
+          [1, 52],
+          [1, "18"],
+        ]) {
+          const invalid = structuredClone(receipt);
+          invalid.outputs[index].crf = crf;
+          await writeFile(delivered.report, JSON.stringify(invalid));
+          const bad = await client.call("verify_handoff", {
+            directory: delivered.directory,
+          });
+          assert.equal(bad.structuredContent.code, "HANDOFF_INTEGRITY");
+        }
+        await writeFile(delivered.report, originalReceipt);
+        const receiptBytes = await readFile(report, "utf8");
+        const wrong = JSON.parse(receiptBytes);
+        wrong.outputs[1].job.crf = 17;
+        await writeFile(report, JSON.stringify(wrong));
+        const inconsistent = await client.call("handoff", {
+          ...pack,
+          destination: "wrong-crf",
+        });
+        assert.equal(inconsistent.structuredContent.code, "HANDOFF_INVALID");
+        await writeFile(report, receiptBytes);
         const damaged = await readFile(job.output.video);
         damaged[damaged.length - 1] ^= 1;
         await writeFile(job.output.video, damaged);

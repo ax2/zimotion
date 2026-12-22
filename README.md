@@ -60,6 +60,8 @@ pnpm zimotion quality idea.zim output/check --variant portrait --frame 132 --ver
 pnpm zimotion produce idea.zim output/final --render --workers 2 --wait
 ```
 
+想在 MP4 中保留更多金属刻线、暗部颗粒或微小字形，可以在上面的命令里加 `--crf 18`，并和默认版对照播放。文件通常更大。原始 PNG、封面和配音沿用相同设置。[选择成片画质](docs/design/14-PROGRAM-AUTHORING.md#选择成片画质)
+
 默认 `produce` 只做静态图和视频样张，`--render` 会启动正式视频作业。CLI 加 `--wait` 后依次完成视频，预览页可直接播放已校验的成片。用多次 `--variant ID` 选一部分输出。将参数保存到 JSON，使用 `--data inputs.json` 生成另一版，原件保持不变。输入名、类型和自定义 ID 都从 `check` 返回的工程信息读取。[完整示例和参数](docs/design/14-PROGRAM-AUTHORING.md)
 
 改一张封面后，可用视频作业的 `output.frameSequence.sha256` 比对整段正片的原帧。`longestHolds` 给出同一镜头内连续相同画面的起止帧，让作者[定位停留并复查动作](docs/design/26-REVIEW.md#从整段成片定位停留)。另行核对声音和帧率。

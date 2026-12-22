@@ -7,6 +7,7 @@ import type { Project } from "../../core/src/project.js";
 
 import { mixerFor, writeWave } from "./audio.js";
 import { validateAudioReports } from "./audio-report.js";
+import { videoEncoding } from "./video-encoding.js";
 import type { Resources } from "./renderer.js";
 
 const run = promisify(execFile);
@@ -96,8 +97,10 @@ export async function encodeMp4(
   ffmpeg = "ffmpeg",
   signal?: AbortSignal,
   resources: Resources = new Map(),
+  crf?: number,
 ) {
   signal?.throwIfAborted();
+  videoEncoding(crf, true);
   const project = parseProject(input);
   assertVideoSize(project);
   const mixer = mixerFor(project, resources);
@@ -126,6 +129,7 @@ export async function encodeMp4(
         "-an",
         "-c:v",
         "libx264",
+        ...(crf === undefined ? [] : ["-crf", String(crf)]),
         "-pix_fmt",
         "yuv420p",
         ...(!mixer ? ["-movflags", "+faststart"] : []),

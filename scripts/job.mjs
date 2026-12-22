@@ -14,18 +14,24 @@ try {
       allowPositionals: true,
       options: {
         workers: { type: "string", default: "1" },
+        crf: { type: "string" },
         "frames-only": { type: "boolean", default: false },
       },
     });
-    if (positionals.length !== 2 || !["1", "2"].includes(values.workers))
+    if (
+      positionals.length !== 2 ||
+      !["1", "2"].includes(values.workers) ||
+      (values.crf !== undefined && !/^\d+$/u.test(values.crf))
+    )
       throw new Error(
-        "Usage: pnpm job start <project> <output> [--workers 1|2] [--frames-only]",
+        "Usage: pnpm job start <project> <output> [--workers 1|2] [--frames-only | --crf 0..51]",
       );
     status = await startRenderJob(
       positionals[0],
       positionals[1],
       Number(values.workers),
       values["frames-only"],
+      values.crf === undefined ? {} : { crf: Number(values.crf) },
     );
   } else {
     if (args.length !== 1 || !["status", "cancel", "resume"].includes(command))

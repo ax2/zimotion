@@ -87,8 +87,10 @@ test(
       project,
       output: "jobs",
       workers: 2,
+      crf: 18,
     });
     directory = job.directory;
+    assert.equal(job.crf, 18);
     assert.equal(job.phase, "rendering");
     assert.equal(job.output, undefined);
     await client.run("jobs", { action: "cancel", directory });
@@ -102,6 +104,7 @@ test(
     const result = await terminal(client, directory);
     assert.equal(result.phase, "succeeded", result.diagnostic);
     assert.equal(result.output.stream.nb_read_frames, 48);
+    assert.equal(result.crf, 18);
     assert.match(result.output.frameSequence.sha256, /^[0-9a-f]{64}$/u);
     assert.ok((await stat(result.output.video)).size > 0);
     assert.deepEqual(

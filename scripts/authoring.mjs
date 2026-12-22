@@ -351,6 +351,7 @@ export async function executeAuthoring(operation, v, limits = {}) {
         recordsSha256: v.recordsSha256,
         variants: v.variants,
         render: v.render,
+        crf: v.crf,
       });
     case "batch": {
       const ticket = await startBatch(v.project, v.records, v.output, {
@@ -358,6 +359,7 @@ export async function executeAuthoring(operation, v, limits = {}) {
         recordsSha256: v.recordsSha256,
         variants: v.variants,
         render: v.render,
+        crf: v.crf,
         workers: v.workers,
       });
       return v.wait ? completed(ticket.directory) : ticket;
@@ -378,6 +380,7 @@ export async function executeAuthoring(operation, v, limits = {}) {
         variants: v.variants,
         baseSha256: v.baseSha256,
         render: v.render,
+        crf: v.crf,
         wait: v.wait,
         workers: v.workers,
         browser,
@@ -497,7 +500,7 @@ export async function executeAuthoring(operation, v, limits = {}) {
         v.output,
         v.workers,
         v.framesOnly,
-        options,
+        { ...options, crf: v.crf },
       );
       return v.wait ? completed(result.directory) : result;
     }

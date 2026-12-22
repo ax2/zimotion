@@ -96,6 +96,12 @@ test("MCP requires a workspace, restricts paths and exposes only non-blocking v1
   for (const [name, args] of [
     ["init", { directory: "bad", operation: "plan" }],
     ["render", { project: ".", output: "jobs", workers: 3 }],
+    ["render", { project: ".", output: "jobs", crf: 52 }],
+    ["produce", { project: ".", output: "jobs", render: true, crf: 2.5 }],
+    [
+      "batch_check",
+      { project: ".", records: "rows.csv", render: true, crf: -1 },
+    ],
     ["render", { project: ".", output: "jobs", wait: true }],
     ["jobs", { directory: ".", action: "wait" }],
     ["preview", { project: ".", output: "images", all: true }],

@@ -3,6 +3,8 @@
   "title": "ZiMotion local batch job status v1",
   "type": "object",
   "additionalProperties": false,
+  "if": { "required": ["crf"] },
+  "then": { "properties": { "render": { "const": true } } },
   "required": [
     "schemaVersion",
     "id",
@@ -44,6 +46,7 @@
     "workers": {
       "enum": [1, 2]
     },
+    "crf": { "type": "integer", "minimum": 0, "maximum": 51 },
     "phase": {
       "enum": [
         "queued",

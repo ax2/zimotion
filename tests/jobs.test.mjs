@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { appendFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -124,6 +131,56 @@ test("jobs reject nested outputs, invalid worker counts and a changed snapshot",
   assert.equal(result.attempt, 2);
   assert.match(result.diagnostic, /SHA-256/);
   assert.equal(result.output, undefined);
+});
+
+test("MP4 quality is optional, pinned to the job and rejected before launching invalid renders", async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), "zimotion-crf-"));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  for (const crf of [null, "18", true, -1, 18.25, 52, Infinity, NaN])
+    assert.throws(() => createJob(source, temp, 1, false, { crf }), /crf/);
+  assert.throws(() => createJob(source, temp, 1, true, { crf: 0 }), /MP4/);
+  const snap = await loadDemo("html");
+  await assert.rejects(
+    renderSnapshot(
+      snap,
+      { browser: {}, frames: join(temp, "frames"), crf: 18 },
+      assert.fail,
+    ),
+    /MP4/,
+  );
+  assert.deepEqual(await readdir(temp), []);
+  const old = createJob(source, temp);
+  const { snapshotSha256 } = jobStatus(old);
+  assert.ok(!("crf" in jobStatus(old)));
+  assert.ok(
+    !("crf" in JSON.parse(await readFile(join(old, "snapshot.json"), "utf8"))),
+  );
+  assert.equal(
+    jobStatus(createJob(source, temp, 2, true)).snapshotSha256,
+    snapshotSha256,
+  );
+  for (const crf of [0, 51]) {
+    const dir = createJob(source, temp, 1, false, { crf });
+    const state = jobStatus(dir);
+    assert.equal(state.crf, crf);
+    assert.notEqual(state.snapshotSha256, snapshotSha256);
+    assert.equal(
+      JSON.parse(await readFile(join(dir, "snapshot.json"), "utf8")).crf,
+      crf,
+    );
+    const path = join(dir, "job.json");
+    const def = JSON.parse(await readFile(path, "utf8"));
+    await writeFile(path, JSON.stringify({ ...def, crf: -1 }));
+    assert.throws(() => jobStatus(dir), /crf/);
+    await writeFile(path, JSON.stringify({ ...def, crf: 17 }));
+    const result = await executeJob(dir, {
+      browser: {},
+      checkpoints: assert.fail,
+    });
+    assert.equal(result.phase, "failed");
+    assert.match(result.diagnostic, /snapshot/);
+    assert.equal(result.completed, 0);
+  }
 });
 
 test("the scheduler replaces a disconnected browser once and closes every worker", async (t) => {

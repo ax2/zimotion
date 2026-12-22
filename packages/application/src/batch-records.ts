@@ -9,6 +9,10 @@ import type { ProjectSnapshot } from "./project.js";
 import { authoredProject } from "./revision.js";
 import { productionSpecs } from "./production.js";
 import { AuthoringError } from "./diagnostics.js";
+import {
+  videoEncoding,
+  type VideoEncoding,
+} from "../../browser/src/video-encoding.js";
 
 export interface BatchRow {
   readonly id?: string;
@@ -18,7 +22,7 @@ export interface BatchRecords {
   readonly schemaVersion: 1;
   readonly rows: readonly BatchRow[];
 }
-export interface BatchCheckOptions {
+export interface BatchCheckOptions extends VideoEncoding {
   readonly baseSha256?: string;
   readonly recordsSha256?: string;
   readonly variants?: readonly string[];
@@ -314,6 +318,10 @@ export async function prepareBatch(
   const specs = productionSpecs(snapshot, {
     ...(options.variants !== undefined && { variants: options.variants }),
   });
+  const encoding = videoEncoding(
+    options.crf,
+    options.render === true && specs.some((spec) => spec.kind === "video"),
+  );
   const { bytes, raw, csv } = await readRecords(records);
   const recordsSha256 = createHash("sha256").update(bytes).digest("hex");
   if (
@@ -344,6 +352,7 @@ export async function prepareBatch(
     rows: rows.length,
     outputs: specs,
     render,
+    ...encoding,
     total,
     images: total,
     videos,

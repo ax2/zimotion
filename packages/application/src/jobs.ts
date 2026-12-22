@@ -20,6 +20,10 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseProject } from "../../core/src/project.js";
+import {
+  videoEncoding,
+  type VideoEncoding,
+} from "../../browser/src/video-encoding.js";
 import { prepareResources, restoreResources } from "./snapshot-resources.js";
 import { assertOutputOutsideProject, fileDigest } from "./files.js";
 import { activeOutput, openProgram } from "./project.js";
@@ -29,7 +33,9 @@ import type { ProjectSnapshot } from "./project.js";
 import { checkWorkers, renderSnapshot } from "./render.js";
 import type { FrameCheckpoints } from "./render.js";
 
-interface Definition {
+export type RenderJobOptions = ProgramOptions & VideoEncoding;
+
+interface Definition extends VideoEncoding {
   schemaVersion: 1;
   id: string;
   snapshotSha256: string;
@@ -64,25 +70,27 @@ export function createJob(
   outputDir: string,
   workers = 1,
   framesOnly = false,
-  options: ProgramOptions = {},
+  { crf, ...options }: RenderJobOptions = {},
 ) {
   checkWorkers(workers);
+  videoEncoding(crf, !framesOnly);
   assertOutputOutsideProject(projectDir, outputDir);
   return createSnapshotJob(
     openProgram(projectDir, options),
     outputDir,
     workers,
     framesOnly,
+    crf,
   );
 }
 
-function encodeSnapshot({ project, resources }: ProjectSnapshot) {
+function encodeSnapshot({ project, resources }: ProjectSnapshot, crf?: number) {
   const store = prepareResources(resources);
-  return { store, snapshot: JSON.stringify({ project, ...store.index }) };
+  return { store, snapshot: JSON.stringify({ project, ...store.index, crf }) };
 }
 
-export function jobSnapshotSha256(source: ProjectSnapshot) {
-  return digest(encodeSnapshot(source).snapshot);
+export function jobSnapshotSha256(source: ProjectSnapshot, crf?: number) {
+  return digest(encodeSnapshot(source, crf).snapshot);
 }
 
 export function createSnapshotJob(
@@ -90,18 +98,21 @@ export function createSnapshotJob(
   outputDir: string,
   workers: number,
   framesOnly = false,
+  crf?: number,
 ) {
   checkWorkers(workers);
+  const encoding = videoEncoding(crf, !framesOnly);
   const { project } = source;
   if (activeOutput(project)?.kind === "image")
     throw new RangeError("Use snapshot or produce for an image output");
-  const { store, snapshot } = encodeSnapshot(source);
+  const { store, snapshot } = encodeSnapshot(source, crf);
   const definition: Definition = {
     schemaVersion: 1,
     id: randomUUID(),
     snapshotSha256: digest(snapshot),
     workers,
     framesOnly,
+    ...encoding,
     totalFrames: project.durationFrames,
   };
   const parent = resolve(outputDir);
@@ -135,6 +146,7 @@ function loadSnapshot(
     throw new Error("Invalid job snapshot");
   const project = parseProject(input.project);
   if (
+    ("crf" in input ? input.crf : undefined) !== definition.crf ||
     project.durationFrames !== definition.totalFrames ||
     !Array.isArray(input.resources)
   )
@@ -180,6 +192,7 @@ export function jobStatus(directory: string): JobStatus {
   )
     throw new Error("Invalid v1 render job");
   checkWorkers(def.workers);
+  videoEncoding(def.crf, !def.framesOnly);
   return { ...def, ...currentAttempt(directory, initial), directory };
 }
 
@@ -225,6 +238,7 @@ export async function executeJob(directory: string, options: ExecutionOptions) {
     const result = await renderSnapshot(snapshot, {
       browser: options.browser,
       workers: status.workers,
+      ...videoEncoding(status.crf, !status.framesOnly),
       frames,
       ...(status.framesOnly ? {} : { video: candidate }),
       ...(options.ffmpeg && { ffmpeg: options.ffmpeg }),

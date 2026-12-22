@@ -81,6 +81,7 @@ async function setup(t, template = "page", duration = 7) {
 }
 async function receipt(status) {
   const report = await json(status.report);
+  assert.equal(report.crf, status.crf);
   const root = dirname(status.report);
   assert.equal(report.items.length, status.total);
   const entries = [];
@@ -125,6 +126,8 @@ test(
         file,
         dest,
         "--render",
+        "--crf",
+        "18",
         "--workers",
         "2",
         "--records-sha256",
@@ -137,6 +140,7 @@ test(
       },
     );
     assert.equal(start.kind, "batch");
+    assert.equal(start.crf, 18);
     assert.equal(start.total, 4);
     const failed = await waitForBatch(start.directory);
     assert.equal(failed.phase, "failed");
@@ -161,6 +165,7 @@ test(
       assert.equal(ready.phase, "succeeded", ready.diagnostic);
       assert.equal(ready.completed, 4);
       assert.equal(ready.restored, 1);
+      assert.equal(ready.crf, 18);
       const good = await receipt(ready);
       assert.equal(good.filter((i) => i.movie).length, 2);
       assert.equal(good[0].restoredFrom, undefined);

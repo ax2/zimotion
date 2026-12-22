@@ -443,6 +443,12 @@
         "render": {
           "type": "boolean"
         },
+        "crf": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 51,
+          "description": "Optional MP4 quality for libx264. Lower values usually keep more detail at a larger size. Try 18. Requires video encoding."
+        },
         "workers": {
           "type": "integer",
           "enum": [1, 2]
@@ -870,6 +876,12 @@
         "framesOnly": {
           "type": "boolean",
           "x-flag": "frames-only"
+        },
+        "crf": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 51,
+          "description": "Optional MP4 quality for libx264. Lower values usually keep more detail at a larger size. Try 18. Requires video encoding."
         },
         "wait": {
           "type": "boolean"
@@ -1977,6 +1989,12 @@
         "render": {
           "type": "boolean"
         },
+        "crf": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 51,
+          "description": "Optional MP4 quality for libx264. Lower values usually keep more detail at a larger size. Try 18. Requires video encoding."
+        },
         "baseSha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$",
@@ -2026,6 +2044,12 @@
         },
         "render": {
           "type": "boolean"
+        },
+        "crf": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 51,
+          "description": "Optional MP4 quality for libx264. Lower values usually keep more detail at a larger size. Try 18. Requires video encoding."
         },
         "workers": {
           "type": "integer",

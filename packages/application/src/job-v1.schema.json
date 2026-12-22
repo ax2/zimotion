@@ -3,6 +3,8 @@
   "title": "ZiMotion local render job status v1",
   "type": "object",
   "additionalProperties": false,
+  "if": { "required": ["crf"] },
+  "then": { "properties": { "framesOnly": { "const": false } } },
   "required": [
     "schemaVersion",
     "id",
@@ -45,6 +47,7 @@
     "framesOnly": {
       "type": "boolean"
     },
+    "crf": { "type": "integer", "minimum": 0, "maximum": 51 },
     "phase": {
       "enum": [
         "queued",

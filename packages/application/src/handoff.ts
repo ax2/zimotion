@@ -25,6 +25,7 @@ import { authoredProject } from "./revision.js";
 import { publishSources } from "./source-export.js";
 import { parseStory, type Story } from "./story.js";
 import { captionText } from "./subtitles.js";
+import { videoEncoding } from "../../browser/src/video-encoding.js";
 
 export interface HandoffOptions {
   readonly inputs?: ProgramInputs;
@@ -79,12 +80,16 @@ async function completedMovie(
     status.id !== job.id ||
     status.phase !== "succeeded" ||
     status.framesOnly ||
+    status.crf !== job.crf ||
     status.cancelRequested ||
     !Number.isSafeInteger(status.attempt) ||
     status.attempt < 1 ||
     status.snapshotSha256 !== job.snapshotSha256 ||
     status.snapshotSha256 !==
-      jobSnapshotSha256(selectSnapshot(source, { variant: spec.id })) ||
+      jobSnapshotSha256(
+        selectSnapshot(source, { variant: spec.id }),
+        status.crf,
+      ) ||
     status.totalFrames !== source.project.durationFrames ||
     status.completed !== status.totalFrames ||
     !result?.stream ||
@@ -101,7 +106,11 @@ async function completedMovie(
     );
   const attempt = await requireFolder(directory, "attempt-" + status.attempt);
   const folder = await requireFolder(attempt, "result");
-  return { path: join(folder, "render.mp4"), sha256: result.videoSha256 };
+  return {
+    path: join(folder, "render.mp4"),
+    sha256: result.videoSha256,
+    ...videoEncoding(status.crf, true),
+  };
 }
 
 async function checkedOutputs(
@@ -274,6 +283,7 @@ export async function handoffProject(
         ...spec,
         image,
         ...(movie && { movie: spec.id + ".mp4" }),
+        ...(movie?.crf !== undefined && { crf: movie.crf }),
       });
     }
     const captions = [];

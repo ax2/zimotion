@@ -25,6 +25,7 @@ import {
 import { validateImage } from "./image.js";
 import { selectSnapshot, type ProjectSnapshot } from "./project.js";
 import { renderSnapshot } from "./render.js";
+import { videoEncoding } from "../../browser/src/video-encoding.js";
 
 interface BatchRun {
   readonly run: string;
@@ -163,6 +164,7 @@ function gallery(items: Delivery[], completed: number, failed: number) {
 }
 export async function renderBatch(batch: BatchRun) {
   const { run, status, snapshot, progress, specs, rows, signal, save } = batch;
+  const encoding = videoEncoding(status.crf, status.render);
   const root = await folder(join(run, "outputs"), true);
   const options = process.env.ZIMOTION_CHROMIUM
     ? { executablePath: process.env.ZIMOTION_CHROMIUM }
@@ -244,6 +246,7 @@ export async function renderBatch(batch: BatchRun) {
                   video: out + ".mp4",
                   ffmpeg,
                   workers: status.workers,
+                  ...encoding,
                   signal,
                   browser: options,
                   checkpoints: async (chromium) => {
@@ -356,6 +359,7 @@ export async function renderBatch(batch: BatchRun) {
           engine,
           chromium: renderer.chromiumVersion,
           render: status.render,
+          ...encoding,
           workers: status.workers,
           total: status.total,
           completed: progress.completed,

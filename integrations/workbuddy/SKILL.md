@@ -106,6 +106,8 @@ node $zi produce idea.zim delivery --check-proofs --render --workers 2 --wait
 
 橙色帧号需复核。遇到 `seek_mismatch` 对照正反向 PNG，修正依赖上一帧的状态或构图后重试。没有编码时说明视频为样帧。成片交付按每项 `job.output.video` 定位。回复用户时把程序、使用方式和实测范围放在首位。
 
+细刻线、暗部颗粒或光晕在 MP4 中丢失时，可给 `render` 或 `produce --render` 加 `--crf 18` 再比较实际播放和文件大小。指定值为 0 到 51 的整数，省略时保留编码器默认值。只生成图片、样图或原帧时省略。批量预检与提交保持相同值。复现时查看 `handoff.json` 各视频的 `crf`。详见快照内的[选择成片画质](.versions/{{revision}}/docs/design/14-PROGRAM-AUTHORING.md#选择成片画质)。
+
 通过 MCP 可用 `zimotion_source` 取得 baseSha256，`zimotion_revise` 提交完整的新场景文件到新目录。通过 `zimotion_produce` 传 variants 和 data 取样，或传 render 为 true 在后台渲染。遇到 SOURCE_STALE 重新读取源码，保留用户已做的改动。只在用户希望先选风格或验收内置模板时，使用 `node $zi create concepts --title "万物有声"` 或 `zimotion_create`。每个方向从 `project.zim` 继续。
 
 ## 根据实图改进画面

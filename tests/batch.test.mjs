@@ -7,7 +7,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { batchRows } from "../dist/packages/application/src/batch-records.js";
-import { createBatch } from "../dist/packages/application/src/batch.js";
+import {
+  createBatch,
+  executeBatch,
+} from "../dist/packages/application/src/batch.js";
 import {
   initProject,
   checkBatch,
@@ -179,6 +182,16 @@ test(
     try {
       const args = { project: "p.zim", records: "rows.csv", ...opts2 };
       assert.deepEqual(await client.run("batch_check", args), result);
+      assert.deepEqual(await client.run("batch_check", { ...args, crf: 18 }), {
+        ...result,
+        crf: 18,
+      });
+      assert.equal(
+        JSON.parse((await cli("--render", "--crf", "0")).stdout).crf,
+        0,
+      );
+      await assert.rejects(cli("--render", "--crf", "52"), /crf/);
+      await assert.rejects(cli("--render", "--crf", "1.5"), /crf/);
       const data = {
         schemaVersion: 1,
         rows: [{ id: "item-1", inputs: { title: "单条" } }],
@@ -230,6 +243,32 @@ test(
     }
   },
 );
+test("batch quality requires a movie and cannot be changed during recovery", async (t) => {
+  const { dir, output } = await fixture(t);
+  const records = { schemaVersion: 1, rows: [{ inputs: { title: "小雪" } }] };
+  for (const options of [
+    { crf: 18 },
+    { crf: 0, render: true, variants: ["square"] },
+    { crf: 52, render: true },
+  ])
+    await assert.rejects(createBatch(dir, records, output, options), /crf/);
+  const settings = { render: true, crf: 0, variants: ["portrait", "square"] };
+  const result = await checkBatch(dir, records, settings);
+  assert.equal(result.crf, 0);
+  assert.equal(result.videos, 1);
+  const dirName = await createBatch(dir, records, output, settings);
+  assert.equal(batchStatus(dirName).crf, 0);
+  const path = join(dirName, "batch.json");
+  const def = JSON.parse(await readFile(path, "utf8"));
+  await writeFile(path, JSON.stringify({ ...def, crf: "18" }));
+  assert.throws(() => batchStatus(dirName), /crf/);
+  await writeFile(path, JSON.stringify({ ...def, crf: 18 }));
+  const broken = await executeBatch(dirName);
+  assert.equal(broken.phase, "failed");
+  assert.match(broken.diagnostic, /mismatch: crf/);
+  assert.equal(broken.completed, 0);
+});
+
 test("queued batches support cancellation through the same durable attempt protocol", async (t) => {
   const { dir, output } = await fixture(t);
   const records = { schemaVersion: 1, rows: [{ inputs: { title: "新标题" } }] };

@@ -133,7 +133,8 @@ export type { CoverOptions } from "./cover.js";
 export { renderImage } from "./image.js";
 export { startRenderJob, resumeRenderJob, waitForJob } from "./job-client.js";
 export { jobStatus, cancelJob } from "./jobs.js";
-export type { JobStatus } from "./jobs.js";
+export type { JobStatus, RenderJobOptions } from "./jobs.js";
+export type { VideoEncoding } from "../../browser/src/video-encoding.js";
 export type { FrameSequence } from "./frame-sequence.js";
 export {
   diagnostic,

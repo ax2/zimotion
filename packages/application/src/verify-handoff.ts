@@ -1,6 +1,7 @@
 import { lstat, opendir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { isProjectFilePath } from "../../core/src/assets.js";
+import { isCrf } from "../../browser/src/video-encoding.js";
 import { AuthoringError } from "./diagnostics.js";
 import { fileDigest, readJsonWithDigest } from "./files.js";
 
@@ -100,6 +101,8 @@ export async function verifyHandoff(
     if (!fields(item) || (item.kind !== "image" && item.kind !== "video"))
       mismatch(report, "Invalid output reference");
     requireFile(item.image);
+    if (item.crf !== undefined && (item.kind !== "video" || !isCrf(item.crf)))
+      mismatch(report, "Invalid video crf");
     if (item.kind === "video") requireFile(item.movie);
   }
   for (const track of data.captions as unknown[]) {

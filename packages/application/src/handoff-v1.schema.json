@@ -46,6 +46,7 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9_-]{0,47}\\.png$"
           },
+          "crf": { "type": "integer", "minimum": 0, "maximum": 51 },
           "movie": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_-]{0,47}\\.mp4$"
@@ -62,9 +63,7 @@
           "required": ["movie"]
         },
         "else": {
-          "not": {
-            "required": ["movie"]
-          }
+          "properties": { "movie": false, "crf": false }
         }
       }
     },

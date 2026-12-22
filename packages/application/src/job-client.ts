@@ -2,10 +2,9 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import type { ProgramOptions } from "../../core/src/outputs.js";
 import type { ProjectSnapshot } from "./project.js";
 import { createJob, createSnapshotJob, jobStatus } from "./jobs.js";
-import type { JobStatus } from "./jobs.js";
+import type { JobStatus, RenderJobOptions } from "./jobs.js";
 
 export async function launchWorker<T>(
   directory: string,
@@ -47,7 +46,7 @@ export function startRenderJob(
   output: string,
   workers = 1,
   framesOnly = false,
-  options: ProgramOptions = {},
+  options: RenderJobOptions = {},
 ) {
   return launch(createJob(project, output, workers, framesOnly, options));
 }
@@ -56,8 +55,9 @@ export function startSnapshotJob(
   snapshot: ProjectSnapshot,
   output: string,
   workers: number,
+  crf?: number,
 ) {
-  return launch(createSnapshotJob(snapshot, output, workers));
+  return launch(createSnapshotJob(snapshot, output, workers, false, crf));
 }
 export function resumeRenderJob(directory: string) {
   return launch(resolve(directory));

@@ -2,6 +2,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createBrowserRenderer } from "../../browser/src/renderer.js";
 import { encodeMp4 } from "../../browser/src/encoder.js";
+import {
+  videoEncoding,
+  type VideoEncoding,
+} from "../../browser/src/video-encoding.js";
 import type { ProjectSnapshot } from "./project.js";
 
 export interface FrameCheckpoints {
@@ -9,7 +13,7 @@ export interface FrameCheckpoints {
   save(frame: number, image: Buffer): Promise<void>;
 }
 
-interface RenderOptions {
+interface RenderOptions extends VideoEncoding {
   frames: string;
   video?: string;
   ffmpeg?: string;
@@ -37,6 +41,7 @@ export async function renderSnapshot(
     project.durationFrames,
   );
   options.signal?.throwIfAborted();
+  const { crf } = videoEncoding(options.crf, !!options.video);
   await mkdir(options.frames, { recursive: true });
   let next = 0;
   let restored = 0;
@@ -106,6 +111,7 @@ export async function renderSnapshot(
         options.ffmpeg,
         options.signal,
         resources,
+        crf,
       )
     : undefined;
   return { chromium, restored, stream };
