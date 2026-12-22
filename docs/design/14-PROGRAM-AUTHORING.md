@@ -95,6 +95,7 @@ pnpm zimotion produce idea.zim output/final --data inputs.json --render --worker
 在 `produce` 中加 `--check-proofs`。SDK 的 `produceProject` 和 MCP 的 `zimotion_produce` 对应 `checkProofs: true`。适用于任意输出 ID。默认行为和回执保持不变。一次选定多种画幅时，各尺寸读取同一份程序快照和输入，用各自的实际宽高和指定帧作图。检查与交付共用一次捕获。
 
 1. 打开返回的 `page`，逐项看缩略图和原图。每项 `outputs[i].quality` 都有 `viewer`、`report`、`reportSha256` 和去重的 `warningCodes`。例如，横图通过而方图出现 `text_clipped` 时，检查方图字框、基线和上下留白。查看对应报告里的 `warnings`，同一类提示可能涉及多个图层。
+   若有 `text_overlap`，在审片页点“文字范围重叠”，[查看两个外框](26-REVIEW.md#找到可能互相遮挡的文字)。检查改动是否只影响预期画幅，防止调整封面时移动正片的标题和字幕。
 2. 可在该项的审片页导出批注，配合该项的 `quality.report` 传给 `context`。要交接实际画面，使用 [evidence](30-VISUAL-CRITIQUE.md) 并指定该项的 `frame`。批次总表 `production.json` 只用于查找各项。若使用过 `--data`，交接和复核也要传回相同输入。检查本身在本地完成。
 3. 调整程序时按横幅、方图和竖屏分别测量文字、分配主体区域。审阅改动，再用同一份数据重跑所有尺寸，核对其他交付物。原稿和改稿的源码摘要不同，应分别使用对应版本的摘要。
 

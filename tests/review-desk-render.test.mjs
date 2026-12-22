@@ -18,6 +18,8 @@ import {
   checkVisualQuality,
   reviewProject,
   prepareProgramDraft,
+  prepareVisualEvidence,
+  produceProject,
 } from "../dist/packages/application/src/v1.js";
 
 const browser = browserOptions();
@@ -98,6 +100,173 @@ async function moveReport(root, result, name) {
   assert.ok(!source.includes("未显示的输入值") && !source.includes(root));
   return { url: pathToFileURL(page).href, report };
 }
+
+test(
+  "overlaps identify ink on a still, mixed text and captions, keep outlines clean and survive offline notes",
+  { timeout: 120000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-labels-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const dir = await author(root, "figure", 0);
+    const file = join(dir, "zimotion.json");
+    const program = JSON.parse(await readFile(file, "utf8"));
+    program.captions = [
+      {
+        id: "subtitle",
+        language: "en",
+        mode: "overlay",
+        cues: [{ startFrame: 4, endFrame: 5, text: "Look here" }],
+      },
+    ];
+    await writeFile(file, JSON.stringify(program));
+    await writeFile(
+      join(dir, "scenes/design.html"),
+      `<!doctype html>
+    <body style="margin:0;background:#dccbc3">
+    <span style="font:20px sans-serif;position:absolute;top:30px;left:66px" hidden>DOM-PRIVATE</span>
+    <canvas></canvas><script>
+    const c=document.querySelector("canvas").getContext("2d");
+    c.canvas.width=innerWidth;c.canvas.height=innerHeight;
+    window.zimotion.onFrame(({frame})=>{
+      c.clearRect(0,0,innerWidth,innerHeight);
+      document.querySelector("span").hidden=frame!==2;
+      c.font="18px sans-serif";
+      c.textAlign="center";
+      const x=innerWidth/2,y=frame===4?108:48;
+      c.fillText("SENSOR",x,y);
+      if(frame===0)c.strokeText("SENSOR",x,y);
+      if(frame===1||innerWidth===303)c.fillText("SECOND",x,y);
+    });
+    </script>`,
+    );
+    const output = join(root, "inspect");
+    const q = await checkVisualQuality(dir, output, [], browser, {
+      start: 0,
+      end: 6,
+      verifySeek: true,
+    });
+    assert.ok(q.seek.matched);
+    const overlaps = q.warnings.filter((w) => w.code === "text_overlap");
+    assert.deepEqual(
+      overlaps.map((w) => w.frame),
+      [1, 2, 4],
+    );
+    assert.equal(overlaps[0].example.source, "canvas");
+    assert.equal(overlaps[0].other.source, "canvas");
+    assert.equal(overlaps[1].example.source, "dom");
+    assert.equal(overlaps[1].other.source, "canvas");
+    assert.equal(overlaps[2].otherLayer, "$captions");
+    for (const artifact of [q.report, q.viewer])
+      assert.doesNotMatch(
+        await readFile(artifact, "utf8"),
+        /DOM-PRIVATE|SENSOR|SECOND|Look here/u,
+      );
+    const [poster] = (
+      await produceProject(dir, output, { checkProofs: true, browser })
+    ).outputs;
+    assert.ok(poster.quality.warningCodes.includes("text_overlap"));
+    const evidence = await prepareVisualEvidence(
+      dir,
+      poster.quality.report,
+      join(root, "evidence.png"),
+      {
+        instruction: "Check the labels",
+        frames: [5],
+      },
+    );
+    assert.ok(
+      evidence.request.input.frames[0].warnings.includes("text_overlap"),
+    );
+    assert.doesNotMatch(
+      JSON.stringify(evidence.request.input),
+      /overlapRatio|otherLayer|SENSOR|SECOND/u,
+    );
+    const app = await chromium.launch(
+      browser.executablePath ? browser : { channel: "chromium" },
+    );
+    try {
+      const page = await app.newPage({
+        viewport: { width: 320, height: 700 },
+        offline: true,
+      });
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(pathToFileURL(q.viewer).href);
+      const el = (selector) => page.locator(selector);
+      await el("#issues")
+        .getByText(/文字范围重叠/u)
+        .last()
+        .click();
+      assert.equal(await el("#frameId").textContent(), "第 4 帧");
+      const toggle = el("#overlapToggle");
+      assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+      const checkBoxes = async () => {
+        const image = await el("#image").boundingBox();
+        for (const [id, box] of [
+          ["#firstBox", overlaps[2].example],
+          ["#secondBox", overlaps[2].other],
+        ]) {
+          const rect = await el(id).boundingBox();
+          assert.ok(
+            Math.abs(
+              rect.x - image.x - (box.left * image.width) / program.width,
+            ) < 1,
+          );
+          assert.ok(
+            Math.abs(
+              rect.y - image.y - (box.top * image.height) / program.height,
+            ) < 1,
+          );
+          assert.ok(
+            Math.abs(
+              rect.width -
+                ((box.right - box.left) * image.width) / program.width,
+            ) < 1,
+          );
+          assert.ok(
+            Math.abs(
+              rect.height -
+                ((box.bottom - box.top) * image.height) / program.height,
+            ) < 1,
+          );
+        }
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+      };
+      await checkBoxes();
+      await el("#zoom").click();
+      await checkBoxes();
+      await page.setViewportSize({ width: 1248, height: 860 });
+      await el("#zoom").click();
+      await checkBoxes();
+      await toggle.click();
+      assert.ok(await el("#firstBox").isHidden());
+      await el('[data-decision="revise"]').click();
+      await el("#noteText").fill("把图例移到字幕上方");
+      await el("#editor button[type=submit]").click();
+      const notes = join(root, "notes.json");
+      await download(page, notes);
+      const packet = await prepareProgramDraft(dir, {
+        ...brief,
+        notes,
+        report: q.report,
+      });
+      assert.equal(
+        packet.request.input.review.entries[0].issue,
+        "text_overlap",
+      );
+      await el("#next").click();
+      assert.ok(await toggle.isHidden());
+      assert.ok(await el("#secondBox").isHidden());
+      assert.deepEqual(errors, []);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 test(
   "offline review supports pixel pins, human exceptions, trusted notes replay, responsive frames and no server or network",
@@ -204,6 +373,36 @@ test(
       await el("#notes button").waitFor();
       assert.equal(await el("#noteText").inputValue(), text);
       assert.ok(await el("#pin").isVisible());
+      // The frame must adapt in the layout that changed the available space.
+      // A deferred ResizeObserver update still exposes stale bounds to clicks.
+      const immediate = await el("#media").evaluate((media) => {
+        const frame = document.getElementById("image");
+        const sizes = [
+          [362, 200],
+          [298, 161],
+          [177, 353],
+          [810, 176],
+        ];
+        const result = sizes.map(([width, height]) => {
+          media.style.width = width + "px";
+          media.style.height = height + "px";
+          return [
+            frame.clientWidth,
+            frame.clientHeight,
+            media.scrollWidth - media.clientWidth,
+            media.scrollHeight - media.clientHeight,
+          ];
+        });
+        media.style.removeProperty("width");
+        media.style.removeProperty("height");
+        return result;
+      });
+      assert.deepEqual(immediate, [
+        [356, 200, 0, 0],
+        [286, 161, 0, 0],
+        [177, 100, 0, 0],
+        [313, 176, 0, 0],
+      ]);
       for (const [width, height] of [
         [1536, 1024],
         [1280, 720],

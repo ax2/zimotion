@@ -13,6 +13,7 @@ export function reviewSignal(code: string) {
     text_revealing: "文字渐显",
     text_unsafe: "文字接近边缘",
     text_small: "文字较小",
+    text_overlap: "文字范围重叠",
     text_scan_limit: "文字检查达到上限",
     motion_hold: "连续停留",
     motion_pulse: "单帧突变",
@@ -141,7 +142,10 @@ export function inspectReview(
         issues,
         warning.frame,
         reviewSignal(warning.code) +
-          (warning.layer ? " · " + warning.layer : ""),
+          (warning.layer ? " · " + warning.layer : "") +
+          (warning.overlap && warning.overlap.otherLayer !== warning.layer
+            ? " / " + warning.overlap.otherLayer
+            : ""),
         i,
       );
     });

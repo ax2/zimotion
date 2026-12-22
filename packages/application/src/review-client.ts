@@ -30,6 +30,30 @@ export function mountReview(
   );
   const zoom = get<HTMLButtonElement>("zoom"),
     full = get<HTMLButtonElement>("full");
+  const toggle = get<HTMLButtonElement>("overlapToggle");
+  const boxes = [get("firstBox"), get("secondBox")];
+  let markOverlap = false;
+  function showOverlap() {
+    const current = samples[index]!.frame;
+    const pair = data.warnings.find(
+      (w) => w.frame === current && w.overlap,
+    )?.overlap;
+    toggle.hidden = !pair;
+    toggle.setAttribute("aria-pressed", String(markOverlap && !!pair));
+    boxes.forEach((box, i) => {
+      box.hidden = !pair || !markOverlap;
+      if (!pair || !markOverlap) return;
+      const bounds = i === 0 ? pair.first : pair.second;
+      box.style.left = (100 * bounds.left) / width + "%";
+      box.style.top = (100 * bounds.top) / height + "%";
+      box.style.width = (100 * (bounds.right - bounds.left)) / width + "%";
+      box.style.height = (100 * (bounds.bottom - bounds.top)) / height + "%";
+    });
+  }
+  toggle.onclick = () => {
+    markOverlap = !markOverlap;
+    showOverlap();
+  };
   let mode = compare ? "split" : "after";
   let index = 0,
     zoomed = false;
@@ -63,21 +87,14 @@ export function mountReview(
   work.classList.toggle("single", count === 1);
   get("modes").hidden = !compare;
   media.style.setProperty("--ratio", String(height / width));
-  function resize() {
-    const k = zoomed
-      ? 1
-      : Math.min(media.clientWidth / width, media.clientHeight / height);
-    frame.style.width = Math.max(1, Math.round(width * k)) + "px";
-    frame.style.height = Math.max(1, Math.round(height * k)) + "px";
-  }
-  new ResizeObserver(resize).observe(media);
+  frame.style.setProperty("--native-width", width + "px");
+  frame.style.setProperty("--native-height", height + "px");
   zoom.onclick = () => {
     zoomed = !zoomed;
     media.classList.toggle("actual", zoomed);
     zoom.setAttribute("aria-pressed", String(zoomed));
     zoom.title = zoomed ? "适应画幅" : "查看原始尺寸";
     zoom.setAttribute("aria-label", zoom.title);
-    resize();
   };
   function fullState() {
     const on =
@@ -264,6 +281,9 @@ export function mountReview(
     );
     followFrame();
     display();
+    if (warning !== undefined && data.warnings[warning]?.overlap)
+      markOverlap = true;
+    showOverlap();
     editor.open(warning);
     plot(get("chart"), data, index, select);
     refresh();
@@ -292,5 +312,4 @@ export function mountReview(
   select(
     unexpected >= 0 ? unexpected : issue >= 0 ? issue : Math.floor(count / 2),
   );
-  resize();
 }

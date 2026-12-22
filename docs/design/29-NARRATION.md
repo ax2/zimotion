@@ -36,7 +36,7 @@ node scripts/zimotion.mjs direct article.txt output/film-v2 --instruction "将�
 以下步骤不依赖内置模型或 AI Key。原文为本地 UTF-8 .txt 或 .md，最多 24,000 个字符。可选 `--verbatim` 锁定全文顺序和标点，允许在分句边界省去空白。改写模式允许节选和重组。每个 `--keep` 都必须是原文中有且在单句中完整读出的文字。
 
 ```powershell
-node scripts/zimotion.mjs story article.txt --instruction "把原文改编成未来风格的口播视频" --keep "12厘米"
+node scripts/zimotion.mjs story article.txt --instruction "让观众看见间距的变化" --keep "12厘米"
 ```
 
 创作助手将返回的 `request` 原样保留，遵循 `instructions` 和 `responseSchema` 写出 script，组合成如下 [Story v1](../../packages/application/src/story-v1.schema.json) 文件。示例只说明格式，实际原文由用户提供。
@@ -69,25 +69,29 @@ node scripts/zimotion.mjs story article.txt --instruction "把原文改编成未
 node scripts/zimotion.mjs narrate story.json timed.zim --speech clips --clip first.wav --clip second.wav --source "作者录音" --license "作者授权本项目使用"
 node scripts/zimotion.mjs context timed.zim --file scenes/main.ts --story story.json --instruction "按镜头说明设计连续运动，封面单独构图" --module canvas --module dynamics
 node scripts/zimotion.mjs revise timed.zim changes.json draft.zim
-node scripts/zimotion.mjs diff timed.zim draft.zim output/diff
+$comparison = node scripts/zimotion.mjs diff timed.zim draft.zim output/diff.html | ConvertFrom-Json
+$comparison.path
 ```
 
 `clips` 按句指定 48 kHz PCM16 单声道或双声道 WAV，必须提供真实来源和授权。Windows 本机合成可改用 `--speech windows`。每段最多 64 MiB，总长最多 5 分钟。单声道复制到左右，逐段拼接，按累计采样定位最近的切镜帧并向上覆盖尾音。无逐词时间时只提供逐句时序。录音内容和口播文案是否一致需要听审。镜头区间使用全局帧，左闭右开，`frame.captions.cues[0].frame` 是本句的局部帧。
 
-将 `context` 的 `baseSha256` 和完整新文件写入 [改稿 v1](../../packages/application/src/revision-v1.schema.json) 供 `revise` 使用。要用内置模型写第二步，可改用 `draft timed.zim draft.zim --model $model --story story.json --file scenes/main.ts --instruction "按稿件设计视觉程序"`。传入 `--story` 时会检查当前口播轨的语言、句子、镜头 ID 和帧区间。所有模型输出均需审查。
+将 `context` 的 `baseSha256` 和完整新文件写入 [改稿 v1](../../packages/application/src/revision-v1.schema.json) 供 `revise` 使用。可参照[完整文件改稿示例](17-ASSISTED-AUTHORING.md#用外部助手直接提交)。要用内置模型写第二步，可改用 `draft timed.zim draft.zim --model $model --story story.json --file scenes/main.ts --instruction "按稿件设计视觉程序"`。传入 `--story` 时会检查当前口播轨的语言、句子、镜头 ID 和帧区间。所有模型输出均需审查。
 
 ## 核对与交付
 
+先查看 `$comparison.path` 指向的源码差异及未展开的文件。通过 `direct` 得到草稿时，用其实际目录中的 `timed.zim` 和 `draft.zim` 做同样的比较。确认可信后将 `revisionSha256` 用于后续命令。任何一步失败都先检查诊断，源码变化后重新审查。
+
 ```powershell
-node scripts/zimotion.mjs quality draft.zim output/review --variant film --audio --motion --verify-seek
+$reviewedSha = $comparison.revisionSha256
+node scripts/zimotion.mjs quality draft.zim output/review --variant film --audio --motion --verify-seek --base-sha256 $reviewedSha
 node scripts/zimotion.mjs produce draft.zim output/proofs --base-sha256 $reviewedSha --check-proofs
-node scripts/zimotion.mjs caption-export draft.zim output/voice.srt --id speech
+node scripts/zimotion.mjs caption-export draft.zim output/voice.srt --id speech --base-sha256 $reviewedSha
 $run = node scripts/zimotion.mjs produce draft.zim output/delivery --base-sha256 $reviewedSha --check-proofs --render --workers 2 --wait | ConvertFrom-Json
 # 查看 $run.page 和各项作业，再准备面向观众的目录
 node scripts/zimotion.mjs handoff draft.zim $run.report output/viewer --report-sha256 $run.reportSha256
 ```
 
-`$reviewedSha` 用审过的那一版 quality 返回的 `baseSha256`。检查语音重音、字幕遮挡、事实准确度、画面针对性、不同画幅的重排和成片解码结果。校时稿可以预览，但它只代表时间与声音。审片抽样不能保证其余每一帧的效果。背景声、自动识别已有录音、逐词强制对齐、口型和真人生成另行处理。
+检查语音重音、字幕遮挡、事实准确度、画面针对性、不同画幅的重排和成片解码结果。校时稿可以预览，但它只代表时间与声音。审片抽样不能保证其余每一帧的效果。背景声、自动识别已有录音、逐词强制对齐、口型和真人生成另行处理。
 
 交给作者继续编辑时，见[可编辑交付](33-HANDOFF.md)。显式附上 `--story story.json` 才会包含完整原文并提供逐句定位。
 

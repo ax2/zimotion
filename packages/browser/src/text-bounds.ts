@@ -3,6 +3,8 @@ import type { Clip } from "../../core/src/index.js";
 export interface TextBounds {
   source: "dom" | "canvas";
   node: number;
+  /** First draw of this exact string on the same canvas in this frame. */
+  repeatOf?: number;
   fontSize: number;
   left: number;
   top: number;

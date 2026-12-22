@@ -26,6 +26,9 @@ export async function captureCanvasText({
     verticalX: number;
     verticalY: number;
   }[] = [];
+  // Match fill and outline passes locally. Neither text nor its digest
+  // crosses the page boundary.
+  const seen = new WeakMap<HTMLCanvasElement, Map<string, number>>();
   let truncated = false;
   function wrap(method: typeof fillText, stroke: boolean) {
     return function (
@@ -70,11 +73,20 @@ export async function captureCanvasText({
         /(?:^|\s)([\d.]+)px\b/u.exec(this.font)?.[1] ??
           metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent,
       );
+      let labels = seen.get(this.canvas);
+      if (!labels) {
+        labels = new Map();
+        seen.set(this.canvas, labels);
+      }
+      const repeatOf = labels.get(text);
+      const node = draws.length + 1;
+      if (repeatOf === undefined) labels.set(text, node);
       draws.push({
         canvas: this.canvas,
         box: {
           source: "canvas",
-          node: draws.length + 1,
+          node,
+          ...(repeatOf !== undefined && { repeatOf }),
           fontSize,
           left: Math.min(...xs),
           right: Math.max(...xs),

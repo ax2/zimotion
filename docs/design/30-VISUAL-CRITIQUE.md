@@ -62,8 +62,12 @@ node scripts/zimotion.mjs critique $project $qa.report output/notes.json --model
 对照源文件，确认新程序可信后再执行。比较指定镜头、切点和相邻镜头。若观察到意外变化，保留原版并根据诊断另行改稿。工程不覆盖原文件。
 
 ```powershell
-node scripts/zimotion.mjs diff $project revised.zim output/sources
-node scripts/zimotion.mjs review $project revised.zim output/compare --shot $preview.samples[0].shot --variant film --audio
+$comparison = node scripts/zimotion.mjs diff $project revised.zim output/sources.html | ConvertFrom-Json
+$comparison.path
+# 查看源码差异，确认两个版本均可信后
+node scripts/zimotion.mjs review $project revised.zim output/compare --shot $preview.samples[0].shot --variant film --audio --base-sha256 $comparison.baseSha256 --revision-sha256 $comparison.revisionSha256
 ```
+
+例如，修改一张跨镜头的图表，下一镜也需要同步挪动以防跳位。以第一镜为 `--shot` 对照时，第二镜的变化会进入 `unexpectedFrames`。复核这些帧和音轨，记录保留理由，再确定交付版本。
 
 [SDK](../../packages/application/src/v1.ts) 分别提供 `prepareVisualEvidence`、`critiqueProject` 和 `createOpenAICritiqueProvider`。第三方实现可实现 `CritiqueProvider.inspect`，先看 responseSchema，只返回所选帧的 frame、decision 和 text。不接收文件路径、全局摘要或未选画面。 [测试](../../tests/critique.test.mjs) 区分真实图片、外部工具交接与模拟网络响应。

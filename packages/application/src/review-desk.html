@@ -69,6 +69,14 @@
             ><button data-mode="split">划分</button
             ><button data-mode="delta">差异</button>
           </div>
+          <button
+            id="overlapToggle"
+            aria-pressed="false"
+            title="标出两处可能相交的文字范围"
+            hidden
+          >
+            文字范围
+          </button>
           <div class="view-tools">
             <button
               id="zoom"
@@ -92,6 +100,18 @@
           <div id="image">
             <img id="revision" draggable="false" alt="渲染帧" />
             <img id="original" draggable="false" alt="原稿" />
+            <span
+              id="firstBox"
+              class="text-box"
+              hidden
+              aria-hidden="true"
+            ></span>
+            <span
+              id="secondBox"
+              class="text-box"
+              hidden
+              aria-hidden="true"
+            ></span>
             <span id="sideA" aria-hidden="true">A</span
             ><span id="sideB" aria-hidden="true">B</span>
             <div id="wipe">

@@ -17,6 +17,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
+  frameTextOverlap,
+  overlapThresholds,
+} from "../dist/packages/application/src/text-overlap.js";
+import {
   checkProject,
   exportProject,
   initProject,
@@ -37,6 +41,80 @@ async function rejects(command, code, reason) {
     return true;
   });
 }
+
+test("text overlap compares complete frame coordinates, respects thresholds and keeps one stable example", () => {
+  const a = {
+    source: "canvas",
+    node: 1,
+    fontSize: 18,
+    left: 0,
+    top: 0,
+    right: 100,
+    bottom: 20,
+    clip: { left: 0, top: 0, right: 300, bottom: 200 },
+  };
+  const b = { ...a, node: 2, left: 50, right: 150, top: 18, bottom: 38 };
+  const check = (patch, other = "main") => {
+    const scan = frameTextOverlap();
+    scan.add("main", [a]);
+    scan.add(other, [{ ...b, ...patch }]);
+    return scan.result();
+  };
+  const edge = check({});
+  assert.equal(edge.overlapRatio, 0.05);
+  assert.deepEqual(edge.intersection, {
+    left: 50,
+    top: 18,
+    right: 100,
+    bottom: 20,
+  });
+  assert.equal(check({ left: 51, right: 151 }), undefined);
+  assert.equal(
+    check({ left: 0, right: 100, top: 18.1, bottom: 38.1 }),
+    undefined,
+  );
+  assert.equal(
+    check({ left: 99.2, right: 100.2, top: 0, bottom: 20 }),
+    undefined,
+  );
+  assert.equal(check({ top: 20 }), undefined);
+  assert.equal(check({ clipped: true }), undefined);
+  assert.equal(check({ clip: { ...a.clip, right: 120 } }), undefined);
+  assert.equal(check({ revealing: true }), undefined);
+  assert.equal(check({ right: 50 }), undefined);
+  assert.equal(check({ ...a, node: 2, repeatOf: 1 }), undefined);
+  assert.equal(
+    check({ ...a, node: 2, repeatOf: 1, left: 1, right: 101 }),
+    undefined,
+  );
+  assert.equal(
+    check({ ...a, node: 2, repeatOf: 1, left: 8, right: 108 }).code,
+    "text_overlap",
+  );
+  assert.equal(check({ ...a, node: 2 }).overlapRatio, 1);
+  assert.equal(check(a, "$captions").otherLayer, "$captions");
+  const scan = frameTextOverlap();
+  scan.add("top", [
+    { ...a, source: "dom" },
+    { ...b, node: 1, source: "dom", right: 125 },
+  ]);
+  assert.equal(scan.result(), undefined);
+  scan.add("bottom", [b, { ...a, node: 3 }, { ...a, node: 4 }]);
+  assert.equal(scan.result().other.node, 3);
+  assert.equal(scan.result().layer, "top");
+  assert.equal(scan.result().otherLayer, "bottom");
+  assert.equal(frameTextOverlap().result(), undefined);
+  const full = frameTextOverlap();
+  assert.equal(
+    full.add(
+      "bounded",
+      Array(overlapThresholds.maxLines).fill({ ...a, source: "dom" }),
+    ).truncated,
+    false,
+  );
+  assert.equal(full.add("overflow", [b]).truncated, true);
+  assert.equal(full.result(), undefined);
+});
 
 test("v1 authoring creates editable starters and reports actionable CLI and asset errors", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "zimotion-author-"));

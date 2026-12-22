@@ -201,6 +201,8 @@ pnpm zimotion quality output/afterlight.zim output/quality --frame 132
 
 HTML 和 TypeScript 场景中的 DOM 文字和 Canvas 2D 绘字还会检查裁剪（text_clipped）、四边 5% 安全区（text_unsafe）和小于画面短边 2.5% 的字号（text_small）。按 layer、frame 和 example 定位问题。text_scan_limit 表示该层测量不完整。example.source 区分 dom 和 canvas，textLayers 中的 canvasLines 记录该层测得的 Canvas 绘字次数。本帧直接调用 fillText 和 strokeText 时按画布缩放和绘图变换估算边界。离屏转绘、后续擦除和复杂蒙版需另行核实。[DOM 检查](docs/adr/026-text-quality.md) · [Canvas 检查](docs/adr/027-canvas-quality.md)
 
+标题、图例或字幕的范围相交时，打开 `quality` 或 `produce --check-proofs` 返回的 `viewer`，点击“文字范围重叠”定位两处外框。`text_overlap` 提示需要复看，不会更改画面。修正后逐项核对实际输出，特别是共享程序的横图、方图和视频。[文字相交与批注](docs/design/26-REVIEW.md#找到可能互相遮挡的文字)
+
 ### 复查改稿影响的镜头
 
 保留原版和改稿版工程，用同一 Chromium 采集每个镜头的首帧、中帧和末帧。可追加想仔细对照的帧，合计最多 48 个不同帧。

@@ -5,6 +5,11 @@ import { difference } from "./pixel-difference.js";
 export { difference } from "./pixel-difference.js";
 import { outsideClip } from "../../browser/src/composite-text.js";
 import { captionCoverage } from "./caption-review.js";
+import {
+  frameTextOverlap,
+  overlapThresholds,
+  type TextOverlap,
+} from "./text-overlap.js";
 import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
@@ -30,6 +35,7 @@ const thresholds = {
   coverage: 0.995,
   safeInset: 0.05,
   minFontFraction: 0.025,
+  textOverlap: overlapThresholds,
 } as const;
 
 function measure({ data, width, height }: PNG) {
@@ -191,6 +197,7 @@ async function inspectSnapshot(
     | MotionWarning
     | AudioWarning
     | TextWarning
+    | (TextOverlap & { shot: string; frame: number })
     | SeekWarning
     | {
         shot: string;
@@ -206,16 +213,18 @@ async function inspectSnapshot(
     canvasLines: number;
     truncated: boolean;
   }[] = [];
+  let overlap = frameTextOverlap();
   const observeText: TextObserver = (frame, layer, { lines, truncated }) => {
     const shot = model.shots.find(
       (item) => frame >= item.startFrame && frame < item.endFrame,
     )!.id;
+    const scan = overlap.add(layer, lines);
     textLayers.push({
       frame,
       layer,
       lines: lines.length,
       canvasLines: lines.filter((line) => line.source === "canvas").length,
-      truncated,
+      truncated: truncated || scan.truncated,
     });
     const { width, height } = model;
     const warn = (code: TextCode, example: TextBounds | undefined) => {
@@ -247,7 +256,7 @@ async function inspectSnapshot(
           line.fontSize < Math.min(width, height) * thresholds.minFontFraction,
       ),
     );
-    if (truncated)
+    if (truncated || scan.truncated)
       warnings.push({ shot, frame, layer, code: "text_scan_limit" });
   };
   const preview = await previewSnapshot(
@@ -260,6 +269,9 @@ async function inspectSnapshot(
       const shot = model.shots.find(
         (item) => frame >= item.startFrame && frame < item.endFrame,
       )!.id;
+      const conflict = overlap.result();
+      if (conflict) warnings.push({ frame, shot, ...conflict });
+      overlap = frameTextOverlap();
       const source = PNG.sync.read(png);
       const metrics = measure(source);
       motion?.add({
@@ -395,6 +407,13 @@ async function inspectSnapshot(
         shot: w.shot,
         code: w.code,
         ...("layer" in w && { layer: w.layer }),
+        ...(w.code === "text_overlap" && {
+          overlap: {
+            otherLayer: w.otherLayer,
+            first: w.example,
+            second: w.other,
+          },
+        }),
         ...("endFrame" in w &&
           w.endFrame !== undefined && { endFrame: w.endFrame }),
       })),

@@ -35,27 +35,33 @@ Set-Location -LiteralPath $run.FullName
 本地 `revise` 或 `zimotion_revise` 报 `TYPESCRIPT_INVALID` 时，优先读 `issues` 中从 1 开始的行列和错误号，针对候选源文件修正。保留校时工程与配音，不向外转发编译日志。用户明确委托内置模型且允许发送材料与付费时，`direct --speech windows` 可通过 `--model` 和 `--program-model` 分别选择编导与程序作者。`--repair-once` 需要额外一次请求的授权，只适用于 TypeScript。用 `--usage` 验证各步骤，仍须先看源码再执行。
 
 1. 将原文保存到独立工作区的 UTF-8 article.txt，按用户原话调用 `story`，根据返回的格式写出 story.json。原样保留 request，检查每句能在原文找到依据、数字和单位准确，口播适合听。需要原文逐字朗读时带 `--verbatim`。
-2. 用用户指定的录音或本地已安装的合成语音校时。不要伪造素材授权。使用合成音时告诉用户。校时稿只用于试听和定位。
+2. 用用户指定的录音或本地已安装的合成语音校时。画幅和帧率在 `narrate` 时确定，按需求显式设置。例如竖屏可用 `--width 1080 --height 1920 --fps 30`。不要伪造素材授权。使用合成音时告诉用户。校时稿只用于试听和定位。
 3. 按实际时间轴创作视觉程序，每次依据原文和目标受众重新设计，兼顾画面层次与阅读节奏。封面重新构图，视频用活动字幕和实测声音。按 context 的 baseSha256 提交完整场景改稿，保留原版。先审查源码再运行。
 4. 查看实际预览和审片报告，修改看不清的文字、无意义的运动和声画错位，复看切点和邻镜。也要核对标题、图形与原文指的是不是同一指标、同一单位和同一时段。可用 `evidence --reference-story story.json` 在本机逐帧查看所选引句与口播句，不要擅自转交原文。核对音轨、时长、字幕及两种封面。仅在作业成功后交付工程、视频、字幕和图片。
 
 ```powershell
 $zi = Join-Path $engine "scripts/zimotion.mjs"
-node $zi story article.txt --instruction "按用户要求改编为中文口播，语言标签 zh-CN"
+# 用用户的实际要求替换示例
+$task = "将这段内容做成未来风格的中文口播视频，普通话用 zh-CN"
+node $zi story article.txt --instruction $task
 # 写 story.json 后
 node $zi narrate story.json timed.zim --speech windows
-node $zi context timed.zim --story story.json --instruction "按稿件创作视觉程序" --file scenes/main.ts
-# 写 changes.json 后
+node $zi context timed.zim --story story.json --instruction $task --file scenes/main.ts
+# 将 context 的 baseSha256 与完整文件写入 changes.json 后
 node $zi revise timed.zim changes.json film.zim
-node $zi diff timed.zim film.zim comparison
-# 确认场景可信后
-node $zi quality film.zim review --variant film --audio --verify-seek
-node $zi produce film.zim proofs --check-proofs
-node $zi caption-export film.zim speech.srt --id speech
-$run = node $zi produce film.zim delivery --check-proofs --render --workers 2 --wait | ConvertFrom-Json
+$comparison = node $zi diff timed.zim film.zim comparison.html | ConvertFrom-Json
+$comparison.path
+# 看完源码差异并确认场景可信后
+$reviewedSha = $comparison.revisionSha256
+node $zi quality film.zim review --variant film --audio --verify-seek --base-sha256 $reviewedSha
+node $zi produce film.zim proofs --check-proofs --base-sha256 $reviewedSha
+node $zi caption-export film.zim speech.srt --id speech --base-sha256 $reviewedSha
+$run = node $zi produce film.zim delivery --base-sha256 $reviewedSha --check-proofs --render --workers 2 --wait | ConvertFrom-Json
 # 核对 $run.page 及所有选定产物后
 node $zi handoff film.zim $run.report viewer --report-sha256 $run.reportSha256
 ```
+
+`changes.json` 用 `schemaVersion: 1`、`baseSha256` 和 `files`，每个文件包含 `path` 和完整 `text`。见 `docs/design/17-ASSISTED-AUTHORING.md`。分步运行并检查结果。若源码变化，重新比较并审查后再继续。`diff` 的最后一个参数是新建的 `.html` 文件，`review` 的输出是新目录。
 
 ## 整理可移动的交付目录
 
@@ -209,6 +215,8 @@ node $zi render afterlight.zim afterlight-jobs --workers 2 --wait
 单镜改稿可用 `node $zi edit afterlight-plan.json revised.json --shot shot-2 --title "折叠的光"` 或 zimotion_edit。先将原方案复制到测试工作目录。检查 changes 和半开帧区间，用新方案 build 新目录，再对照目标及前后镜头的预览。
 
 单工程检查使用 `node $zi quality afterlight.zim quality --frame 132` 或 zimotion_quality。查看 warnings 的镜头和帧号，打开 page 核实黑场、纯色和定格意图。遇到 text_clipped、text_unsafe、text_small 时，结合 layer 和 example 核对文字行框、字号及入场动画。通过 example.source 区分 DOM 和 Canvas 2D，结合 canvasLines 核对直接绘字的覆盖范围。报告采样范围和 textLayers 覆盖情况。
+
+遇到 `text_overlap` 时，在 `viewer` 里点“文字范围重叠”查看标记，核对 `example` 和 `other` 两处文字。优先处理读不清的标题、数据、单位和字幕。不要机械移开有意叠印的文字。保留原件，在受影响的画幅修正，用同一输入、相同帧位重查所有输出。字幕底板、素材自带的文字和未抽到的过渡帧仍需看图确认。
 
 改稿复查使用 `node $zi review afterlight.zim revised.zim reviews --shot shot-2 --frame 132` 或 zimotion_review。读取 verdict、targetFrames、unexpectedFrames，并打开 before 和 after 比较画面。报告仅覆盖列出的采样帧。
 

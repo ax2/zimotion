@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Fps } from "../../core/src/clock.js";
+import type { Clip } from "../../core/src/index.js";
 import type { ReviewBinding } from "./review-notes.js";
 import type { FramePair } from "./motion-review.js";
 import type { ChangeBounds } from "./pixel-difference.js";
@@ -24,6 +25,11 @@ export interface DeskWarning {
   readonly shot: string;
   readonly code: string;
   readonly layer?: string;
+  readonly overlap?: {
+    readonly otherLayer: string;
+    readonly first: Clip;
+    readonly second: Clip;
+  };
   readonly endFrame?: number;
 }
 export interface DeskData extends ReviewBinding {

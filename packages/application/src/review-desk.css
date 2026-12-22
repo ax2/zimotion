@@ -239,6 +239,7 @@ time {
   background: var(--mint);
 }
 #media {
+  container-type: size;
   margin: 0 0.58rem;
   position: relative;
   display: flex;
@@ -249,8 +250,15 @@ time {
 #media.actual {
   overflow: auto;
 }
+#media.actual #image {
+  width: var(--native-width);
+  height: var(--native-height);
+}
 #image {
   --split: 42%;
+  /* Fit in the same layout pass, before a resize observer could run. */
+  width: max(1px, min(100cqw, 100cqh / var(--ratio)));
+  height: max(1px, min(100cqh, 100cqw * var(--ratio)));
   position: relative;
   flex: none;
   margin: auto;
@@ -271,6 +279,18 @@ time {
 }
 #image img {
   pointer-events: none;
+}
+.text-box {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid var(--mint);
+  box-shadow:
+    0 0 0 3px #101114bd,
+    inset 0 0 0 1px #101114bd;
+}
+#secondBox {
+  outline-color: var(--alert);
+  outline-style: dashed;
 }
 #original {
   clip-path: inset(0 calc(100% - var(--split)) 0 0);
@@ -956,6 +976,10 @@ textarea::placeholder {
     grid-column: 1/-1;
     grid-row: 2;
     justify-content: stretch;
+  }
+  #overlapToggle {
+    grid-column: 1/-1;
+    grid-row: 2;
   }
   .modes button {
     flex: 1;
