@@ -138,6 +138,8 @@ node $zi produce idea.zim delivery --check-proofs --render --workers 2 --wait
 
 从原文到成片可参考 [在线与离线验收路径](.versions/{{revision}}/docs/design/34-LIVE-AUTHORING.md)。用 `quality --verify-captions --verify-seek` 检查视频。看到 `caption_unchanged` 时复核字幕被遮挡、写死或仅作时间信号的可能性，特别是片尾。原始 PNG、真实口播稿与字幕分别核对。不要只看检查项数量判断美感。
 
+可从 `quality` 的 [`suggestedFrames`](.versions/{{revision}}/docs/design/26-REVIEW.md#从样帧里挑一组复看)开始复看，再补关键转折、其他镜头和不同画幅。审片页的“审片选帧”支持换选和复制参数。建议不代表分享授权。只把明确选定的 1–6 帧给 `evidence`，先在本机核对。
+
 口播动作优先随当前句进度变化。复用离散设计帧时，参照[换配音后保留原动作](.versions/{{revision}}/docs/design/29-NARRATION.md#换配音后保留原动作)用 `createCueMap`。换语速或帧率后复看每句首尾和视觉转折，按输出 ID 或尺寸选择封面构图，不要用代表帧号判断画幅。
 
 改稿前对照缩略图，检查第一眼的焦点、主体与标题轮廓、动因与结果、空间和光影的连续性。若用户授权在线改稿，`critique --program-model` 可单独选择改稿模型。只有明确允许向程序作者再次发送选帧图时加 `--share-sheet`。本机外部创作路径依然可直接使用证据、批注与 `context`。

@@ -122,6 +122,7 @@ export type {
   PreviewOptions,
 } from "./preview.js";
 export { checkVisualQuality, type QualityOptions } from "./quality.js";
+export type { SuggestedFrame } from "./suggested-frames.js";
 export { reviewProject, type ReviewOptions } from "./review.js";
 export type { ProgramOptions } from "../../core/src/outputs.js";
 export type { ProgramInputs, ProjectOutput } from "../../core/src/clock.js";

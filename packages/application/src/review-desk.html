@@ -180,6 +180,24 @@
           </button>
         </div>
         <section id="checks" role="tabpanel" aria-labelledby="checksTab">
+          <details id="picks" hidden>
+            <summary>
+              审片选帧 <span id="pickCount" aria-live="polite"></span>
+            </summary>
+            <p>点图复看，移出后可换选。刷新恢复建议。</p>
+            <div id="pickList"></div>
+            <div id="pickActions">
+              <button type="button" id="pickToggle"></button>
+              <button type="button" id="pickReset">恢复建议</button>
+            </div>
+            <label for="pickFlags">点击全选，复制到本地审片命令</label>
+            <textarea
+              id="pickFlags"
+              rows="3"
+              readonly
+              spellcheck="false"
+            ></textarea>
+          </details>
           <div class="findings">
             <h2 id="heading"></h2>
             <p id="summary" class="signal"></p>

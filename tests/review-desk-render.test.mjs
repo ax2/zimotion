@@ -365,6 +365,7 @@ test(
       const el = (s) => page.locator(s);
       await page.goto(cmp.url);
       await el("#split").waitFor();
+      assert.ok(await el("#picks").isHidden());
       assert.equal(await el("#frameId").textContent(), "第 6 帧");
       assert.equal(await el("#audioSummary").textContent(), "混音一致");
       assert.equal(await el("#strip button").count(), 12);
@@ -492,6 +493,54 @@ test(
         (w) => w.code === "motion_pulse" && w.frame === 3,
       );
       assert.ok(issue >= 0);
+      const flags = q.suggestedFrames
+        .map((s) => "--frame " + s.frame)
+        .join(" ");
+      assert.ok(
+        q.suggestedFrames.some(
+          (s) => s.frame === 3 && s.codes.includes("motion_pulse"),
+        ),
+      );
+      await el("#picks summary").click();
+      assert.equal(await el("#pickFlags").inputValue(), flags);
+      await el("#pickFlags").click();
+      assert.ok(
+        await el("#pickFlags").evaluate(
+          (field) =>
+            field.selectionStart === 0 &&
+            field.selectionEnd === field.value.length &&
+            field.scrollWidth <= field.clientWidth + 1,
+        ),
+      );
+      assert.equal(
+        await el("#pickList button").count(),
+        q.suggestedFrames.length,
+      );
+      await el('#pickList [data-frame="3"]').click();
+      assert.equal(await el("#frameId").textContent(), "第 3 帧");
+      await el("#pickToggle").click();
+      assert.equal(await el('#pickList [data-frame="3"]').count(), 0);
+      const manual = q.frames.find(
+        (f) => !q.suggestedFrames.some((s) => s.frame === f),
+      );
+      await el("#strip button").nth(q.frames.indexOf(manual)).click();
+      await el("#pickToggle").click();
+      assert.match(
+        await el(`#pickList [data-frame="${manual}"]`).textContent(),
+        /手动选择/,
+      );
+      assert.equal(
+        await el("#pickFlags").inputValue(),
+        q.suggestedFrames
+          .map((s) => (s.frame === 3 ? manual : s.frame))
+          .sort((a, b) => a - b)
+          .map((n) => "--frame " + n)
+          .join(" "),
+      );
+      await el("#pickReset").click();
+      assert.equal(await el("#pickFlags").inputValue(), flags);
+      assert.equal(await el("#count").textContent(), "0");
+      await el("#picks summary").click();
       await el("#issues")
         .getByText(/单帧突变/)
         .first()
@@ -512,6 +561,13 @@ test(
       assert.equal(digest(await readFile(qual.report)), q.reportSha256);
       await page.goto(poster.url);
       await el("#frameId").filter({ hasText: "第 5 帧" }).waitFor();
+      assert.equal(still.suggestedFrames[0].reason, "only");
+      await el("#picks summary").click();
+      assert.equal(await el("#pickFlags").inputValue(), "--frame 5");
+      await el("#pickToggle").click();
+      assert.ok(await el("#pickFlags").isDisabled());
+      await el("#pickReset").click();
+      await el("#picks summary").click();
       assert.ok(
         (await el("#strip").isHidden()) && (await el("#sound").isHidden()),
       );

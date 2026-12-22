@@ -3,6 +3,99 @@ import type { parseReviewNotes } from "./review-notes.js";
 import type { renderReviewPlot } from "./review-plot.js";
 import type { reviewEditor } from "./review-editor.js";
 import type { inspectReview, reviewSignal } from "./review-inspector.js";
+import type { SuggestedFrame } from "./suggested-frames.js";
+
+function framePicker(
+  data: DeskData,
+  get: <T extends HTMLElement = HTMLElement>(id: string) => T,
+  select: (index: number) => void,
+  describe: typeof reviewSignal,
+) {
+  const suggestions = data.suggestedFrames;
+  if (!suggestions?.length || data.kind !== "quality") return;
+  const byFrame = new Map(suggestions.map((s) => [s.frame, s]));
+  const reasons: Record<SuggestedFrame["reason"], string> = {
+    signal: "检查提示",
+    only: "唯一样帧",
+    first: "采样起点",
+    last: "采样终点",
+    shot: "另一镜头",
+    variation: "构图变化",
+  };
+  let picked = new Set(byFrame.keys());
+  let frame = data.samples[0]!.frame;
+  const host = get("picks"),
+    list = get("pickList");
+  const toggle = get<HTMLButtonElement>("pickToggle");
+  const flags = get<HTMLTextAreaElement>("pickFlags");
+  host.hidden = false;
+  flags.onclick = flags.onfocus = () => flags.select();
+
+  function update(current: number) {
+    frame = current;
+    for (const child of list.children)
+      child.setAttribute(
+        "aria-current",
+        String(child.getAttribute("data-frame") === String(frame)),
+      );
+    const has = picked.has(frame);
+    toggle.disabled = !has && picked.size >= 6;
+    toggle.textContent = has
+      ? "移出本帧"
+      : toggle.disabled
+        ? "先移出一帧"
+        : "加入本帧";
+  }
+  function render() {
+    const frames = [...picked].sort((a, b) => a - b);
+    get("pickCount").textContent = frames.length + " / 6";
+    flags.value = frames.map((n) => "--frame " + n).join(" ");
+    flags.disabled = !frames.length;
+    list.replaceChildren();
+    for (const n of frames) {
+      const i = data.samples.findIndex((s) => s.frame === n);
+      const choice = byFrame.get(n);
+      const button = document.createElement("button");
+      const image = new Image();
+      image.alt = "";
+      image.loading = "lazy";
+      image.src = data.samples[i]!.image;
+      button.dataset.frame = String(n);
+      const label = document.createElement("span");
+      const shot = data.samples[i]!.shot;
+      if (!choice) label.textContent = "手动选择";
+      else if (choice.reason === "shot") {
+        label.className = "shot-id";
+        label.textContent = shot;
+      } else if (choice.reason === "signal")
+        label.textContent = choice.codes
+          .filter((c) => c !== "repeated_sample")
+          .map(describe)
+          .join("、");
+      else label.textContent = reasons[choice.reason];
+      button.title =
+        "第 " +
+        n +
+        " 帧 · " +
+        shot +
+        (choice ? " · " + reasons[choice.reason] : " · 手动选择");
+      button.append(image, "#" + n, label);
+      button.onclick = () => select(i);
+      list.append(button);
+    }
+    update(frame);
+  }
+  toggle.onclick = () => {
+    if (!picked.delete(frame) && picked.size < 6) picked.add(frame);
+    render();
+  };
+  get("pickReset").onclick = () => {
+    picked = new Set(byFrame.keys());
+    render();
+  };
+  render();
+  return update;
+}
 
 export function mountReview(
   parse: typeof parseReviewNotes,
@@ -17,6 +110,7 @@ export function mountReview(
   const { samples, gaps, width, height } = data;
   const count = samples.length;
   const compare = data.kind === "review";
+  const updatePicker = framePicker(data, get, select, describe);
   const strip = get("strip"),
     scrub = get<HTMLInputElement>("scrub"),
     split = get<HTMLInputElement>("split");
@@ -268,6 +362,7 @@ export function mountReview(
     index = n;
     const s = samples[n]!;
     get("frameId").textContent = "第 " + s.frame + " 帧";
+    updatePicker?.(s.frame);
     get("time").textContent = time(s.frame);
     get<HTMLButtonElement>("prev").disabled = index === 0;
     get<HTMLButtonElement>("next").disabled = index === count - 1;

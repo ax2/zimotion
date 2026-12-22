@@ -1103,7 +1103,8 @@
           "const": 1
         },
         "operation": {
-          "const": "quality"
+          "const": "quality",
+          "description": "Returns local suggestedFrames with reasons, drawn only from the captured samples. No automatic evidence selection or model request."
         },
         "project": {
           "type": "string",

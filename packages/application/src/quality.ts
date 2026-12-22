@@ -21,6 +21,11 @@ import {
 } from "../../browser/src/text-bounds.js";
 import { PNG } from "pngjs";
 import { contactSheet } from "./thumbnail.js";
+import {
+  frameColors,
+  suggestFrames,
+  type FrameCandidate,
+} from "./suggested-frames.js";
 
 import { captureFrames, previewSnapshot } from "./preview.js";
 import type { BrowserOptions } from "./preview.js";
@@ -191,6 +196,7 @@ async function inspectSnapshot(
   const audio = options.audio ? checkAudio(snapshot, options) : undefined;
   const captions = captionCoverage(snapshot.project, frames);
   const thumbnails = contactSheet(model.width, model.height, frames);
+  const candidates: FrameCandidate[] = [];
   const samples: {
     shot: string;
     frame: number;
@@ -286,6 +292,12 @@ async function inspectSnapshot(
       overlap = frameTextOverlap();
       const source = PNG.sync.read(png);
       const metrics = measure(source);
+      candidates.push({
+        frame,
+        shot,
+        digest: metrics.rgbaSha256,
+        colors: frameColors(source),
+      });
       motion?.add({
         frame,
         shot,
@@ -403,6 +415,7 @@ async function inspectSnapshot(
     const summary = {
       schemaVersion: 1 as const,
       frames,
+      suggestedFrames: suggestFrames(candidates, warnings),
       chromium: preview.chromium,
       baseSha256,
       inputsSha256,
@@ -446,6 +459,7 @@ async function inspectSnapshot(
       durationFrames: model.durationFrames,
       subject: model.selected?.id ?? samples[0]!.shot,
       gaps: sampling.gaps,
+      suggestedFrames: summary.suggestedFrames,
       samples: samples.map(({ frame, shot, image }) => ({
         frame,
         shot,

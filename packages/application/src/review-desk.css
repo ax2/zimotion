@@ -544,6 +544,86 @@ h2 span {
   font: 1.32rem var(--mono);
   color: var(--muted);
 }
+#picks {
+  padding: 0.78rem 0;
+  border-bottom: 1px solid var(--line);
+}
+#picks summary {
+  cursor: pointer;
+  font-size: 1.16rem;
+  font-weight: 600;
+}
+#picks summary::marker {
+  color: var(--mint);
+}
+#pickCount {
+  float: right;
+  font: 1.1rem/1.5 var(--mono);
+  color: var(--muted);
+}
+#picks p,
+#picks label {
+  display: block;
+  margin: 0.6rem 0;
+  font-size: 1rem;
+  color: var(--muted);
+}
+#pickList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+#pickList button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0.25rem 0.25rem 0.48rem;
+  font: 1.08rem var(--mono);
+  gap: 0.3rem;
+}
+#pickList button[aria-current="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+#pickList img {
+  width: 100%;
+  height: 4.1rem;
+  object-fit: contain;
+  background: #0b0c0e;
+}
+#pickList span {
+  font:
+    0.95rem/1.25 system-ui,
+    sans-serif;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+#pickList .shot-id {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#pickActions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+  flex-wrap: wrap;
+}
+#pickActions button {
+  padding: 0.4rem 0.8rem;
+  flex: auto;
+}
+#pickFlags {
+  font: 1rem/1.45 var(--mono);
+  min-height: 2.65rem;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  padding: 0.55rem;
+  width: 100%;
+}
 .findings,
 #notes,
 #sound,

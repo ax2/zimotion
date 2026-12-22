@@ -8,9 +8,10 @@
 
 ```powershell
 $qa = node scripts/zimotion.mjs quality $project output/review --variant film --verify-seek --audio | ConvertFrom-Json
-$qa.frames
+$qa.suggestedFrames
 $instruction = '检查首帧数字的小图可读性、主体与背景的分离以及最后一镜的结论。保留准确的文案和声音。'
-$chosen = @('--frame', $qa.frames[0], '--frame', $qa.frames[-1])
+$chosen = @()
+foreach ($n in @($qa.frames[0], $qa.frames[-1]) | Sort-Object -Unique) { $chosen += @('--frame', $n) }
 $preview = node scripts/zimotion.mjs evidence $project $qa.report output/evidence.png --instruction $instruction @chosen | ConvertFrom-Json
 $preview.sheet
 $preview.samples
@@ -20,6 +21,8 @@ $preview.request
 从 `quality` 已采样的帧中选择 1–6 个不同的全局帧号。只有一帧时只传一次 `--frame`。程序按时间排序，为每帧显示编号。需要更细的画面时只选一张，最长边可达 1080 像素。多张时每张最长边 640 像素。上限为每张原图 12 百万像素、32 MiB，整张交接图 4 MiB。橙色编号代表该帧有检查提示。选帧不含未采样时段。双版本报告继续用 `review`，此处选单个版本的 `quality.json`。
 
 `evidence` 不运行场景、不调用模型。它会核对报告对应的工程、输入、画幅、时间和每张原图的像素摘要，按固定帧文件名读取原图。透明区域按黑底处理，不复制文件元数据。图片中可见的内容本身仍可能敏感。
+
+示例手选采样首尾。也可先在[本地审片页](26-REVIEW.md#从样帧里挑一组复看)检查建议，按画面意图补选或替换，再用同样的 `--frame` 参数生成一张新的本地审片图。只在确认帧号、图像和可分享的内容后进入外部审查。建议列表与原始报告里的其他内容均不自动加入审片请求。
 
 ## 可选的原文核对
 

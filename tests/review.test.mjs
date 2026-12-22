@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PNG } from "pngjs";
+import { readFileSync } from "node:fs";
+import {
+  frameColors,
+  suggestFrames,
+} from "../dist/packages/application/src/suggested-frames.js";
 import {
   reviewLayout,
   reviewPlan,
@@ -12,6 +17,175 @@ import {
   changeImage,
   difference,
 } from "../dist/packages/application/src/pixel-difference.js";
+
+function candidate(frame, tint = frame, shot = "shot") {
+  return {
+    frame,
+    shot,
+    digest: String(tint),
+    colors: new Uint8Array(12 * 12 * 4).fill(tint),
+  };
+}
+
+test("suggestions prioritize measured visual signals, even on identical pixels, without expanding the frame budget", () => {
+  const samples = Array.from({ length: 48 }, (_, i) => candidate(i, 10));
+  const codes = [
+    "near_white",
+    "near_black",
+    "solid_color",
+    "seek_mismatch",
+    "caption_unchanged",
+    "motion_pulse",
+    "motion_hold",
+    "text_small",
+  ];
+  const warnings = codes.map((code, i) => ({
+    frame: i + 1,
+    shot: "shot",
+    code,
+  }));
+  warnings.push(
+    { frame: 2, shot: "shot", code: "near_black" },
+    { frame: 2, shot: "shot", code: "audio_silence" },
+    { frame: 1, shot: "missing", code: "caption_unchanged" },
+    { frame: 50, shot: "shot", code: "text_overlap" },
+  );
+  const picks = suggestFrames(samples, warnings);
+  assert.deepEqual(
+    picks.map((p) => p.frame),
+    [1, 2, 3, 4, 5, 6],
+  );
+  assert.deepEqual(
+    picks.map((p) => p.codes),
+    codes.slice(0, 6).map((code) => [code]),
+  );
+  assert.ok(picks.every((s) => s.reason === "signal"));
+  assert.deepEqual(
+    suggestFrames([...samples].reverse(), [...warnings].reverse()),
+    picks,
+  );
+  assert.deepEqual(suggestFrames([samples[1]], warnings), [
+    { frame: 1, reason: "only", codes: ["near_white"] },
+  ]);
+  assert.deepEqual(
+    suggestFrames(samples, [
+      { shot: "shot", frame: 1, code: "repeated_sample" },
+    ]),
+    [{ frame: 0, reason: "first", codes: [] }],
+  );
+  const schema = JSON.parse(
+    readFileSync(
+      new URL(
+        "../dist/packages/application/src/suggested-frames-v1.schema.json",
+        import.meta.url,
+      ),
+    ),
+  );
+  assert.equal(schema.maxItems, picks.length);
+  assert.deepEqual(schema.items.required.sort(), Object.keys(picks[0]).sort());
+  assert.deepEqual(schema.items.properties.reason.enum, [
+    "signal",
+    "only",
+    "first",
+    "last",
+    "shot",
+    "variation",
+  ]);
+});
+
+test("frame choice spans shots and endpoints, then separates visible compositions with deterministic ties", () => {
+  const first = candidate(0, 0),
+    last = candidate(50, 0);
+  const stripe = (vertical, alpha = 255) => {
+    const pic = new PNG({ width: 23, height: 31 });
+    for (let y = 0; y < pic.height; y++)
+      for (let x = 0; x < pic.width; x++) {
+        const white = vertical ? x < 11 : y < 15;
+        const i = 4 * (y * pic.width + x);
+        pic.data.fill(white ? 255 : 0, i, i + 3);
+        pic.data[i + 3] = alpha;
+      }
+    return frameColors(pic);
+  };
+  assert.deepEqual(stripe(true, 0), stripe(false, 0));
+  assert.notDeepEqual(stripe(true), stripe(false));
+  const one = new PNG({ width: 1, height: 1 });
+  one.data.set([255, 64, 0, 128]);
+  assert.deepEqual([...frameColors(one).slice(0, 4)], [128, 32, 0, 128]);
+  const horizontal = { ...candidate(2), colors: stripe(false) };
+  const vertical = { ...candidate(3), colors: stripe(true) };
+  const same = { ...candidate(4), colors: stripe(true) };
+  const pick = suggestFrames([first, horizontal, vertical, same, last], []);
+  assert.deepEqual(
+    pick.map((p) => [p.frame, p.reason]),
+    [
+      [0, "first"],
+      [2, "variation"],
+      [4, "variation"],
+    ],
+  );
+  const shots = [
+    first,
+    candidate(4, 100),
+    candidate(7, 100, "rare"),
+    candidate(23, 40),
+    candidate(24, 40),
+    candidate(25, 255),
+  ];
+  const spread = suggestFrames(shots, []);
+  assert.deepEqual(
+    spread.map((s) => [s.frame, s.reason]),
+    [
+      [0, "first"],
+      [7, "shot"],
+      [23, "variation"],
+      [25, "last"],
+    ],
+  );
+  const late = suggestFrames(
+    shots,
+    [23, 24, 25].map((frame) => ({
+      frame,
+      shot: "shot",
+      code: "caption_unchanged",
+    })),
+  );
+  assert.equal(late.at(-1).frame, 25);
+  assert.equal(late.at(-1).reason, "signal");
+});
+
+test("a small local event and well-spaced samples take priority over similar neighboring views", () => {
+  const from = candidate(0, 0);
+  const to = candidate(100, 255);
+  const flag = candidate(50, 1, "event");
+  // A bright patch in one corner on an otherwise dark screen.
+  flag.colors.fill(240, 0, 12);
+  const flat = candidate(52, 25, "event");
+  // Four visual signals leave two slots for endpoints. With three, the
+  // last free slot compares a local change to a much broader tint shift.
+  const crowded = [candidate(5, 5), candidate(6, 6), candidate(7, 7)];
+  const codes = ["motion_pulse", "text_clipped", "text_small"];
+  const signals = crowded.map((s, i) => ({
+    frame: s.frame,
+    shot: s.shot,
+    code: codes[i],
+  }));
+  const choices = suggestFrames([from, flag, flat, ...crowded, to], signals);
+  assert.deepEqual(
+    choices.map((s) => s.frame),
+    [0, 5, 6, 7, 50, 100],
+  );
+  const adjacent = candidate(8, 105, "event");
+  const later = candidate(55, 85, "event");
+  const spaced = suggestFrames(
+    [from, adjacent, later, ...crowded, to],
+    signals,
+  );
+  assert.deepEqual(
+    spaced.map((s) => s.frame),
+    [0, 5, 6, 7, 55, 100],
+  );
+});
 
 function sequence(count, duration = 7) {
   const p = parseProject({

@@ -20,7 +20,7 @@ pnpm zimotion story article.txt --instruction "将这段内容做成未来风格
 
 已审查的普通工程可用 `quality` 生成实图报告，再用 `evidence` 查看选定帧。口播工程可选择 `--reference-story story.json`，一并核对所选镜头的原文引句和口播。外部 Agent 可把逐帧批注交给 `context`。显式使用在线 `critique` 时先核对缩略图和请求内容，按需生成一份待审程序。见[选帧与审片](docs/design/30-VISUAL-CRITIQUE.md)。
 
-给 `quality` 加 `--verify-captions`，可[定位换掉字幕后画面没有变化的采样帧](docs/design/19-CAPTIONS.md#换字后画面是否跟着变化)。审片和程序改稿可分开选模型。指定可改文件和新工程后，`critique --program-model` 选择改稿作者，只有明确加上 `--share-sheet` 才把同一张已核对的选帧图也发给它。生成的长程序按[完整响应](docs/design/32-PROVIDER-USAGE.md)接收。可查看[实际流程、验收依据和限制](docs/design/34-LIVE-AUTHORING.md)。
+`quality` 提供[最多六张复看建议和本地换选](docs/design/26-REVIEW.md#从样帧里挑一组复看)。加 `--verify-captions` 可[定位换掉字幕后画面没有变化的采样帧](docs/design/19-CAPTIONS.md#换字后画面是否跟着变化)。审片和程序改稿可分开选模型。指定可改文件和新工程后，`critique --program-model` 选择改稿作者，只有明确加上 `--share-sheet` 才把同一张已核对的选帧图也发给它。生成的长程序按[完整响应](docs/design/32-PROVIDER-USAGE.md)接收。可查看[实际流程、验收依据和限制](docs/design/34-LIVE-AUTHORING.md)。
 
 三维画面可用 [`fitStageCamera`](docs/design/16-VISUAL-TOOLS.md#把三维主体放进指定区域) 把真实网格放入为主体预留的区域。给视频字幕留出下方空间，为横封面和方封面分别选机位、设标题区。相同接口可由作者、内置模型或外部 Agent 使用。
 

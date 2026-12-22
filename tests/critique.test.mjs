@@ -153,6 +153,34 @@ async function fixture(t, reference) {
     args: { ...options, evidenceSha256: preview.evidenceSha256 },
   };
 }
+test("local quality suggestions cannot add frames, choose files or authorize evidence", async (t) => {
+  const { root, project, file, report, preview } = await fixture(t);
+  report.suggestedFrames = [
+    {
+      frame: 3,
+      reason: "signal",
+      codes: ["private suggestion"],
+      image: "../unexpected.png",
+    },
+  ];
+  await writeFile(file, JSON.stringify(report));
+  const extra = join(root, "explicit.png");
+  const chosen = await prepareVisualEvidence(project, file, extra, options);
+  assert.deepEqual(chosen.samples, preview.samples);
+  assert.deepEqual(chosen.request, preview.request);
+  assert.notEqual(chosen.reportSha256, preview.reportSha256);
+  assert.equal(
+    hash(await readFile(extra)),
+    hash(await readFile(join(root, "check.png"))),
+  );
+  await assert.rejects(
+    prepareVisualEvidence(project, file, join(root, "ignored.png"), {
+      instruction: options.instruction,
+    }),
+    /Select 1–6/,
+  );
+});
+
 test("selection binds measured pixels, excludes unrelated evidence and produces the same MCP image", async (t) => {
   const { root, project, file, preview } = await fixture(t);
   assert.deepEqual(preview.samples, [

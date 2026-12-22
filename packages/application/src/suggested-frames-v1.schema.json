@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ZiMotion Quality v1 suggestedFrames",
+  "description": "Local hints in ascending order. Each frame belongs to the measured samples. No change to the explicit selection required for evidence or critique.",
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 6,
+  "uniqueItems": true,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["frame", "reason", "codes"],
+    "properties": {
+      "frame": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+      "reason": {
+        "enum": ["signal", "only", "first", "last", "shot", "variation"]
+      },
+      "codes": {
+        "description": "Distinct visual warning codes for the sampled frame and shot.",
+        "type": "array",
+        "uniqueItems": true,
+        "items": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

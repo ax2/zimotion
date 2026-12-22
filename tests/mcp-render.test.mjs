@@ -207,6 +207,18 @@ test(
     assert.equal(result.warnings[3].previousFrame, 12);
     const report = JSON.parse(await readFile(result.report, "utf8"));
     assert.deepEqual(report.warnings, result.warnings);
+    assert.deepEqual(result.suggestedFrames, report.suggestedFrames);
+    assert.deepEqual(
+      result.suggestedFrames.map((s) => [s.frame, s.reason]),
+      [
+        [0, "signal"],
+        [1, "signal"],
+        [2, "signal"],
+        [23, "last"],
+      ],
+    );
+    assert.deepEqual(result.suggestedFrames.at(-1).codes, ["repeated_sample"]);
+    assert.ok(!("colors" in report.samples[0]));
     assert.equal(report.samples[0].metrics.darkRatio, 1);
     assert.equal(report.samples[1].metrics.lightRatio, 1);
     for (const sample of report.samples) {

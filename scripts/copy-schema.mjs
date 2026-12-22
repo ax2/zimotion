@@ -33,6 +33,7 @@ for (const name of [
   "revision-v1.schema.json",
   "preview.html",
   "review-notes-v1.schema.json",
+  "suggested-frames-v1.schema.json",
   "review-desk.css",
   "review-desk.html",
   "choices-v1.schema.json",

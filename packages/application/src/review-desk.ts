@@ -5,6 +5,7 @@ import type { Fps } from "../../core/src/clock.js";
 import type { Clip } from "../../core/src/index.js";
 import type { ReviewBinding } from "./review-notes.js";
 import type { FramePair } from "./motion-review.js";
+import type { SuggestedFrame } from "./suggested-frames.js";
 import type { ChangeBounds } from "./pixel-difference.js";
 import type { checkAudio, compareAudio } from "./audio-review.js";
 
@@ -42,6 +43,7 @@ export interface DeskData extends ReviewBinding {
     readonly endFrame: number;
   }[];
   readonly samples: readonly DeskFrame[];
+  readonly suggestedFrames?: readonly SuggestedFrame[];
   readonly warnings: readonly DeskWarning[];
   readonly subject: string;
   readonly motion?: {
