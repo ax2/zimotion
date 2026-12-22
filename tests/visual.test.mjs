@@ -521,6 +521,189 @@ function buffer(width, height, rgba) {
   for (let k = 0; k < data.length; k += 4) data.set(rgba, k);
   return { width, height, data };
 }
+test("directional light follows output-space axes and half distances without feedback between passes", () => {
+  const axis = { angle: 0, halfLength: 18, strength: 2 };
+  const render = (axes, alpha = 255, bloom = 0) => {
+    const image = buffer(201, 201, [0, 0, 0, 0]);
+    for (let y = 98; y <= 102; y++)
+      for (let x = 98; x <= 102; x++)
+        image.data.set([255, 255, 255, alpha], (y * 201 + x) * 4);
+    gradePixels(image, { streaks: { axes }, bloom });
+    return (x, y = 0) => {
+      const at = ((100 + y) * 201 + 100 + x) * 4;
+      return Array.from(image.data.slice(at, at + 4));
+    };
+  };
+  const h = render([axis]);
+  assert.ok(h(12)[3] > 15);
+  assert.deepEqual(h(12), h(-12));
+  assert.equal(h(0, 12)[3], 0);
+  assert.ok(Math.abs(h(12)[3] / 2 - h(30)[3]) <= 1);
+  assert.ok(Math.abs(h(12)[3] / 2 - render([axis], 128)(12)[3]) <= 1);
+  const v = render([{ ...axis, angle: Math.PI / 2 }]);
+  assert.deepEqual(v(0, 12), h(12));
+  assert.equal(v(12)[3], 0);
+  for (const [x, y] of [
+    [12, 9],
+    [12, 12],
+    [9, 12],
+    [-9, 12],
+    [12, -9],
+  ]) {
+    const p = render([{ ...axis, angle: Math.atan2(y, x) }]);
+    assert.ok(p(x, y)[3] > 10);
+    assert.deepEqual(p(x, y), p(-x, -y));
+    assert.equal(p(-y, x)[3], 0);
+  }
+  const cross = render([
+    { ...axis, tint: [1, 0, 0] },
+    { ...axis, angle: Math.PI / 2, tint: [0, 0, 1] },
+  ]);
+  assert.deepEqual(cross(12), [255, 0, 0, h(12)[3]]);
+  assert.deepEqual(cross(0, 12), [0, 0, 255, h(12)[3]]);
+  assert.equal(cross(12, 12)[3], 0);
+  assert.ok(render([axis], 255, 1)(0, 8)[3] > 0);
+});
+
+test("small highlights cross sampling boundaries without snapping to the half-resolution grid", () => {
+  const width = 165,
+    height = 133;
+  for (const angle of [0, 0.35, 0.69, Math.PI / 4, 1.1, Math.PI / 2, 2.44]) {
+    const energy = [];
+    for (let step = 0; step < 14; step++) {
+      const point = buffer(width, height, [0, 0, 0, 0]);
+      const x = 73 + step,
+        y = 61 + step,
+        offset = (y * width + x) * 4;
+      point.data.fill(255, offset, offset + 4);
+      gradePixels(point, {
+        streaks: { axes: [{ angle, halfLength: 8, strength: 7 }] },
+      });
+      let sum = 0,
+        mx = 0,
+        my = 0;
+      for (let i = 0; i < width * height; i++) {
+        const alpha = point.data[i * 4 + 3];
+        sum += alpha;
+        mx += alpha * ((i % width) - x);
+        my += alpha * (Math.floor(i / width) - y);
+      }
+      assert.ok(sum > 1000);
+      assert.ok(Math.hypot(mx / sum, my / sum) < 0.4);
+      energy.push(sum);
+    }
+    assert.ok(Math.max(...energy) / Math.min(...energy) < 1.04);
+  }
+});
+
+test("streak controls reject invalid axes before writing pixels and preserve old lighting when disabled", () => {
+  const axis = { angle: 0, halfLength: 11, strength: 2 };
+  const input = buffer(13, 18, [242, 241, 240, 255]);
+  const copy = structuredClone(input);
+  for (const invalid of [
+    null,
+    {},
+    { axes: [] },
+    { axes: Array(5).fill(axis) },
+    { axes: [axis], threshold: 1.01 },
+    ...[
+      null,
+      { angle: NaN },
+      { angle: Infinity },
+      { halfLength: 0.2 },
+      { halfLength: 8193 },
+      { strength: -1 },
+      { strength: 8.1 },
+      { tint: [1, 1] },
+      { tint: [1, null, 1] },
+      { tint: [1, 1.1, 1] },
+      { tint: [1, , -1] },
+    ].map((change) => ({ axes: [change && { ...axis, ...change }] })),
+  ])
+    assert.throws(() => gradePixels(input, { streaks: invalid }), /streak/);
+  assert.deepEqual(input, copy);
+  const old = { bloom: 0.8, grain: 0.07, seed: "dark" };
+  gradePixels(input, old);
+  gradePixels(copy, { ...old, streaks: { axes: [{ ...axis, strength: 0 }] } });
+  assert.deepEqual(input, copy);
+  for (const [width, height] of [
+    [1, 1],
+    [7, 1],
+    [1, 37],
+    [50, 23],
+    [33, 68],
+  ]) {
+    for (const color of [
+      [255, 255, 255, 0],
+      [12, 16, 8, 255],
+      [0, 0, 255, 255],
+    ]) {
+      const dark = buffer(width, height, color),
+        ref = structuredClone(dark);
+      gradePixels(dark, {
+        streaks: {
+          axes: [axis, { angle: 0.567, halfLength: 8192, strength: 8 }],
+        },
+      });
+      assert.deepEqual(dark, ref);
+    }
+  }
+});
+
+test("protected canvas regions emit and receive no directional light even on odd sizes with existing bloom", () => {
+  const base = buffer(203, 97, [11, 19, 23, 255]);
+  for (let y = 42; y <= 54; y++)
+    for (let x = 54; x <= 64; x++)
+      base.data.set([255, 251, 242, 255], (y * base.width + x) * 4);
+  const regular = {
+    bloom: 0.4,
+    threshold: 0.16,
+    exposure: -0.1,
+    grain: 0.002,
+    seed: "hold",
+  };
+  const left = { x: 0, y: 0, width: 85, height: 97 };
+  const right = { x: 100, y: 12, width: 103, height: 68 };
+  const axes = [{ angle: 0, halfLength: 40, strength: 3 }];
+  const sample = (protect) => {
+    const p = structuredClone(base);
+    gradePixels(p, { ...regular, streaks: { axes, protect } });
+    return p;
+  };
+  const old = structuredClone(base);
+  gradePixels(old, regular);
+  assert.deepEqual(sample([left]), old);
+  const sharp = sample([right]),
+    soft = sample([{ ...right, feather: 20 }]);
+  const open = sample([]);
+  assert.deepEqual(open, sample([{ ...left, x: -200 }]));
+  const red = (p, x) => p.data[(48 * base.width + x) * 4];
+  assert.equal(red(sharp, 99), red(open, 99));
+  assert.ok(red(open, 99) > red(old, 99));
+  assert.ok(red(sharp, 90) > red(soft, 90) && red(soft, 90) > red(old, 90));
+  for (let y = 12; y < 80; y++) {
+    const start = (y * base.width + 100) * 4,
+      end = (y + 1) * base.width * 4;
+    for (const p of [sharp, soft])
+      assert.deepEqual(p.data.slice(start, end), old.data.slice(start, end));
+  }
+  const boxes = [
+    { ...right, feather: 20 },
+    { ...right, x: 108, feather: 18 },
+  ];
+  assert.deepEqual(sample(boxes), sample(boxes.toReversed()));
+  for (const protect of [
+    null,
+    {},
+    [null],
+    [{ ...left, width: 0 }],
+    [{ ...left, x: NaN }],
+    [{ ...right, feather: -1 }],
+    Array(9).fill(right),
+  ])
+    assert.throws(() => sample(protect), /streak|rectangle/);
+});
+
 test("multiscale light keeps clear and dark pixels clean, diffuses emissive details, and repeats seeded grain", () => {
   for (const [w, h] of [
     [1, 1],

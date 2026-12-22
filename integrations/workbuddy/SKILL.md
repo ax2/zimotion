@@ -138,6 +138,8 @@ node $zi produce idea.zim delivery --check-proofs --render --workers 2 --wait
 
 特写可以用 [`createSurfaceMask` 和 `inlay`](.versions/{{revision}}/docs/design/28-MATERIALS.md#在一块曲面上画两种材质) 让刻纹、涂层或局部高光跟着网格走。蒙版在绘制回调外创建。独立散点用 `randomChannel`，有连续关系的纹理或循环运动用 [`createNoiseField`](.versions/{{revision}}/docs/design/16-VISUAL-TOOLS.md#连续纹理和循环)。缩小看轮廓，放大看接缝，再检查快速运动处有没有闪点。若题材不需要纹理，可保持大面干净。
 
+画面已有集中亮点时，可用 [`streaks`](.versions/{{revision}}/docs/design/16-VISUAL-TOOLS.md#从亮点拉出定向光芒) 控制定向光。用 `sdk --module light` 取接口和范围。先保留一张无光效的高峰帧，按画幅短边设置衰减长度，用 `protect` 给字幕、标题或标志留出区域，最后排字。对照原图和实际播放，检查光效是否妨碍阅读。
+
 从原文到成片可参考 [在线与离线验收路径](.versions/{{revision}}/docs/design/34-LIVE-AUTHORING.md)。用 `quality --verify-captions --verify-seek` 检查视频。看到 `caption_unchanged` 时复核字幕被遮挡、写死或仅作时间信号的可能性，特别是片尾。原始 PNG、真实口播稿与字幕分别核对。不要只看检查项数量判断美感。
 
 可从 `quality` 的 [`suggestedFrames`](.versions/{{revision}}/docs/design/26-REVIEW.md#从样帧里挑一组复看)开始复看，再补关键转折、其他镜头和不同画幅。审片页的“审片选帧”支持换选和复制参数。建议不代表分享授权。只把明确选定的 1–6 帧给 `evidence`，先在本机核对。

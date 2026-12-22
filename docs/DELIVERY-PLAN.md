@@ -10,6 +10,7 @@
 
 | 次序与状态 | 范围和依赖 | 退出证据 |
 |---|---|---|
+| P0 · 定向光与排字，本机已验证 | ZM-356。按现有亮点生成[带方向的反光](adr/086-light-streaks.md)。可用排字矩形保护前景和背景。 | 两份不同程序共 1,130 帧，逐帧核对保护区与压缩结果。独立工程四种画幅。[实际改编与发现的问题](design/34-LIVE-AUTHORING.md#定向光与排字复测) · [数值测试](../tests/visual.test.mjs) · [并行实图](../tests/visual-render.test.mjs) |
 | P1 · 交付时选择 MP4 画质，本机已验证 | ZM-355。单片、生产、批量与交接保留[指定的画质选择](adr/085-video-quality.md)。 | 两份可编辑工程共 581 张原帧、五张静图与配音保持一致。全片解码[核对细节与体积](design/34-LIVE-AUTHORING.md#比较成片和原图的差异)。[失败恢复](../tests/job-render.test.mjs) · [批量核验](../tests/batch-render.test.mjs) · [交接复核](../tests/program-render.test.mjs) |
 | P0 · 从实图建议复看位置，本机回放 | ZM-255。基于检测结果与画面分区的变化，在实测样帧中[建议最多六帧](design/26-REVIEW.md#从样帧里挑一组复看)，由作者换选。 | [回放七版报告](design/34-LIVE-AUTHORING.md#回放已有报告检验选帧)，覆盖已知片尾问题与局部光线变化。选帧不改变分享授权。[规则测试](../tests/review.test.mjs) · [审片页](../tests/review-desk-render.test.mjs) |
 | P0 · 曲面细节与连续纹理，本机已验证 | ZM-353、354。用[覆盖率蒙版](adr/082-surface-inlay.md)混合两种材质并控制浅浮雕，用[连续噪声](adr/083-noise-field.md)衔接空间与时间。 | 在模型原工程的副本上改材质、灯光和后期。485 帧重制，录音、字幕和时间线不变。独立工程测试 3 种静态画幅和 96 帧动画。见[验收范围](design/34-LIVE-AUTHORING.md#材质和纹理复测)与[渲染测试](../tests/material-render.test.mjs)。 |

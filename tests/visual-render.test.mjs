@@ -8,6 +8,85 @@ import { openProject } from "../dist/packages/application/src/v1.js";
 import { createBrowserRenderer } from "../dist/packages/browser/src/renderer.js";
 import { browserOptions, loadDemo } from "../scripts/fixtures.mjs";
 
+test(
+  "HTML streaks track a rotating light axis while the foreground stays sharp in random-access renders",
+  { timeout: 90000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "zimotion-optics-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await writeFile(
+      join(root, "zimotion.json"),
+      JSON.stringify({
+        schemaVersion: 2,
+        width: 201,
+        height: 121,
+        durationFrames: 4,
+        fps: { numerator: 24, denominator: 1 },
+        shots: [
+          {
+            id: "take",
+            scene: "light",
+            startFrame: 0,
+            endFrame: 4,
+            sourceStartFrame: 0,
+          },
+        ],
+        scenes: [
+          { id: "light", kind: "html", durationFrames: 4, entry: "light.html" },
+        ],
+      }),
+    );
+    await writeFile(
+      join(root, "light.html"),
+      `<!doctype html><body style="margin:0"><canvas width="201" height="121"></canvas>
+<script type="module">
+import {applyLight} from "/@zimotion/v1/light.js";
+const c=document.querySelector("canvas").getContext("2d");
+window.zimotion.onFrame(({frame})=>{
+  c.fillStyle="#000";c.fillRect(0,0,201,121);
+  c.fillStyle="#fff";c.fillRect(98,58,5,5);
+  applyLight(c,{streaks:{axes:[{angle:frame*Math.PI/4,halfLength:19,strength:3,tint:[1,.25,0]}]}});
+  c.fillStyle="#fff";c.fillRect(5,110,18,4);
+});
+</script>`,
+    );
+    const { project, resources } = openProject(root);
+    const workers = [];
+    try {
+      for (let n = 0; n < 2; n++)
+        workers.push(
+          await createBrowserRenderer(project, resources, browserOptions()),
+        );
+      const samples = [];
+      for (const [f, [x, y]] of [
+        [0, [121, 60]],
+        [1, [118, 78]],
+        [2, [100, 82]],
+        [3, [82, 78]],
+      ]) {
+        const png = await workers[0].capture(f);
+        samples.push(png);
+        const { data, width } = PNG.sync.read(png);
+        const at = (x, y) =>
+          Array.from(
+            data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4),
+          );
+        const [r, g, b] = at(x, y);
+        assert.ok(r > g && g > 15 && b === 0);
+        assert.deepEqual(at(10, 110), [255, 255, 255, 255]);
+        assert.deepEqual(at(10, 109), [0, 0, 0, 255]);
+      }
+      for (const f of [2, 0, 3, 1, 2])
+        for (const image of await Promise.all(
+          workers.map((worker) => worker.capture(f)),
+        ))
+          assert.deepEqual(image, samples[f]);
+    } finally {
+      await Promise.all(workers.map((worker) => worker.close()));
+    }
+  },
+);
+
 // Independent of all gallery fixtures. Check depth, reflected light, shadow and
 // disposal in a plain HTML scene using only published browser modules.
 const probe = `<!doctype html><body style="margin:0;background:#120917">

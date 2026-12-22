@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import cueMap from "../../core/src/cue-map-v1.schema.json" with { type: "json" };
 import noiseField from "../../core/src/noise-field-v1.schema.json" with { type: "json" };
+import lightOptions from "../../core/src/light-options-v1.schema.json" with { type: "json" };
 import stageOptions from "../../core/src/stage-options-v1.schema.json" with { type: "json" };
 import stageFraming from "../../core/src/stage-framing-v1.schema.json" with { type: "json" };
 import environmentBands from "../../core/src/environment-bands-v1.schema.json" with { type: "json" };
@@ -41,7 +42,10 @@ const catalog = new Map<string, string | null>([
   ],
   ["stage-shaders", null],
   ["stage-depth", null],
-  ["light", "Linear-light glow, exposure, grain, saturation and vignetting"],
+  [
+    "light",
+    "Linear-light glow, directional streaks from highlights, exposure, grain, saturation and vignetting",
+  ],
   ["assets", "Portable asset identifiers, manifest and URL validation"],
   ["media", "Declared image and font loading, image placement"],
   [
@@ -106,6 +110,10 @@ export function getSceneSdk(modules?: readonly string[]) {
     schemaVersion: 1 as const,
     modules: publicModules.map((item) => ({
       ...item,
+      ...(item.name === "light" &&
+        declarations.has(item.name) && {
+          lightOptionsSchema: structuredClone(lightOptions),
+        }),
       ...(item.name === "dynamics" &&
         declarations.has(item.name) && {
           noiseFieldSchema: structuredClone(noiseField),

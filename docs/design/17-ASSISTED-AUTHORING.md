@@ -27,6 +27,7 @@ $packet.request.input.files | Select-Object -Property path
 ```
 
 - `sdk` 给出已构建版本的可用模块、用途和准确导入路径。指定模块后，返回 `declaration` 中的真实 TS 声明，包括类型依赖。使用 `stage` 时会携带几何、数学和相机相关类型。HTML 模块使用相同路径。
+- 需要后期光效时用 `sdk --module light` 取得 `lightOptionsSchema` 和声明。`context` 选择同一模块时包含[定向光与文字保护](16-VISUAL-TOOLS.md#从亮点拉出定向光芒)的提示。未选入该模块时不附上这份参数表。
 - 选择 `stage` 后，在相应模块读取 `materialSchema` 和 `stageOptionsSchema`。用这些范围生成普通 TS 或 HTML 参数。先固定镜头和灯光做[材质对照](28-MATERIALS.md)，再扩大动作与构图变化。
 - `context` 返回本地 `baseSha256` 与 `request`。后者包含 `instructions`、`input` 和 `responseSchema`。未指定 `--module` 时附全部公开模块声明。指定时只附所选模块的声明及其依赖。只在明确选择 `zimotion.json` 时加入相应版本的工程 Schema。
 - 仅选择打算让模型看到且允许它修改的活动文件。限 1–8 项，源码共 96 KiB，说明最多 4096 个字符。文件中可能已有隐私、商业资料或注释，请先检查。未选文件、资产字节、许可证、宿主目录、密钥及整个工程的摘要不自动进入请求。模型能看到所选源码内的字面常量和引用名称。

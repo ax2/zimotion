@@ -82,6 +82,50 @@ const camera = fitStageCamera(objects, {
 - `exposure` 为 -10 至 10 档。`saturation` 取 0–4。`vignette` 与 `grain` 取 0–1。固定 `seed` 可使相同画幅的颗粒固定在屏幕坐标，需动态颗粒时按整数帧显式改变种子。
 - 这里处理的是标准动态范围显示色。CPU 会读写每个像素，高分辨率预览可缩小整层、限制作用区域或把光源单独绘制到较小画布。已损失的高光细节无法由辉光恢复。
 
+## 从亮点拉出定向光芒
+
+先看画面在没有后期时哪里最亮。希望光芒跟着表面移动，可以把一道窄反射、一道亮边或一小簇粒子作为光源。希望画面安静，就只保留物体本身的明暗。大块亮色容易让整幅画泛白。先试一个方向，再判断是否需要第二个方向。
+
+```ts
+import { applyLight } from "/@zimotion/v1/light.js";
+
+// 主体已经画在画布上。先做光效，稍后再画字幕和引导线。
+function finishLight(ctx: CanvasRenderingContext2D) {
+  const { width, height } = ctx.canvas;
+  const short = Math.min(width, height);
+  const band = { x: 0, y: height * 0.84, width, height: height * 0.16 };
+  applyLight(ctx, {
+    streaks: {
+      threshold: 0.63,
+      axes: [
+        {
+          angle: -0.21,
+          halfLength: Math.max(1, short * 0.058),
+          strength: 1.1,
+          tint: [0.4, 0.75, 1],
+        },
+      ],
+      protect: [{ ...band, feather: short * 0.075 }],
+    },
+  });
+  return band;
+}
+```
+
+`gradePixels` 和 `applyLight` 共用以下设置。只传 `bloom` 时保持原有行为。
+
+| 设置 | 单位与作用 |
+|---|---|
+| `streaks.threshold` | 0–1，默认 0.55。按曝光前的线性亮度筛选，阈值以下不发光，其上 0.25 范围内平滑增强。阈值为 1 时没有光源。独立于常规柔光的 `threshold`。 |
+| `axes` | 一个到四个方向，每个方向向两侧扩散。`angle` 从水平向右开始，顺时针弧度。两条接近垂直的方向可以产生四道光芒。 |
+| `halfLength` | 光强衰减到一半的距离，1–8192 画布像素。按短边或主体大小计算，换尺寸时同步调整。算法按每个方向归一化，拉长光芒也会减弱峰值。 |
+| `strength` 与 `tint` | 增益 0–8。每个方向可用三个 0–1 的线性 RGB 乘数调整原有光色。白色为默认，为 0 的通道不参与。 |
+| `protect` | 可选，最多 8 个 `{ x, y, width, height, feather? }`。画布像素坐标，宽高为正。外侧渐变距离 `feather` 默认为 0，范围 0–8192。排版时可复用同一矩形。 |
+
+保护区域既不贡献定向光，也不接收定向光。区域可重叠，取保护更强的一项。这里用画布像素的中心点和左闭右开、上闭下开边界判断。CSS 缩放和画布的当前变换矩阵均不会改变坐标。保护对普通柔光、曝光和颗粒无效，已写入画布的文字也不会自动识别。可把文字放在所有后期之后。要让明亮主体周围仍有暗部，比较最高亮的一帧与开关效果的两种成片，并缩小查看标题和字幕。
+
+光线在半分辨率下扩散。细亮线和小亮点可能被软化，角度转动时要看连续画面。方向数增加会增加处理时间，每个保护区还需计算一部分遮罩。见[光效与边界](../adr/086-light-streaks.md)和[参数定义](../../packages/core/src/light-options-v1.schema.json)。
+
 ## 动作与空间
 
 已有 SVG 或数据轨迹时，可以直接[沿线运动、排字和建模](23-PATHS.md)。支持弧长、方向、形变、带面、实际字形和主体避让。

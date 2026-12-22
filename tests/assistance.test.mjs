@@ -67,6 +67,19 @@ test("SDK discovery uses the running version's public declarations, including tr
   ])
     assert.throws(() => getSceneSdk(names), /module/);
   assert.ok(catalog.every((m) => !m.materialSchema));
+  const light = getSceneSdk(["light"]).modules.find((m) => m.name === "light");
+  assert.deepEqual(
+    light.lightOptionsSchema,
+    JSON.parse(
+      await readFile("packages/core/src/light-options-v1.schema.json", "utf8"),
+    ),
+  );
+  assert.equal(
+    light.lightOptionsSchema.properties.streaks.properties.axes.maxItems,
+    4,
+  );
+  assert.match(light.declaration, /streaks\?: StreakOptions/);
+  assert.ok(catalog.every((m) => !m.lightOptionsSchema));
   const subset = getSceneSdk(["canvas", "stage"]).modules;
   const schemas = subset.filter((m) => m.materialSchema);
   assert.deepEqual(
@@ -139,6 +152,7 @@ test("SDK discovery uses the running version's public declarations, including tr
         !m.stageOptionsSchema &&
         !m.materialSchema &&
         !m.surfaceInlaySchema &&
+        !m.lightOptionsSchema &&
         !m.noiseFieldSchema &&
         !m.stageFramingSchema &&
         !m.environmentBandsSchema,
@@ -197,12 +211,21 @@ test("offline CLI, stdio MCP and SDK expose identical scoped context without pai
   const ctx = await prepareProgramDraft(base, brief);
   assert.match(ctx.request.instructions, /createSurfaceMask/);
   assert.match(ctx.request.instructions, /createNoiseField/);
+  const optical = await prepareProgramDraft(base, {
+    ...brief,
+    modules: ["light"],
+  });
+  assert.match(optical.request.instructions, /streaks/);
+  assert.ok(
+    optical.request.input.sdk.modules.some((m) => m.lightOptionsSchema),
+  );
   const flat = await prepareProgramDraft(base, {
     ...brief,
     modules: ["canvas"],
   });
   assert.doesNotMatch(flat.request.instructions, /createSurfaceMask/);
   assert.doesNotMatch(flat.request.instructions, /createNoiseField/);
+  assert.doesNotMatch(flat.request.instructions, /streaks/);
   const client = await connect(root);
   t.after(() => client.close());
   const tools = await client.tools();
